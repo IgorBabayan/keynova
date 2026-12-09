@@ -25,7 +25,8 @@ public sealed class WindowsCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.Elevation, "Run as administrator", CapabilityStatus.Available, "Uses the User Account Control prompt"),
         new(CapabilityIds.GlobalHotkeys, "Global shortcuts", CapabilityStatus.Available, "RegisterHotKey"),
         new(CapabilityIds.CursorMonitor, "Open on the cursor's monitor", CapabilityStatus.Available),
-        new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.NotImplemented),
+        new(CapabilityIds.WindowActivation, "Activate running applications", CapabilityStatus.Available),
+        new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.Available, "Per-user Run key; respects Task Manager's startup setting"),
         new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Available, "Notification area"),
     ];
 }
@@ -40,6 +41,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IApplicationIconProvider, WindowsIconProvider>();
         services.AddSingleton<IGlobalHotkeyService, WindowsGlobalHotkeyService>();
         services.AddSingleton<IWindowPlacementService, WindowsWindowPlacementService>();
+        services.AddSingleton<IWindowActivationService, WindowsWindowActivationService>();
+        services.AddSingleton<IStartupRegistry, WindowsStartupRegistry>();
+        services.AddSingleton<IAutoStartService>(sp => new WindowsAutoStartService(
+            sp.GetRequiredService<IStartupRegistry>(),
+            WindowsAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova.exe", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
         services.AddSingleton<IPlatformCapabilityService, WindowsCapabilityService>();
         return services;
     }

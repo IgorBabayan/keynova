@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Keynova.Presentation.Controls;
 using Keynova.Presentation.ViewModels;
 
 namespace Keynova.Presentation.Views;
@@ -44,8 +45,18 @@ public partial class LauncherWindow : Window
             }
         };
 
+        viewModel.Recorder.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ShortcutRecorderViewModel.IsOpen))
+            {
+                FocusActiveInput();
+            }
+        };
+
         // Tunnelling, so navigation keys are seen before the search box consumes them.
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
         ResultsList.AddHandler(PointerReleasedEvent, OnResultPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         ActionList.AddHandler(PointerReleasedEvent, OnActionPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         Deactivated += (_, _) => (DataContext as LauncherViewModel)?.OnDeactivated();
@@ -87,9 +98,16 @@ public partial class LauncherWindow : Window
     /// <summary>Puts keyboard focus where typing should go: the action filter or the search box.</summary>
     public void FocusActiveInput()
     {
-        var target = ViewModel?.IsActionPanelOpen == true ? ActionFilterBox : SearchBox;
+        if (ViewModel?.Recorder.IsOpen == true)
+        {
+            // The recorder takes focus so typed characters never reach the search box.
+            RecorderPanel.Focus(NavigationMethod.Pointer);
+            return;
+        }
+
+        Control target = ViewModel?.IsActionPanelOpen == true ? ActionFilterBox : SearchBox;
         target.Focus(NavigationMethod.Pointer);
-        if (target == SearchBox)
+        if (ReferenceEquals(target, SearchBox))
         {
             SearchBox.CaretIndex = SearchBox.Text?.Length ?? 0;
         }
@@ -99,6 +117,13 @@ public partial class LauncherWindow : Window
     {
         if (ViewModel is not { } vm)
         {
+            return;
+        }
+
+        if (vm.Recorder.IsOpen)
+        {
+            HandleRecorderKey(vm, e);
+            e.Handled = true;
             return;
         }
 
@@ -140,6 +165,54 @@ public partial class LauncherWindow : Window
             Key.Escape => Do(vm.Escape),
             _ => false,
         };
+    }
+
+    private static void HandleRecorderKey(LauncherViewModel vm, KeyEventArgs e)
+    {
+        var modifiers = KeyNames.ToModifiers(e.KeyModifiers);
+        if (KeyNames.IsModifier(e.Key))
+        {
+            vm.Recorder.ShowModifiers(modifiers | KeyNames.ModifierOf(e.Key));
+            return;
+        }
+
+        if (modifiers == Domain.Input.ShortcutModifiers.None)
+        {
+            switch (e.Key)
+            {
+                case Key.Escape:
+                    vm.Recorder.Cancel();
+                    return;
+                case Key.Enter:
+                    _ = vm.SaveRecordingAsync();
+                    return;
+                case Key.Back or Key.Delete:
+                    vm.Recorder.Clear();
+                    return;
+            }
+        }
+
+        if (KeyNames.ToShortcutKey(e.Key) is { } key)
+        {
+            vm.Recorder.Record(modifiers, key);
+        }
+    }
+
+    private void OnPreviewKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (ViewModel is { Recorder.IsOpen: true } vm && KeyNames.IsModifier(e.Key))
+        {
+            vm.Recorder.ShowModifiers(KeyNames.ToModifiers(e.KeyModifiers) & ~KeyNames.ModifierOf(e.Key));
+            e.Handled = true;
+        }
+    }
+
+    private void OnPreviewTextInput(object? sender, TextInputEventArgs e)
+    {
+        if (ViewModel?.Recorder.IsOpen == true)
+        {
+            e.Handled = true;
+        }
     }
 
     private static bool Do(Action action)

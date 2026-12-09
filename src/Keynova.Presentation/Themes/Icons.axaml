@@ -13,5 +13,8 @@
   <StreamGeometry x:Key="Icon.star">M12,3.8 L14.5,8.9 L20.1,9.7 L16,13.6 L17,19.2 L12,16.5 L7,19.2 L8,13.6 L3.9,9.7 L9.5,8.9 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.star-off">M12,3.8 L14.5,8.9 L20.1,9.7 L16,13.6 L17,19.2 L12,16.5 L7,19.2 L8,13.6 L3.9,9.7 L9.5,8.9 Z M4,4 L20,20</StreamGeometry>
   <StreamGeometry x:Key="Icon.command">M8,8 H16 V16 H8 Z M8,8 A2.5,2.5 0 1 1 8,7.99 M16,8 A2.5,2.5 0 1 1 16,7.99 M8,16 A2.5,2.5 0 1 1 8,15.99 M16,16 A2.5,2.5 0 1 1 16,15.99</StreamGeometry>
+  <StreamGeometry x:Key="Icon.keyboard">M4.5,6.5 H19.5 Q21.5,6.5 21.5,8.5 V15.5 Q21.5,17.5 19.5,17.5 H4.5 Q2.5,17.5 2.5,15.5 V8.5 Q2.5,6.5 4.5,6.5 Z M6.5,10 H6.6 M9.5,10 H9.6 M12.5,10 H12.6 M15.5,10 H15.6 M18,10 H18.1 M8,14 H16</StreamGeometry>
+  <StreamGeometry x:Key="Icon.keyboard-off">M4.5,6.5 H19.5 Q21.5,6.5 21.5,8.5 V15.5 Q21.5,17.5 19.5,17.5 H4.5 Q2.5,17.5 2.5,15.5 V8.5 Q2.5,6.5 4.5,6.5 Z M8,14 H16 M3,3 L21,21</StreamGeometry>
+  <StreamGeometry x:Key="Icon.plus">M12,5 V19 M5,12 H19</StreamGeometry>
   <StreamGeometry x:Key="Icon.warning">M12,4 L21,19.5 H3 Z M12,10 V14 M12,16.8 V17</StreamGeometry>
 </ResourceDictionary>

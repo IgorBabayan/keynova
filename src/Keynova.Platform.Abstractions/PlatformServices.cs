@@ -78,6 +78,26 @@ public interface IGlobalHotkeyService : IDisposable
     bool Unregister(string id);
 }
 
+/// <summary>Brings an already running application's window to the front.</summary>
+public interface IWindowActivationService
+{
+    bool IsSupported { get; }
+
+    /// <summary>Activates a top-level window of <paramref name="entry"/>; false when none is running or it cannot be activated.</summary>
+    bool TryActivate(AppEntry entry);
+}
+
+/// <summary>Starts Keynova when the user signs in. The OS registration is the source of truth.</summary>
+public interface IAutoStartService
+{
+    bool IsSupported { get; }
+
+    bool IsEnabled();
+
+    /// <summary>Registers or removes the per-user login item. Never requires administrator rights.</summary>
+    void SetEnabled(bool enabled);
+}
+
 public readonly record struct ScreenPoint(int X, int Y);
 
 public interface IWindowPlacementService
@@ -112,6 +132,7 @@ public static class CapabilityIds
     public const string Elevation = "applications.elevation";
     public const string GlobalHotkeys = "input.global-hotkeys";
     public const string CursorMonitor = "window.cursor-monitor";
+    public const string WindowActivation = "window.activation";
     public const string AutoStart = "system.autostart";
     public const string Tray = "system.tray";
 }

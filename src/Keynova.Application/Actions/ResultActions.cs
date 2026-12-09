@@ -1,3 +1,4 @@
+using Keynova.Application.Applications;
 using Keynova.Application.Catalog;
 using Keynova.Application.Search;
 using Keynova.Application.Settings;
@@ -36,6 +37,9 @@ public sealed record ResultAction(
 public static class ActionIds
 {
     public const string Open = "open";
+    public const string OpenNewInstance = "open-new-instance";
+    public const string RemoveShortcut = "remove-shortcut";
+    public const string AssignShortcut = "assign-shortcut";
     public const string RunAsAdministrator = "run-as-admin";
     public const string OpenLocation = "open-location";
     public const string CopyPath = "copy-path";
@@ -54,6 +58,7 @@ public interface IActionService
 
 public sealed class ActionService(
     IApplicationLauncher launcher,
+    ApplicationOpener opener,
     IClipboardService clipboard,
     ISettingsService settings) : IActionService
 {
@@ -92,12 +97,17 @@ public sealed class ActionService(
     {
         var actions = new List<ResultAction>
         {
-            new(ActionIds.Open, "Open Application", "open", ct => LaunchAsync(app, false, ct)),
+            new(ActionIds.Open, "Open Application", "open", ct => OpenAsync(app, new OpenOptions(PreferExisting), ct)),
         };
 
         if (launcher.CanElevate(app))
         {
-            actions.Add(new ResultAction(ActionIds.RunAsAdministrator, "Run as Administrator", "shield", ct => LaunchAsync(app, true, ct)));
+            actions.Add(new ResultAction(ActionIds.RunAsAdministrator, "Run as Administrator", "shield", ct => OpenAsync(app, new OpenOptions(false, Elevated: true), ct)));
+        }
+
+        if (opener.CanActivateExisting && PreferExisting)
+        {
+            actions.Add(new ResultAction(ActionIds.OpenNewInstance, "Open New Instance", "plus", ct => OpenAsync(app, new OpenOptions(false), ct)));
         }
 
         if (launcher.CanRevealLocation(app))
@@ -111,6 +121,11 @@ public sealed class ActionService(
 
         // For keyboard bindings outside Keynova: keynova --run <application-id>
         actions.Add(new ResultAction(ActionIds.CopyId, "Copy Application ID", "copy", ct => CopyAsync(app.Id, ct)));
+
+        if (settings.Current.Shortcuts.Applications.Any(a => a.ApplicationId == app.Id))
+        {
+            actions.Add(new ResultAction(ActionIds.RemoveShortcut, "Remove Global Shortcut", "keyboard-off", ct => RemoveShortcutAsync(app.Id, ct), HidesLauncher: false));
+        }
         return actions;
     }
 
@@ -119,8 +134,18 @@ public sealed class ActionService(
         new(ActionIds.RunCommand, "Run Command", command.IconKey, async ct => ToOutcome(await command.ExecuteAsync(ct).ConfigureAwait(false)), command.HidesLauncher),
     ];
 
-    private async Task<ActionOutcome> LaunchAsync(AppEntry app, bool elevated, CancellationToken cancellationToken) =>
-        ToOutcome(await launcher.LaunchAsync(app, elevated, cancellationToken).ConfigureAwait(false));
+    private bool PreferExisting => settings.Current.General.ActivationMode == ActivationMode.ActivateExisting;
+
+    private async Task<ActionOutcome> OpenAsync(AppEntry app, OpenOptions options, CancellationToken cancellationToken) =>
+        ToOutcome(await opener.OpenAsync(app, options, cancellationToken).ConfigureAwait(false));
+
+    private async Task<ActionOutcome> RemoveShortcutAsync(string applicationId, CancellationToken cancellationToken)
+    {
+        await settings.UpdateAsync(
+            s => s with { Shortcuts = s.Shortcuts with { Applications = s.Shortcuts.Applications.Where(a => a.ApplicationId != applicationId).ToArray() } },
+            cancellationToken).ConfigureAwait(false);
+        return new ActionOutcome(ActionStatus.Success, "Global shortcut removed.");
+    }
 
     private async Task<ActionOutcome> CopyAsync(string text, CancellationToken cancellationToken)
     {

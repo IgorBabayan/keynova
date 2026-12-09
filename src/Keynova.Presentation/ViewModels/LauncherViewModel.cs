@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Keynova.Application.Actions;
+using Keynova.Application.Applications;
 using Keynova.Application.Catalog;
 using Keynova.Application.Search;
 using Keynova.Application.Settings;
@@ -38,8 +39,10 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         ISettingsService settings,
         IIconCache icons,
         IUiDispatcher ui,
+        ShortcutRecorderViewModel recorder,
         ILogger<LauncherViewModel> logger)
     {
+        Recorder = recorder;
         _search = search;
         _catalog = catalog;
         _actions = actions;
@@ -72,6 +75,8 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         Shortcut.CurrentPlatform == KeyLabelPlatform.MacOS ? ShortcutModifiers.Meta : ShortcutModifiers.Control;
 
     public ActionPanelViewModel ActionPanel { get; } = new();
+
+    public ShortcutRecorderViewModel Recorder { get; }
 
     public IReadOnlyList<string> ActionShortcutParts { get; }
 
@@ -124,6 +129,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     {
         AnimationsEnabled = _settings.Current.Appearance.EnableAnimations;
         CloseActionPanel();
+        Recorder.Cancel();
         if (_settings.Current.General.ClearSearchOnOpen && Query.Length > 0)
         {
             Query = string.Empty;
@@ -139,6 +145,14 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Called when the window has been hidden by any means.</summary>
+    public void OnHidden()
+    {
+        // Never leave global shortcuts suspended behind a hidden recorder.
+        Recorder.Cancel();
+        CloseActionPanel();
+    }
+
     public void OnDeactivated()
     {
         if (_settings.Current.General.HideOnFocusLoss)
@@ -150,12 +164,19 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     public void RequestHide()
     {
         CloseActionPanel();
+        Recorder.Cancel();
         HideRequested?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Escape: closes the action panel first, otherwise hides the launcher.</summary>
     public void Escape()
     {
+        if (Recorder.IsOpen)
+        {
+            Recorder.Cancel();
+            return;
+        }
+
         if (IsActionPanelOpen)
         {
             CloseActionPanel();
@@ -237,7 +258,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             return Task.CompletedTask;
         }
 
-        var actions = _actions.GetActions(row.Item);
+        var actions = GetActions(row.Item);
         var action = secondary && actions.Count > 1 ? actions[1] : actions.FirstOrDefault();
         return action is null ? Task.CompletedTask : ExecuteAsync(action);
     }
@@ -261,7 +282,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             return;
         }
 
-        ActionPanel.Load(row.Title, _actions.GetActions(row.Item));
+        ActionPanel.Load(row.Title, GetActions(row.Item));
         IsActionPanelOpen = true;
     }
 
@@ -277,6 +298,40 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         {
             OpenActionPanel();
         }
+    }
+
+    /// <summary>Saves the recorded shortcut and reports the operating system's answer in the launcher.</summary>
+    public async Task SaveRecordingAsync()
+    {
+        var result = await Recorder.SaveAsync();
+        if (result is { } outcome)
+        {
+            RunOnUi(() => ShowNotice(outcome.Message, outcome.IsError ? NoticeKind.Error : NoticeKind.Success));
+        }
+    }
+
+    /// <summary>Platform actions plus the launcher's own "Assign Global Shortcut…".</summary>
+    public IReadOnlyList<ResultAction> GetActions(SearchItem item)
+    {
+        var actions = _actions.GetActions(item).ToList();
+        if (item.Payload is AppEntry app)
+        {
+            var assigned = _settings.Current.Shortcuts.Applications.Any(a => a.ApplicationId == app.Id);
+            var assign = new ResultAction(
+                ActionIds.AssignShortcut,
+                assigned ? "Change Global Shortcut…" : "Assign Global Shortcut…",
+                "keyboard",
+                _ =>
+                {
+                    RunOnUi(() => Recorder.Begin(app));
+                    return Task.FromResult(ActionOutcome.Done);
+                },
+                HidesLauncher: false);
+            var index = actions.FindIndex(a => a.Id is ActionIds.RemoveShortcut or ActionIds.AddFavorite or ActionIds.RemoveFavorite);
+            actions.Insert(index < 0 ? actions.Count : index, assign);
+        }
+
+        return actions;
     }
 
     public Task ExecuteSelectedPanelActionAsync() =>
@@ -375,9 +430,28 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         Select(results.Count > 0 ? 0 : -1);
     }
 
+    /// <summary>Display labels of assigned application shortcuts, keyed by search item id.</summary>
+    private Dictionary<string, string> ShortcutLabels()
+    {
+        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in _settings.Current.Shortcuts.Applications)
+        {
+            if (entry.Enabled && Shortcut.TryParse(entry.Shortcut, out var shortcut))
+            {
+                labels[ApplicationCatalog.ApplicationIdPrefix + entry.ApplicationId] = CompactLabel(shortcut);
+            }
+        }
+
+        return labels;
+    }
+
+    private static string CompactLabel(Shortcut shortcut) =>
+        string.Join(' ', KeyCaps.From(shortcut.ToDisplayParts(Shortcut.CurrentPlatform)));
+
     private (IReadOnlyList<LauncherRow>, List<ResultRow>) BuildEmptyState()
     {
         var settings = _settings.Current;
+        var shortcutLabels = ShortcutLabels();
         var platform = Shortcut.CurrentPlatform;
         var rows = new List<LauncherRow>();
         var results = new List<ResultRow>();
@@ -412,7 +486,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             rows.Add(new GroupHeaderRow(title));
             foreach (var item in items)
             {
-                Add(new ResultRow(item, [], KindLabel(kind), false));
+                Add(shortcutLabels.TryGetValue(item.Id, out var label)
+                    ? new ResultRow(item, [], label, true)
+                    : new ResultRow(item, [], KindLabel(kind), false));
             }
         }
 
@@ -423,8 +499,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static (IReadOnlyList<LauncherRow>, List<ResultRow>) BuildSearchResults(IReadOnlyList<SearchHit> hits)
+    private (IReadOnlyList<LauncherRow>, List<ResultRow>) BuildSearchResults(IReadOnlyList<SearchHit> hits)
     {
+        var shortcutLabels = ShortcutLabels();
         var rows = new List<LauncherRow>(hits.Count + 2);
         var results = new List<ResultRow>(hits.Count);
 
@@ -434,7 +511,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             rows.Add(new GroupHeaderRow(group.Key == SearchItemKind.Application ? "Applications" : "Commands"));
             foreach (var hit in group)
             {
-                var row = new ResultRow(hit.Item, hit.Highlights, KindLabel(hit.Item.Kind), false);
+                var row = shortcutLabels.TryGetValue(hit.Item.Id, out var label)
+                    ? new ResultRow(hit.Item, hit.Highlights, label, true)
+                    : new ResultRow(hit.Item, hit.Highlights, KindLabel(hit.Item.Kind), false);
                 rows.Add(row);
                 results.Add(row);
             }

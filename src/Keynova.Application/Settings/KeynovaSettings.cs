@@ -7,6 +7,15 @@ public enum ThemeMode
     Light,
 }
 
+/// <summary>What "Open Application" does when the application is already running.</summary>
+public enum ActivationMode
+{
+    /// <summary>Bring the running window to the front; start the app only when it is not running.</summary>
+    ActivateExisting,
+    /// <summary>Always start a new instance.</summary>
+    LaunchNew,
+}
+
 public enum LauncherPosition
 {
     TopCenter,
@@ -41,7 +50,7 @@ public sealed record KeynovaSettings
         SchemaVersion = CurrentSchemaVersion,
         General = General ?? new GeneralSettings(),
         Appearance = (Appearance ?? new AppearanceSettings()).Normalize(),
-        Shortcuts = Shortcuts ?? new ShortcutSettings(),
+        Shortcuts = (Shortcuts ?? new ShortcutSettings()).Normalize(),
         Favorites = (Favorites ?? []).Where(f => !string.IsNullOrWhiteSpace(f)).Distinct(StringComparer.Ordinal).ToArray(),
         AdditionalApplicationDirectories = (AdditionalApplicationDirectories ?? []).Where(d => !string.IsNullOrWhiteSpace(d)).ToArray(),
     };
@@ -59,6 +68,8 @@ public sealed record GeneralSettings
     public bool HideAfterExecute { get; set; } = true;
 
     public bool ClearSearchOnOpen { get; set; } = true;
+
+    public ActivationMode ActivationMode { get; set; } = ActivationMode.ActivateExisting;
 }
 
 public sealed record AppearanceSettings
@@ -108,4 +119,38 @@ public sealed record ShortcutSettings
     public string LauncherShortcut { get; set; } = DefaultLauncherShortcut;
 
     public bool LauncherShortcutEnabled { get; set; } = true;
+
+    /// <summary>Global shortcuts that open applications without showing the launcher.</summary>
+    public IReadOnlyList<ApplicationShortcut> Applications { get; set; } = [];
+
+    /// <summary>Drops incomplete entries and keeps one shortcut per application (the last one wins).</summary>
+    public ShortcutSettings Normalize() => this with
+    {
+        Applications = (Applications ?? [])
+            .Where(a => a is not null && !string.IsNullOrWhiteSpace(a.ApplicationId) && !string.IsNullOrWhiteSpace(a.Shortcut))
+            .GroupBy(a => a.ApplicationId, StringComparer.Ordinal)
+            .Select(g => g.Last())
+            .ToArray(),
+    };
+}
+
+/// <summary>A global shortcut bound to one application.</summary>
+public sealed record ApplicationShortcut
+{
+    /// <summary><c>AppEntry.Id</c> of the application, as shown by "Copy Application ID".</summary>
+    public string ApplicationId { get; set; } = string.Empty;
+
+    /// <summary>Canonical shortcut text such as <c>Ctrl+Alt+R</c>.</summary>
+    public string Shortcut { get; set; } = string.Empty;
+
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Bring an existing window to the front instead of starting another instance.</summary>
+    public bool ActivateExisting { get; set; } = true;
+
+    /// <summary>Passed to the executable, separately from its path. Forces a new instance.</summary>
+    public string? Arguments { get; set; }
+
+    /// <summary>Start through the elevation prompt (UAC on Windows). Forces a new instance.</summary>
+    public bool RunAsAdministrator { get; set; }
 }

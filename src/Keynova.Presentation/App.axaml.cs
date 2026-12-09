@@ -1,5 +1,6 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Keynova.Application.Applications;
 using Keynova.Application.Instance;
 using Keynova.Application.Launcher;
 using Keynova.Application.Settings;
@@ -34,6 +35,24 @@ public partial class App : Avalonia.Application
             hotkeys.Start();
             viewModel.SetHotkeyStatus(hotkeys.Status);
 
+            var appShortcuts = services.GetRequiredService<ApplicationShortcutManager>();
+            appShortcuts.OpenFailed += (_, message) =>
+            {
+                viewModel.ReportError(message);
+                launcher.Show();
+            };
+            appShortcuts.Start();
+            viewModel.Recorder.Started += (_, _) =>
+            {
+                hotkeys.Suspend();
+                appShortcuts.Suspend();
+            };
+            viewModel.Recorder.Ended += (_, _) =>
+            {
+                hotkeys.Resume();
+                appShortcuts.Resume();
+            };
+
             var request = InitialRequest;
             var settings = services.GetRequiredService<ISettingsService>().Current;
             launcher.Initialize(show: StartupPolicy.ShowsLauncher(request, settings.General.StartHidden));
@@ -49,6 +68,7 @@ public partial class App : Avalonia.Application
             desktop.ShutdownRequested += (_, _) =>
             {
                 services.GetRequiredService<TrayController>().Dispose();
+                appShortcuts.Dispose();
                 hotkeys.Dispose();
                 launcher.Dispose();
             };

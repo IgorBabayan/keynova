@@ -44,8 +44,11 @@ public sealed class InstanceRequestHandlerTests
     [TestCleanup]
     public void Cleanup() => _catalog.Dispose();
 
+    private readonly FakeActivation _activation = new();
+    private readonly InMemorySettingsService _settings = new();
+
     private InstanceRequestHandler Handler() =>
-        new(_window, _catalog, _apps, new CommandRegistry([_command]), _lifetime, NullLogger<InstanceRequestHandler>.Instance);
+        new(_window, _catalog, TestOpeners.Create(_apps, _activation), _settings, new CommandRegistry([_command]), _lifetime, NullLogger<InstanceRequestHandler>.Instance);
 
     private Task<InstanceReply> Send(InstanceAction action, string? argument = null) =>
         Handler().HandleAsync(new InstanceRequest(action, argument), CancellationToken.None);
@@ -195,7 +198,7 @@ public sealed class InstanceRequestHandlerTests
     [TestMethod]
     public async Task HandlerFailures_BecomeReplies()
     {
-        var reply = await new InstanceRequestHandler(new ThrowingLauncher(), _catalog, _apps, new CommandRegistry([]), _lifetime, NullLogger<InstanceRequestHandler>.Instance)
+        var reply = await new InstanceRequestHandler(new ThrowingLauncher(), _catalog, TestOpeners.Create(_apps), _settings, new CommandRegistry([]), _lifetime, NullLogger<InstanceRequestHandler>.Instance)
             .HandleAsync(new InstanceRequest(InstanceAction.Show), CancellationToken.None);
 
         Assert.AreEqual(InstanceReply.Fail("boom"), reply);
@@ -210,6 +213,51 @@ public sealed class InstanceRequestHandlerTests
         }
 
         public void Toggle()
+        {
+        }
+    }
+}
+
+[TestClass]
+public sealed class InstanceRunActivationTests
+{
+    [TestMethod]
+    public async Task Run_BringsARunningApplicationForward()
+    {
+        var discovery = new FakeDiscoveryService();
+        var settings = new InMemorySettingsService();
+        using var catalog = new ApplicationCatalog(discovery, new CommandRegistry([]), settings, new CatalogRefresher(), NullLogger<ApplicationCatalog>.Instance);
+        await catalog.RefreshAsync();
+        var launcher = new FakeLauncher();
+        var activation = new FakeActivation();
+        activation.Running.Add("test:terminal");
+        var handler = new InstanceRequestHandler(new NoWindow(), catalog, TestOpeners.Create(launcher, activation), settings, new CommandRegistry([]), new NoLifetime(), NullLogger<InstanceRequestHandler>.Instance);
+
+        var reply = await handler.HandleAsync(new InstanceRequest(InstanceAction.Run, "test:terminal"), CancellationToken.None);
+
+        Assert.IsTrue(reply.Ok);
+        Assert.HasCount(1, activation.Activated);
+        Assert.IsEmpty(launcher.Launches);
+    }
+
+    private sealed class NoWindow : ILauncherController
+    {
+        public void Show()
+        {
+        }
+
+        public void Hide()
+        {
+        }
+
+        public void Toggle()
+        {
+        }
+    }
+
+    private sealed class NoLifetime : IAppLifetime
+    {
+        public void Shutdown()
         {
         }
     }

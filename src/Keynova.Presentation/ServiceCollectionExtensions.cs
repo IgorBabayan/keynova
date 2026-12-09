@@ -15,6 +15,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IClipboardService, AvaloniaClipboardService>();
         services.AddSingleton<IAppLifetime, DesktopAppLifetime>();
         services.AddSingleton<ThemeController>();
+        services.AddSingleton<ShortcutRecorderViewModel>();
         services.AddSingleton<LauncherViewModel>();
         services.AddSingleton<LauncherController>();
         services.AddSingleton<TrayController>();

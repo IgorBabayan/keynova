@@ -15,7 +15,9 @@ public sealed class ActionServiceTests
     private readonly FakeClipboard _clipboard = new();
     private readonly InMemorySettingsService _settings = new();
 
-    private ActionService CreateService() => new(_launcher, _clipboard, _settings);
+    private readonly FakeActivation _activation = new();
+
+    private ActionService CreateService() => new(_launcher, TestOpeners.Create(_launcher, _activation), _clipboard, _settings);
 
     private static SearchItem AppItem(AppEntry app) => new()
     {
@@ -39,7 +41,7 @@ public sealed class ActionServiceTests
         var actions = CreateService().GetActions(AppItem(TestApps.Sample[0]));
 
         CollectionAssert.AreEqual(
-            new[] { ActionIds.Open, ActionIds.RunAsAdministrator, ActionIds.OpenLocation, ActionIds.CopyPath, ActionIds.CopyName, ActionIds.CopyId, ActionIds.AddFavorite },
+            new[] { ActionIds.Open, ActionIds.RunAsAdministrator, ActionIds.OpenNewInstance, ActionIds.OpenLocation, ActionIds.CopyPath, ActionIds.CopyName, ActionIds.CopyId, ActionIds.AddFavorite },
             actions.Select(a => a.Id).ToArray());
         Assert.AreEqual(ActionService.PrimaryShortcut, actions[0].Shortcut);
         Assert.AreEqual(ActionService.SecondaryShortcut, actions[1].Shortcut);

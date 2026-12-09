@@ -55,6 +55,23 @@ public sealed class FallbackHotkeyService : IGlobalHotkeyService
     }
 }
 
+public sealed class FallbackWindowActivationService : IWindowActivationService
+{
+    public bool IsSupported => false;
+
+    public bool TryActivate(AppEntry entry) => false;
+}
+
+public sealed class FallbackAutoStartService : IAutoStartService
+{
+    public bool IsSupported => false;
+
+    public bool IsEnabled() => false;
+
+    public void SetEnabled(bool enabled) =>
+        throw new PlatformNotSupportedException($"Launch at login is not implemented on {FallbackCapabilityService.CurrentPlatformName} yet.");
+}
+
 public sealed class FallbackWindowPlacementService : IWindowPlacementService
 {
     public ScreenPoint? GetCursorPosition() => null;
@@ -74,6 +91,7 @@ public sealed class FallbackCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.Elevation, "Run as administrator", CapabilityStatus.NotImplemented),
         new(CapabilityIds.GlobalHotkeys, "Global shortcuts", CapabilityStatus.NotImplemented),
         new(CapabilityIds.CursorMonitor, "Open on the cursor's monitor", CapabilityStatus.NotImplemented),
+        new(CapabilityIds.WindowActivation, "Activate running applications", CapabilityStatus.NotImplemented),
         new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.NotImplemented),
         new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Limited, "Shown where the desktop provides a tray; otherwise use the Quit Keynova command or keynova --quit."),
     ];

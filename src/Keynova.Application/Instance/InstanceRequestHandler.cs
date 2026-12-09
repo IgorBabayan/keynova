@@ -1,6 +1,8 @@
+using Keynova.Application.Applications;
 using Keynova.Application.Catalog;
 using Keynova.Application.Commands;
 using Keynova.Application.Launcher;
+using Keynova.Application.Settings;
 using Keynova.Domain.Applications;
 using Keynova.Extensions.Abstractions;
 using Keynova.Platform.Abstractions;
@@ -12,7 +14,8 @@ namespace Keynova.Application.Instance;
 public sealed class InstanceRequestHandler(
     ILauncherController launcher,
     ApplicationCatalog catalog,
-    IApplicationLauncher applicationLauncher,
+    ApplicationOpener opener,
+    ISettingsService settings,
     ICommandRegistry commands,
     IAppLifetime lifetime,
     ILogger<InstanceRequestHandler> logger)
@@ -108,7 +111,8 @@ public sealed class InstanceRequestHandler(
             return InstanceReply.Fail($"No application matches '{idOrName}'. Use \"Copy Application ID\" in the action panel to get its identifier.");
         }
 
-        var result = await applicationLauncher.LaunchAsync(app, elevated: false, cancellationToken).ConfigureAwait(false);
+        var preferExisting = settings.Current.General.ActivationMode == ActivationMode.ActivateExisting;
+        var result = await opener.OpenAsync(app, new OpenOptions(preferExisting), cancellationToken).ConfigureAwait(false);
         return result.Status switch
         {
             LaunchStatus.Success => new InstanceReply(true, $"Started {app.DisplayName}."),

@@ -24,6 +24,7 @@ public sealed class ApplicationCatalog : IDisposable
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private IReadOnlyList<AppEntry> _applications = [];
     private Dictionary<string, SearchItem> _itemsById = new(StringComparer.Ordinal);
+    private Dictionary<string, AppEntry> _applicationsById = new(StringComparer.Ordinal);
     private volatile SearchIndex _index = SearchIndex.Empty;
     private readonly TaskCompletionSource _firstIndex = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _refreshing;
@@ -67,6 +68,9 @@ public sealed class ApplicationCatalog : IDisposable
 
     public SearchItem? FindItem(string itemId) => _itemsById.GetValueOrDefault(itemId);
 
+    /// <summary>Looks up an application by <see cref="AppEntry.Id"/>.</summary>
+    public AppEntry? FindApplication(string applicationId) => _applicationsById.GetValueOrDefault(applicationId);
+
     public async Task<int> RefreshAsync(CancellationToken cancellationToken = default)
     {
         await _refreshLock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -79,6 +83,13 @@ public sealed class ApplicationCatalog : IDisposable
             var applications = await Task.Run(() => _discovery.DiscoverAsync(directories, cancellationToken), cancellationToken)
                 .ConfigureAwait(false);
             _applications = applications;
+            var byId = new Dictionary<string, AppEntry>(applications.Count, StringComparer.Ordinal);
+            foreach (var app in applications)
+            {
+                byId.TryAdd(app.Id, app);
+            }
+
+            _applicationsById = byId;
             RebuildIndex();
             _logger.LogInformation(
                 "Indexed {Count} applications in {Elapsed:F0} ms",

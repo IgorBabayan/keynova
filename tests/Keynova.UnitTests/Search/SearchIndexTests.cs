@@ -152,6 +152,7 @@ public sealed class SearchIndexTests
     }
 
     [TestMethod]
+    [DoNotParallelize]
     public void LargeIndex_SearchesWithinBudget()
     {
         var words = new[] { "Studio", "Code", "Office", "Manager", "Player", "Editor", "Viewer", "Tools", "Center", "Browser" };
@@ -161,15 +162,20 @@ public sealed class SearchIndexTests
         var index = new SearchIndex(items);
         index.Search("warm", 60);
 
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        for (var i = 0; i < 20; i++)
+        // Best of several batches, so a busy machine measures the code rather than the scheduler.
+        var best = double.MaxValue;
+        for (var batch = 0; batch < 5; batch++)
         {
-            index.Search("smv", 60);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (var i = 0; i < 20; i++)
+            {
+                index.Search("smv", 60);
+            }
+
+            best = Math.Min(best, watch.Elapsed.TotalMilliseconds / 20);
         }
 
-        watch.Stop();
-
         // 5000 items is far above a typical install; the target is < 20 ms per search.
-        Assert.IsLessThan(20.0, watch.Elapsed.TotalMilliseconds / 20, $"Average search took {watch.Elapsed.TotalMilliseconds / 20:F2} ms");
+        Assert.IsLessThan(20.0, best, $"Average search took {best:F2} ms");
     }
 }

@@ -1,4 +1,5 @@
 using Keynova.Application.Actions;
+using Keynova.Application.Applications;
 using Keynova.Application.Catalog;
 using Keynova.Application.Commands;
 using Keynova.Application.Instance;
@@ -16,6 +17,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<CatalogRefresher>();
         services.AddSingleton<ApplicationCatalog>();
         services.AddSingleton<ISearchService, SearchService>();
+        services.AddSingleton<ApplicationOpener>();
+        services.AddSingleton<ApplicationShortcutManager>();
         services.AddSingleton<IActionService, ActionService>();
         services.AddSingleton<LauncherHotkeyCoordinator>();
         services.AddSingleton<InstanceRequestHandler>();

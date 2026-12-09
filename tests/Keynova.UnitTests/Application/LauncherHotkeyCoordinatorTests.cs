@@ -126,3 +126,40 @@ public sealed class LauncherHotkeyCoordinatorTests
         CollectionAssert.Contains(_hotkeys.Unregistrations, LauncherHotkeyCoordinator.HotkeyId);
     }
 }
+
+[TestClass]
+public sealed class LauncherHotkeySuspensionTests
+{
+    private sealed class NoLauncher : ILauncherController
+    {
+        public void Show()
+        {
+        }
+
+        public void Hide()
+        {
+        }
+
+        public void Toggle()
+        {
+        }
+    }
+
+    [TestMethod]
+    public async Task Suspend_ReleasesTheShortcutUntilResumed()
+    {
+        var hotkeys = new FakeHotkeyService();
+        var settings = new InMemorySettingsService();
+        using var coordinator = new LauncherHotkeyCoordinator(hotkeys, settings, new NoLauncher(), NullLogger<LauncherHotkeyCoordinator>.Instance);
+        coordinator.Start();
+
+        coordinator.Suspend();
+        await settings.UpdateAsync(s => s with { Shortcuts = s.Shortcuts with { LauncherShortcut = "Ctrl+Space" } });
+        Assert.HasCount(1, hotkeys.Registrations, "changes wait while suspended");
+        CollectionAssert.Contains(hotkeys.Unregistrations, LauncherHotkeyCoordinator.HotkeyId);
+
+        coordinator.Resume();
+        Assert.AreEqual(Shortcut.Parse("Ctrl+Space"), hotkeys.Registrations.Last().Shortcut);
+        Assert.IsTrue(coordinator.Status!.IsRegistered);
+    }
+}

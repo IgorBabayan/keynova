@@ -117,6 +117,8 @@ public sealed class LauncherController : ILauncherController, IDisposable
         {
             _window.Hide();
         }
+
+        _viewModel.OnHidden();
     }
 
     private static void ApplyAppearance(LauncherWindow window, AppearanceSettings appearance)

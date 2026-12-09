@@ -1,5 +1,6 @@
 using Avalonia.Media;
 using Keynova.Application.Actions;
+using Keynova.Application.Applications;
 using Keynova.Application.Catalog;
 using Keynova.Application.Commands;
 using Keynova.Application.Search;
@@ -40,19 +41,29 @@ internal sealed class LauncherFixture : IDisposable
             Catalog.RefreshAsync().GetAwaiter().GetResult();
         }
 
+        var opener = TestOpeners.Create(Launcher, Activation);
+        Shortcuts = new ApplicationShortcutManager(Hotkeys, Settings, Catalog, opener, NullLogger<ApplicationShortcutManager>.Instance);
+        Shortcuts.Start();
         ViewModel = new LauncherViewModel(
             new SearchService(Catalog),
             Catalog,
-            new ActionService(Launcher, new FakeClipboard(), Settings),
+            new ActionService(Launcher, opener, new FakeClipboard(), Settings),
             Settings,
             Icons,
             new ImmediateUiDispatcher(),
+            new ShortcutRecorderViewModel(Settings, Shortcuts, Catalog),
             NullLogger<LauncherViewModel>.Instance);
     }
 
     public FakeDiscoveryService Discovery { get; } = new();
 
     public FakeLauncher Launcher { get; } = new();
+
+    public FakeActivation Activation { get; } = new();
+
+    public FakeHotkeyService Hotkeys { get; } = new();
+
+    public ApplicationShortcutManager Shortcuts { get; }
 
     public InMemorySettingsService Settings { get; } = new();
 
@@ -67,6 +78,7 @@ internal sealed class LauncherFixture : IDisposable
     public void Dispose()
     {
         ViewModel.Dispose();
+        Shortcuts.Dispose();
         Catalog.Dispose();
     }
 }

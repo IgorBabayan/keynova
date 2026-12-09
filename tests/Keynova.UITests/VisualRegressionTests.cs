@@ -15,9 +15,6 @@ namespace Keynova.UITests;
 [TestClass]
 public sealed class VisualRegressionTests
 {
-    private const double MaxDifferentPixelRatio = 0.01;
-    private const int ChannelTolerance = 24;
-
     public TestContext TestContext { get; set; } = null!;
 
     [TestCleanup]
@@ -76,15 +73,23 @@ public sealed class VisualRegressionTests
         return ui;
     }
 
-    private void Verify(LauncherUi ui, string name, [CallerFilePath] string sourceFile = "")
+    private void Verify(LauncherUi ui, string name) => VisualRegression.Verify(TestContext, ui, name);
+}
+
+internal static class VisualRegression
+{
+    private const double MaxDifferentPixelRatio = 0.01;
+    private const int ChannelTolerance = 24;
+
+    public static void Verify(TestContext testContext, LauncherUi ui, string name, [CallerFilePath] string sourceFile = "")
     {
         LauncherUi.Pump();
         using var frame = ui.Window.CaptureRenderedFrame() ?? throw new AssertFailedException("No frame was rendered.");
-        var outputDirectory = Path.Combine(TestContext.TestRunResultsDirectory ?? Path.GetTempPath(), "visual");
+        var outputDirectory = Path.Combine(testContext.TestRunResultsDirectory ?? Path.GetTempPath(), "visual");
         Directory.CreateDirectory(outputDirectory);
         var actualPath = Path.Combine(outputDirectory, name + ".png");
         frame.Save(actualPath, PngBitmapEncoderOptions.Default);
-        TestContext.AddResultFile(actualPath);
+        testContext.AddResultFile(actualPath);
 
         var baselineDirectory = Path.Combine(Path.GetDirectoryName(sourceFile)!, "Baselines");
         var baselinePath = Path.Combine(baselineDirectory, name + ".png");

@@ -100,7 +100,7 @@
                 VerticalAlignment="Bottom"
                 Margin="0,0,10,8"
                 Width="330"
-                MaxHeight="380">
+                MaxHeight="412">
           <Grid RowDefinitions="Auto,*,Auto,40">
             <TextBlock Classes="panel-title" Text="{Binding ActionPanel.Title}" />
             <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="0,0,0,6">
@@ -135,6 +135,45 @@
                      Text="{Binding ActionPanel.Filter}" PlaceholderText="Search actions…"
                      AutomationProperties.Name="Search actions" />
           </Grid>
+        </Border>
+        <Border x:Name="RecorderPanel"
+                Classes="action-panel recorder"
+                IsVisible="{Binding Recorder.IsOpen}"
+                Focusable="True"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Width="440"
+                Padding="22,18"
+                AutomationProperties.Name="Shortcut recorder">
+          <StackPanel Spacing="14">
+            <TextBlock Classes="panel-title" Margin="0" HorizontalAlignment="Center" Text="{Binding Recorder.Title}" />
+            <Panel MinHeight="36">
+              <ItemsControl x:Name="RecordedKeys" ItemsSource="{Binding Recorder.Keys}" HorizontalAlignment="Center" IsVisible="{Binding Recorder.HasKeys}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="6" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Border Classes="keycap large"><TextBlock Text="{Binding}" /></Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="state-detail" VerticalAlignment="Center" Text="Waiting for keys…" IsVisible="{Binding !Recorder.HasKeys}" />
+            </Panel>
+            <TextBlock Classes="recorder-message"
+                       Classes.error="{Binding Recorder.MessageKind, Converter={x:Static c:NoticeKindConverter.Error}}"
+                       Text="{Binding Recorder.Message}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+              <Border Classes="keycap"><TextBlock Text="↵" /></Border>
+              <TextBlock Classes="hint" Text="Save" Margin="0,0,10,0" />
+              <Border Classes="keycap"><TextBlock Text="Esc" /></Border>
+              <TextBlock Classes="hint" Text="Cancel" Margin="0,0,10,0" />
+              <Border Classes="keycap"><TextBlock Text="⌫" /></Border>
+              <TextBlock Classes="hint" Text="Clear" />
+            </StackPanel>
+          </StackPanel>
         </Border>
       </Panel>
 

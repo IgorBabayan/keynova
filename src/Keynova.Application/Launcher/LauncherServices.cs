@@ -37,6 +37,7 @@ public sealed class LauncherHotkeyCoordinator : IDisposable
     private string? _registeredText;
     private bool _registeredEnabled;
     private bool _started;
+    private bool _suspended;
 
     public LauncherHotkeyCoordinator(
         IGlobalHotkeyService hotkeys,
@@ -71,6 +72,27 @@ public sealed class LauncherHotkeyCoordinator : IDisposable
         Apply(_settings.Current.Shortcuts);
     }
 
+    /// <summary>Releases the launcher shortcut temporarily, e.g. while the user records a shortcut.</summary>
+    public void Suspend()
+    {
+        lock (_gate)
+        {
+            _suspended = true;
+            _registeredText = null;
+            _hotkeys.Unregister(HotkeyId);
+        }
+    }
+
+    public void Resume()
+    {
+        lock (_gate)
+        {
+            _suspended = false;
+        }
+
+        Apply(_settings.Current.Shortcuts);
+    }
+
     public void Dispose()
     {
         _settings.Changed -= OnSettingsChanged;
@@ -84,6 +106,11 @@ public sealed class LauncherHotkeyCoordinator : IDisposable
         HotkeyRegistration? status;
         lock (_gate)
         {
+            if (_suspended)
+            {
+                return;
+            }
+
             if (_registeredText == shortcuts.LauncherShortcut && _registeredEnabled == shortcuts.LauncherShortcutEnabled && Status is not null)
             {
                 return;

@@ -78,6 +78,32 @@ internal sealed class FakeLauncher : IApplicationLauncher
     }
 }
 
+internal sealed class FakeActivation : IWindowActivationService
+{
+    public HashSet<string> Running { get; } = new(StringComparer.Ordinal);
+
+    public List<AppEntry> Activated { get; } = [];
+
+    public bool IsSupported { get; set; } = true;
+
+    public bool TryActivate(AppEntry entry)
+    {
+        if (!IsSupported || !Running.Contains(entry.Id))
+        {
+            return false;
+        }
+
+        Activated.Add(entry);
+        return true;
+    }
+}
+
+internal static class TestOpeners
+{
+    public static Keynova.Application.Applications.ApplicationOpener Create(FakeLauncher launcher, FakeActivation? activation = null) =>
+        new(launcher, activation ?? new FakeActivation(), Microsoft.Extensions.Logging.Abstractions.NullLogger<Keynova.Application.Applications.ApplicationOpener>.Instance);
+}
+
 internal sealed class FakeClipboard : IClipboardService
 {
     public string? Text { get; private set; }
