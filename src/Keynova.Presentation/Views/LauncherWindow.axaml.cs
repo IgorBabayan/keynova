@@ -1,0 +1,189 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Keynova.Presentation.ViewModels;
+
+namespace Keynova.Presentation.Views;
+
+public enum ShellMode
+{
+    /// <summary>Rounded, shadowed shell over a transparent window.</summary>
+    Floating,
+    /// <summary>Translucent shell over a native backdrop blur.</summary>
+    Blurred,
+    /// <summary>Square, margin-less shell when transparency is unavailable.</summary>
+    Opaque,
+}
+
+public partial class LauncherWindow : Window
+{
+    public LauncherWindow()
+    {
+        InitializeComponent();
+    }
+
+    public LauncherWindow(LauncherViewModel viewModel)
+        : this()
+    {
+        DataContext = viewModel;
+        viewModel.SelectionChanged += (_, _) => ScrollSelectionIntoView();
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(LauncherViewModel.IsActionPanelOpen))
+            {
+                FocusActiveInput();
+            }
+        };
+
+        // Tunnelling, so navigation keys are seen before the search box consumes them.
+        AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        ResultsList.AddHandler(PointerReleasedEvent, OnResultPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+        ActionList.AddHandler(PointerReleasedEvent, OnActionPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+        Deactivated += (_, _) => (DataContext as LauncherViewModel)?.OnDeactivated();
+    }
+
+    private LauncherViewModel? ViewModel => DataContext as LauncherViewModel;
+
+    /// <summary>How the window shell is drawn for the transparency the platform actually granted.</summary>
+    public static ShellMode ShellModeFor(WindowTransparencyLevel level)
+    {
+        if (level == WindowTransparencyLevel.AcrylicBlur || level == WindowTransparencyLevel.Mica || level == WindowTransparencyLevel.Blur)
+        {
+            return ShellMode.Blurred;
+        }
+
+        return level == WindowTransparencyLevel.Transparent ? ShellMode.Floating : ShellMode.Opaque;
+    }
+
+    /// <summary>
+    /// Without a compositor (e.g. bare X11) nothing outside the rounded shell can be transparent, so the
+    /// shadow margin and corners are dropped instead of showing a solid frame.
+    /// </summary>
+    public void UpdateShellMode()
+    {
+        var mode = ShellModeFor(ActualTransparencyLevel);
+        Shell.Classes.Set("opaque", mode == ShellMode.Opaque);
+        Shell.Classes.Set("blurred", mode == ShellMode.Blurred);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ActualTransparencyLevelProperty)
+        {
+            UpdateShellMode();
+        }
+    }
+
+    /// <summary>Puts keyboard focus where typing should go: the action filter or the search box.</summary>
+    public void FocusActiveInput()
+    {
+        var target = ViewModel?.IsActionPanelOpen == true ? ActionFilterBox : SearchBox;
+        target.Focus(NavigationMethod.Pointer);
+        if (target == SearchBox)
+        {
+            SearchBox.CaretIndex = SearchBox.Text?.Length ?? 0;
+        }
+    }
+
+    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        var mod = e.KeyModifiers.HasFlag(LauncherViewModel.ModKey == Domain.Input.ShortcutModifiers.Meta ? KeyModifiers.Meta : KeyModifiers.Control);
+        if (mod && e.Key == Key.K)
+        {
+            vm.ToggleActionPanel();
+            e.Handled = true;
+            return;
+        }
+
+        if (vm.IsActionPanelOpen)
+        {
+            e.Handled = e.Key switch
+            {
+                Key.Escape => Do(vm.CloseActionPanel),
+                Key.Down => Do(() => vm.ActionPanel.Move(1)),
+                Key.Up => Do(() => vm.ActionPanel.Move(-1)),
+                Key.Enter => Do(() => _ = vm.ExecuteSelectedPanelActionAsync()),
+                _ => false,
+            };
+            return;
+        }
+
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Alt) && e.Key is >= Key.D1 and <= Key.D9)
+        {
+            _ = vm.ExecuteNumberedAsync(e.Key - Key.D0);
+            e.Handled = true;
+            return;
+        }
+
+        e.Handled = e.Key switch
+        {
+            Key.Down => Do(() => vm.MoveSelection(1)),
+            Key.Up => Do(() => vm.MoveSelection(-1)),
+            Key.PageDown => Do(() => vm.MovePage(1)),
+            Key.PageUp => Do(() => vm.MovePage(-1)),
+            Key.Enter => Do(() => _ = vm.ExecuteSelectedAsync(secondary: mod)),
+            Key.Escape => Do(vm.Escape),
+            _ => false,
+        };
+    }
+
+    private static bool Do(Action action)
+    {
+        action();
+        return true;
+    }
+
+    private void ScrollSelectionIntoView()
+    {
+        if (ViewModel?.SelectedRow is { } row)
+        {
+            // Bring the group header into view too when the first result of a group is selected.
+            var index = row.RowIndex > 0 && ViewModel.Rows[row.RowIndex - 1] is GroupHeaderRow ? row.RowIndex - 1 : row.RowIndex;
+            ResultsList.ScrollIntoView(index);
+            ResultsList.ScrollIntoView(row.RowIndex);
+        }
+    }
+
+    private void OnResultPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton == MouseButton.Left
+            && ViewModel is { } vm
+            && FindData<ResultRow>(e.Source) is { } row)
+        {
+            vm.Select(row);
+            _ = vm.ExecuteSelectedAsync();
+        }
+    }
+
+    private void OnActionPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton == MouseButton.Left
+            && ViewModel is { } vm
+            && FindData<ActionRow>(e.Source) is { } row)
+        {
+            _ = vm.ExecuteAsync(row.Action);
+        }
+    }
+
+    private static T? FindData<T>(object? source)
+        where T : class
+    {
+        for (var visual = source as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is StyledElement { DataContext: T data })
+            {
+                return data;
+            }
+        }
+
+        return null;
+    }
+}

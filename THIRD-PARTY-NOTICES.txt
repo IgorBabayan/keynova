@@ -1,0 +1,19 @@
+Keynova third-party dependencies
+================================
+
+Keynova's own source code is original. It uses the following third-party
+components, each under its own license:
+
+Runtime
+-------
+Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent  MIT       https://github.com/AvaloniaUI/Avalonia
+Avalonia.Fonts.Inter (Inter typeface)               MIT / OFL https://github.com/AvaloniaUI/Avalonia, https://rsms.me/inter
+CommunityToolkit.Mvvm                               MIT       https://github.com/CommunityToolkit/dotnet
+Microsoft.Extensions.DependencyInjection / Hosting  MIT       https://github.com/dotnet/runtime
+Serilog, Serilog.Extensions.Hosting,
+Serilog.Sinks.File                                  Apache-2.0 https://github.com/serilog/serilog
+
+Tests only
+----------
+MSTest                                              MIT       https://github.com/microsoft/testfx
+Avalonia.Headless                                   MIT       https://github.com/AvaloniaUI/Avalonia

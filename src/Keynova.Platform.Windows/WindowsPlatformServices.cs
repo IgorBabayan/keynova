@@ -1,0 +1,46 @@
+using System.Runtime.Versioning;
+using Keynova.Platform.Abstractions;
+using Keynova.Platform.Windows.Native;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Keynova.Platform.Windows;
+
+[SupportedOSPlatform("windows")]
+public sealed class WindowsWindowPlacementService : IWindowPlacementService
+{
+    public ScreenPoint? GetCursorPosition() =>
+        NativeMethods.GetCursorPos(out var point) ? new ScreenPoint(point.X, point.Y) : null;
+}
+
+[SupportedOSPlatform("windows")]
+public sealed class WindowsCapabilityService : IPlatformCapabilityService
+{
+    public string PlatformName => "Windows";
+
+    public IReadOnlyList<PlatformCapability> GetCapabilities() =>
+    [
+        new(CapabilityIds.ApplicationDiscovery, "Application discovery", CapabilityStatus.Available, "Start Menu shortcuts and configured folders"),
+        new(CapabilityIds.StoreApplications, "Microsoft Store apps", CapabilityStatus.NotImplemented, "Packaged apps without a Start Menu shortcut are not indexed yet."),
+        new(CapabilityIds.ApplicationIcons, "Application icons", CapabilityStatus.Available),
+        new(CapabilityIds.Elevation, "Run as administrator", CapabilityStatus.Available, "Uses the User Account Control prompt"),
+        new(CapabilityIds.GlobalHotkeys, "Global shortcuts", CapabilityStatus.Available, "RegisterHotKey"),
+        new(CapabilityIds.CursorMonitor, "Open on the cursor's monitor", CapabilityStatus.Available),
+        new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.NotImplemented),
+        new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.NotImplemented),
+    ];
+}
+
+public static class ServiceCollectionExtensions
+{
+    [SupportedOSPlatform("windows")]
+    public static IServiceCollection AddKeynovaWindowsPlatform(this IServiceCollection services)
+    {
+        services.AddSingleton<IApplicationDiscoveryService, WindowsApplicationDiscoveryService>();
+        services.AddSingleton<IApplicationLauncher, WindowsApplicationLauncher>();
+        services.AddSingleton<IApplicationIconProvider, WindowsIconProvider>();
+        services.AddSingleton<IGlobalHotkeyService, WindowsGlobalHotkeyService>();
+        services.AddSingleton<IWindowPlacementService, WindowsWindowPlacementService>();
+        services.AddSingleton<IPlatformCapabilityService, WindowsCapabilityService>();
+        return services;
+    }
+}

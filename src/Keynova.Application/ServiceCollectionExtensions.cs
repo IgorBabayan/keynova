@@ -1,0 +1,22 @@
+using Keynova.Application.Actions;
+using Keynova.Application.Catalog;
+using Keynova.Application.Commands;
+using Keynova.Application.Launcher;
+using Keynova.Application.Search;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Keynova.Application;
+
+public static class ServiceCollectionExtensions
+{
+    public static IServiceCollection AddKeynovaApplication(this IServiceCollection services)
+    {
+        services.AddSingleton<ICommandRegistry, CommandRegistry>();
+        services.AddSingleton<CatalogRefresher>();
+        services.AddSingleton<ApplicationCatalog>();
+        services.AddSingleton<ISearchService, SearchService>();
+        services.AddSingleton<IActionService, ActionService>();
+        services.AddSingleton<LauncherHotkeyCoordinator>();
+        return services;
+    }
+}

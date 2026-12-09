@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Keynova.Domain\Keynova.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Keynova.Application\Keynova.Application.csproj" />
+    <ProjectReference Include="..\..\src\Keynova.Infrastructure\Keynova.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Keynova.Extensions.BuiltIn\Keynova.Extensions.BuiltIn.csproj" />
+    <ProjectReference Include="..\..\src\Keynova.Platform.Abstractions\Keynova.Platform.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\Keynova.Platform.Windows\Keynova.Platform.Windows.csproj" />
+    <ProjectReference Include="..\..\src\Keynova.Presentation\Keynova.Presentation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+</Project>

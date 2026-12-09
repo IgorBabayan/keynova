@@ -1,0 +1,29 @@
+using Keynova.Platform.Abstractions;
+using Keynova.Platform.Abstractions.Fallback;
+using Keynova.Platform.Windows;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Keynova.Desktop;
+
+internal static class PlatformRegistration
+{
+    /// <summary>
+    /// Registers the native integration for the current OS. Platforms without one yet get fallbacks
+    /// that report the missing capability instead of pretending to work.
+    /// </summary>
+    public static IServiceCollection AddKeynovaPlatform(this IServiceCollection services)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return services.AddKeynovaWindowsPlatform();
+        }
+
+        services.AddSingleton<IApplicationDiscoveryService, FallbackDiscoveryService>();
+        services.AddSingleton<IApplicationLauncher, FallbackLauncher>();
+        services.AddSingleton<IApplicationIconProvider, FallbackIconProvider>();
+        services.AddSingleton<IGlobalHotkeyService, FallbackHotkeyService>();
+        services.AddSingleton<IWindowPlacementService, FallbackWindowPlacementService>();
+        services.AddSingleton<IPlatformCapabilityService, FallbackCapabilityService>();
+        return services;
+    }
+}

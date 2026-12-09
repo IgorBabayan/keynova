@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>keynova</AssemblyName>
+    <RootNamespace>Keynova.Desktop</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\keynova.ico</ApplicationIcon>
+    <!-- Startup and memory: the launcher is a long-lived background process. -->
+    <TieredPGO>true</TieredPGO>
+    <TieredCompilation>true</TieredCompilation>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Keynova.Application\Keynova.Application.csproj" />
+    <ProjectReference Include="..\Keynova.Infrastructure\Keynova.Infrastructure.csproj" />
+    <ProjectReference Include="..\Keynova.Presentation\Keynova.Presentation.csproj" />
+    <ProjectReference Include="..\Keynova.Extensions.BuiltIn\Keynova.Extensions.BuiltIn.csproj" />
+    <ProjectReference Include="..\Keynova.Platform.Abstractions\Keynova.Platform.Abstractions.csproj" />
+    <ProjectReference Include="..\Keynova.Platform.Windows\Keynova.Platform.Windows.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Serilog.Extensions.Hosting" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Keynova.IntegrationTests" />
+  </ItemGroup>
+</Project>
