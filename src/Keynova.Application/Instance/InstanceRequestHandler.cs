@@ -1,0 +1,132 @@
+using Keynova.Application.Catalog;
+using Keynova.Application.Commands;
+using Keynova.Application.Launcher;
+using Keynova.Domain.Applications;
+using Keynova.Extensions.Abstractions;
+using Keynova.Platform.Abstractions;
+using Microsoft.Extensions.Logging;
+
+namespace Keynova.Application.Instance;
+
+/// <summary>Carries out command-line requests inside the running Keynova process.</summary>
+public sealed class InstanceRequestHandler(
+    ILauncherController launcher,
+    ApplicationCatalog catalog,
+    IApplicationLauncher applicationLauncher,
+    ICommandRegistry commands,
+    IAppLifetime lifetime,
+    ILogger<InstanceRequestHandler> logger)
+{
+    /// <summary>How long --run waits for the first index after a cold start.</summary>
+    public static TimeSpan IndexWait { get; set; } = TimeSpan.FromSeconds(15);
+
+    public async Task<InstanceReply> HandleAsync(InstanceRequest request, CancellationToken cancellationToken)
+    {
+        logger.LogInformation("Handling request {Action} {Argument}", request.Action, request.Argument);
+        try
+        {
+            switch (request.Action)
+            {
+                case InstanceAction.Start:
+                case InstanceAction.Show:
+                    launcher.Show();
+                    return InstanceReply.Done;
+                case InstanceAction.Toggle:
+                    launcher.Toggle();
+                    return InstanceReply.Done;
+                case InstanceAction.Hide:
+                    launcher.Hide();
+                    return InstanceReply.Done;
+                case InstanceAction.Quit:
+                    lifetime.Shutdown();
+                    return InstanceReply.Done;
+                case InstanceAction.Reindex:
+                    var count = await catalog.RefreshAsync(cancellationToken).ConfigureAwait(false);
+                    return new InstanceReply(true, $"Indexed {count} applications.");
+                case InstanceAction.Run:
+                    return await RunApplicationAsync(request.Argument ?? string.Empty, cancellationToken).ConfigureAwait(false);
+                case InstanceAction.Command:
+                    return await RunCommandAsync(request.Argument ?? string.Empty, cancellationToken).ConfigureAwait(false);
+                case InstanceAction.Settings:
+                    return InstanceReply.Fail("The settings window is not available in this version yet.");
+                default:
+                    return InstanceReply.Fail($"'{request.Action}' cannot be sent to a running Keynova.");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Request {Action} failed", request.Action);
+            return InstanceReply.Fail(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Finds an application by its identifier (as copied with "Copy Application ID"), its search item id,
+    /// or — when unambiguous — its exact display name.
+    /// </summary>
+    public static AppEntry? FindApplication(IReadOnlyList<AppEntry> applications, string idOrName)
+    {
+        var key = idOrName.Trim();
+        if (key.StartsWith(ApplicationCatalog.ApplicationIdPrefix, StringComparison.Ordinal))
+        {
+            key = key[ApplicationCatalog.ApplicationIdPrefix.Length..];
+        }
+
+        var byId = applications.FirstOrDefault(a => string.Equals(a.Id, key, StringComparison.OrdinalIgnoreCase));
+        if (byId is not null)
+        {
+            return byId;
+        }
+
+        var byName = applications.Where(a => string.Equals(a.DisplayName, key, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+        return byName.Count == 1 ? byName[0] : null;
+    }
+
+    private async Task<InstanceReply> RunApplicationAsync(string idOrName, CancellationToken cancellationToken)
+    {
+        if (!catalog.HasIndexedOnce)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(IndexWait);
+            try
+            {
+                await catalog.WhenIndexedAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return InstanceReply.Fail("Applications are still being indexed. Try again in a moment.");
+            }
+        }
+
+        var app = FindApplication(catalog.Applications, idOrName);
+        if (app is null)
+        {
+            return InstanceReply.Fail($"No application matches '{idOrName}'. Use \"Copy Application ID\" in the action panel to get its identifier.");
+        }
+
+        var result = await applicationLauncher.LaunchAsync(app, elevated: false, cancellationToken).ConfigureAwait(false);
+        return result.Status switch
+        {
+            LaunchStatus.Success => new InstanceReply(true, $"Started {app.DisplayName}."),
+            LaunchStatus.Cancelled => InstanceReply.Fail($"Starting {app.DisplayName} was cancelled."),
+            _ => InstanceReply.Fail(result.Error ?? $"Couldn't start {app.DisplayName}."),
+        };
+    }
+
+    private async Task<InstanceReply> RunCommandAsync(string id, CancellationToken cancellationToken)
+    {
+        var key = id.StartsWith(ApplicationCatalog.CommandIdPrefix, StringComparison.Ordinal) ? id[ApplicationCatalog.CommandIdPrefix.Length..] : id;
+        if (commands.Find(key) is not { } command)
+        {
+            var known = string.Join(", ", commands.Commands.Select(c => c.Id));
+            return InstanceReply.Fail($"Unknown command '{id}'. Available: {known}.");
+        }
+
+        var result = await command.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        return new InstanceReply(result.Status == CommandStatus.Success, result.Message);
+    }
+}

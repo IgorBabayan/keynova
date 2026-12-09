@@ -234,3 +234,28 @@ public sealed class ShellModeTests
         Assert.IsFalse(ui.Window.Shell.Classes.Contains("blurred"));
     });
 }
+
+[TestClass]
+public sealed class ActionPanelLayoutTests
+{
+    [TestMethod]
+    public void EveryAction_FitsOrScrollsIntoView() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi();
+        ui.Type("rider");
+        ui.ViewModel.OpenActionPanel();
+        LauncherUi.Pump();
+
+        var count = ui.ViewModel.ActionPanel.Rows.Count;
+        for (var i = 1; i < count; i++)
+        {
+            ui.Press(PhysicalKey.ArrowDown);
+        }
+
+        var last = ui.Window.ActionList.ContainerFromIndex(count - 1)!;
+        var panel = ui.Window.ActionPanel;
+        var bottom = last.TranslatePoint(new Point(0, last.Bounds.Height), panel)!.Value.Y;
+        var filterTop = ui.Window.ActionFilterBox.TranslatePoint(new Point(0, 0), panel)!.Value.Y;
+        Assert.IsLessThanOrEqualTo(filterTop, bottom, "the selected last action is fully visible above the filter box");
+    });
+}

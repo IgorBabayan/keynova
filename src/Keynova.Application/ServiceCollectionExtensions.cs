@@ -1,6 +1,7 @@
 using Keynova.Application.Actions;
 using Keynova.Application.Catalog;
 using Keynova.Application.Commands;
+using Keynova.Application.Instance;
 using Keynova.Application.Launcher;
 using Keynova.Application.Search;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISearchService, SearchService>();
         services.AddSingleton<IActionService, ActionService>();
         services.AddSingleton<LauncherHotkeyCoordinator>();
+        services.AddSingleton<InstanceRequestHandler>();
         return services;
     }
 }

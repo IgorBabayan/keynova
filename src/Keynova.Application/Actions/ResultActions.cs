@@ -40,6 +40,7 @@ public static class ActionIds
     public const string OpenLocation = "open-location";
     public const string CopyPath = "copy-path";
     public const string CopyName = "copy-name";
+    public const string CopyId = "copy-id";
     public const string AddFavorite = "add-favorite";
     public const string RemoveFavorite = "remove-favorite";
     public const string RunCommand = "run-command";
@@ -107,6 +108,9 @@ public sealed class ActionService(
         var path = app.ExecutablePath ?? app.LaunchTarget;
         actions.Add(new ResultAction(ActionIds.CopyPath, "Copy Application Path", "copy", ct => CopyAsync(path, ct)));
         actions.Add(new ResultAction(ActionIds.CopyName, "Copy Application Name", "copy", ct => CopyAsync(app.DisplayName, ct)));
+
+        // For keyboard bindings outside Keynova: keynova --run <application-id>
+        actions.Add(new ResultAction(ActionIds.CopyId, "Copy Application ID", "copy", ct => CopyAsync(app.Id, ct)));
         return actions;
     }
 

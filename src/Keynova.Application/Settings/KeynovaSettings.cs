@@ -51,6 +51,9 @@ public sealed record GeneralSettings
 {
     public bool StartHidden { get; set; }
 
+    /// <summary>Tray icon (Windows, Linux StatusNotifier) or menu bar item (macOS).</summary>
+    public bool ShowTrayIcon { get; set; } = true;
+
     public bool HideOnFocusLoss { get; set; } = true;
 
     public bool HideAfterExecute { get; set; } = true;

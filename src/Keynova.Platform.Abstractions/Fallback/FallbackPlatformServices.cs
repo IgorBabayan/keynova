@@ -75,6 +75,6 @@ public sealed class FallbackCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.GlobalHotkeys, "Global shortcuts", CapabilityStatus.NotImplemented),
         new(CapabilityIds.CursorMonitor, "Open on the cursor's monitor", CapabilityStatus.NotImplemented),
         new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.NotImplemented),
-        new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.NotImplemented),
+        new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Limited, "Shown where the desktop provides a tray; otherwise use the Quit Keynova command or keynova --quit."),
     ];
 }

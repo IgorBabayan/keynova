@@ -25,6 +25,7 @@ public sealed class ApplicationCatalog : IDisposable
     private IReadOnlyList<AppEntry> _applications = [];
     private Dictionary<string, SearchItem> _itemsById = new(StringComparer.Ordinal);
     private volatile SearchIndex _index = SearchIndex.Empty;
+    private readonly TaskCompletionSource _firstIndex = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _refreshing;
     private bool _hasIndexedOnce;
 
@@ -56,6 +57,9 @@ public sealed class ApplicationCatalog : IDisposable
 
     /// <summary>True once the first discovery pass has finished, successfully or not.</summary>
     public bool HasIndexedOnce => Volatile.Read(ref _hasIndexedOnce);
+
+    /// <summary>Completes when the first discovery pass has finished.</summary>
+    public Task WhenIndexedAsync(CancellationToken cancellationToken = default) => _firstIndex.Task.WaitAsync(cancellationToken);
 
     public static string ItemIdFor(AppEntry entry) => ApplicationIdPrefix + entry.Id;
 
@@ -90,6 +94,7 @@ public sealed class ApplicationCatalog : IDisposable
         finally
         {
             Volatile.Write(ref _hasIndexedOnce, true);
+            _firstIndex.TrySetResult();
             Interlocked.Decrement(ref _refreshing);
             _refreshLock.Release();
             IndexChanged?.Invoke(this, EventArgs.Empty);

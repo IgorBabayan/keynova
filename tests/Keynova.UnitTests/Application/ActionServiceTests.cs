@@ -39,7 +39,7 @@ public sealed class ActionServiceTests
         var actions = CreateService().GetActions(AppItem(TestApps.Sample[0]));
 
         CollectionAssert.AreEqual(
-            new[] { ActionIds.Open, ActionIds.RunAsAdministrator, ActionIds.OpenLocation, ActionIds.CopyPath, ActionIds.CopyName, ActionIds.AddFavorite },
+            new[] { ActionIds.Open, ActionIds.RunAsAdministrator, ActionIds.OpenLocation, ActionIds.CopyPath, ActionIds.CopyName, ActionIds.CopyId, ActionIds.AddFavorite },
             actions.Select(a => a.Id).ToArray());
         Assert.AreEqual(ActionService.PrimaryShortcut, actions[0].Shortcut);
         Assert.AreEqual(ActionService.SecondaryShortcut, actions[1].Shortcut);
@@ -119,6 +119,15 @@ public sealed class ActionServiceTests
 
         await actions.Single(a => a.Id == ActionIds.CopyName).Execute(CancellationToken.None);
         Assert.AreEqual("Visual Studio Code", _clipboard.Text);
+    }
+
+    [TestMethod]
+    public async Task CopyId_CopiesTheIdentifierUsedByTheCommandLine()
+    {
+        var app = TestApps.Sample[3];
+        await CreateService().GetActions(AppItem(app)).Single(a => a.Id == ActionIds.CopyId).Execute(CancellationToken.None);
+
+        Assert.AreEqual(app.Id, _clipboard.Text);
     }
 
     [TestMethod]

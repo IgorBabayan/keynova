@@ -91,5 +91,6 @@ public sealed class WindowsIntegrationLogicTests
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.Elevation].Status);
         Assert.AreEqual(CapabilityStatus.NotImplemented, capabilities[CapabilityIds.StoreApplications].Status);
         Assert.AreEqual(CapabilityStatus.NotImplemented, capabilities[CapabilityIds.AutoStart].Status);
+        Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.Tray].Status);
     }
 }

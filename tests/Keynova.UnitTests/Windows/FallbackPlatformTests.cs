@@ -22,6 +22,10 @@ public sealed class FallbackPlatformTests
         Assert.AreEqual(HotkeyRegistrationStatus.Unsupported, hotkeys.Register("x", Shortcut.Parse("Alt+Space"), () => { }).Status);
         Assert.IsNull(await new FallbackIconProvider().GetIconAsync(app, 32, CancellationToken.None));
         Assert.IsNull(new FallbackWindowPlacementService().GetCursorPosition());
-        Assert.IsTrue(new FallbackCapabilityService().GetCapabilities().All(c => c.Status == CapabilityStatus.NotImplemented));
+        var capabilities = new FallbackCapabilityService().GetCapabilities();
+        Assert.IsTrue(capabilities.Where(c => c.Id != CapabilityIds.Tray).All(c => c.Status == CapabilityStatus.NotImplemented));
+        var tray = capabilities.Single(c => c.Id == CapabilityIds.Tray);
+        Assert.AreEqual(CapabilityStatus.Limited, tray.Status);
+        StringAssert.Contains(tray.Detail, "keynova --quit");
     }
 }

@@ -29,6 +29,13 @@ public partial class LauncherWindow : Window
     {
         DataContext = viewModel;
         viewModel.SelectionChanged += (_, _) => ScrollSelectionIntoView();
+        viewModel.ActionPanel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ActionPanelViewModel.SelectedIndex) && viewModel.ActionPanel.SelectedIndex >= 0)
+            {
+                ActionList.ScrollIntoView(viewModel.ActionPanel.SelectedIndex);
+            }
+        };
         viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(LauncherViewModel.IsActionPanelOpen))

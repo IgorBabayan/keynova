@@ -51,12 +51,12 @@ public sealed class LauncherController : ILauncherController, IDisposable
 
     public LauncherWindow? Window => _window;
 
-    /// <summary>Creates the window on the UI thread and shows it unless the user prefers starting hidden.</summary>
-    public void Initialize()
+    /// <summary>Creates the window on the UI thread (kept alive while hidden) and optionally shows it.</summary>
+    public void Initialize(bool show)
     {
         _window = new LauncherWindow(_viewModel);
         PreloadIcons();
-        if (!_settings.Current.General.StartHidden)
+        if (show)
         {
             ShowCore();
         }

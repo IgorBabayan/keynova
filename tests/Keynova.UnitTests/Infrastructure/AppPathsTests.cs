@@ -50,6 +50,48 @@ public sealed class AppPathsTests
     }
 
     [TestMethod]
+    public void KeynovaHome_PutsEverythingInOneFolder()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "portable-keynova");
+
+        var paths = AppPaths.Create(name => name == AppPaths.HomeOverrideVariable ? root : null);
+
+        Assert.AreEqual(Path.Combine(root, "config"), paths.ConfigDirectory);
+        Assert.AreEqual(Path.Combine(root, "data"), paths.DataDirectory);
+        Assert.AreEqual(Path.Combine(root, "logs"), paths.LogDirectory);
+        Assert.AreEqual(Path.Combine(root, "run"), paths.RuntimeDirectory);
+    }
+
+    [TestMethod]
+    public void RelativeKeynovaHome_IsIgnored()
+    {
+        var paths = AppPaths.Create(name => name == AppPaths.HomeOverrideVariable ? "relative" : null);
+
+        Assert.IsTrue(Path.IsPathRooted(paths.ConfigDirectory));
+    }
+
+    [TestMethod]
+    public void Linux_UsesTheXdgRuntimeDirectoryForTheSocket()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            Assert.Inconclusive("XDG directories apply to Linux only.");
+        }
+
+        var withRuntime = AppPaths.Create(name => name == "XDG_RUNTIME_DIR" ? "/run/user/1000" : null);
+        var without = AppPaths.Create(_ => null);
+
+        Assert.AreEqual("/run/user/1000/keynova", withRuntime.RuntimeDirectory);
+        Assert.AreEqual(Path.Combine(without.DataDirectory, "run"), without.RuntimeDirectory);
+    }
+
+    [TestMethod]
+    public void RuntimeDirectory_DefaultsToTheDataDirectory()
+    {
+        Assert.AreEqual("/data", new AppPaths("/cfg", "/data", "/logs").RuntimeDirectory);
+    }
+
+    [TestMethod]
     public void Default_ReturnsRootedPaths()
     {
         var paths = AppPaths.CreateDefault();

@@ -5,11 +5,14 @@ public sealed class AppPaths
 {
     public const string SettingsFileName = "settings.json";
 
-    public AppPaths(string configDirectory, string dataDirectory, string logDirectory)
+    public const string HomeOverrideVariable = "KEYNOVA_HOME";
+
+    public AppPaths(string configDirectory, string dataDirectory, string logDirectory, string? runtimeDirectory = null)
     {
         ConfigDirectory = configDirectory;
         DataDirectory = dataDirectory;
         LogDirectory = logDirectory;
+        RuntimeDirectory = runtimeDirectory ?? dataDirectory;
     }
 
     /// <summary>Windows: %APPDATA%\Keynova · Linux: $XDG_CONFIG_HOME/keynova · macOS: ~/Library/Application Support/Keynova.</summary>
@@ -21,12 +24,21 @@ public sealed class AppPaths
     /// <summary>Windows: %LOCALAPPDATA%\Keynova\logs · Linux: $XDG_STATE_HOME/keynova/logs · macOS: ~/Library/Logs/Keynova.</summary>
     public string LogDirectory { get; }
 
+    /// <summary>Private per-user directory for the instance socket. Linux: $XDG_RUNTIME_DIR/keynova when available.</summary>
+    public string RuntimeDirectory { get; }
+
     public string SettingsFile => Path.Combine(ConfigDirectory, SettingsFileName);
 
     public static AppPaths CreateDefault() => Create(Environment.GetEnvironmentVariable);
 
     internal static AppPaths Create(Func<string, string?> getEnvironmentVariable)
     {
+        // Portable mode (and test isolation): everything lives under one folder.
+        if (getEnvironmentVariable(HomeOverrideVariable) is { Length: > 0 } portable && Path.IsPathRooted(portable))
+        {
+            return new AppPaths(Path.Combine(portable, "config"), Path.Combine(portable, "data"), Path.Combine(portable, "logs"), Path.Combine(portable, "run"));
+        }
+
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         if (OperatingSystem.IsWindows())
         {
@@ -44,9 +56,14 @@ public sealed class AppPaths
         string Xdg(string variable, string fallback) =>
             getEnvironmentVariable(variable) is { Length: > 0 } value && Path.IsPathRooted(value) ? value : Path.Combine(home, fallback);
 
+        var data = Path.Combine(Xdg("XDG_DATA_HOME", Path.Combine(".local", "share")), "keynova");
+        var runtime = getEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } run && Path.IsPathRooted(run)
+            ? Path.Combine(run, "keynova")
+            : Path.Combine(data, "run");
         return new AppPaths(
             Path.Combine(Xdg("XDG_CONFIG_HOME", ".config"), "keynova"),
-            Path.Combine(Xdg("XDG_DATA_HOME", Path.Combine(".local", "share")), "keynova"),
-            Path.Combine(Xdg("XDG_STATE_HOME", Path.Combine(".local", "state")), "keynova", "logs"));
+            data,
+            Path.Combine(Xdg("XDG_STATE_HOME", Path.Combine(".local", "state")), "keynova", "logs"),
+            runtime);
     }
 }

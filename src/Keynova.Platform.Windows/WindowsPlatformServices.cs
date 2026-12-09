@@ -26,7 +26,7 @@ public sealed class WindowsCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.GlobalHotkeys, "Global shortcuts", CapabilityStatus.Available, "RegisterHotKey"),
         new(CapabilityIds.CursorMonitor, "Open on the cursor's monitor", CapabilityStatus.Available),
         new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.NotImplemented),
-        new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.NotImplemented),
+        new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Available, "Notification area"),
     ];
 }
 

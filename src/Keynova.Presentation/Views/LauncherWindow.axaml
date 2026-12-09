@@ -100,10 +100,11 @@
                 VerticalAlignment="Bottom"
                 Margin="0,0,10,8"
                 Width="330"
-                MaxHeight="320">
+                MaxHeight="380">
           <Grid RowDefinitions="Auto,*,Auto,40">
             <TextBlock Classes="panel-title" Text="{Binding ActionPanel.Title}" />
-            <ItemsControl Grid.Row="1" x:Name="ActionList" ItemsSource="{Binding ActionPanel.Rows}" Margin="0,0,0,6"
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="0,0,0,6">
+            <ItemsControl x:Name="ActionList" ItemsSource="{Binding ActionPanel.Rows}"
                           AutomationProperties.Name="Actions">
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="vm:ActionRow">
@@ -128,6 +129,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </ScrollViewer>
             <Border Grid.Row="2" Classes="divider" />
             <TextBox Grid.Row="3" x:Name="ActionFilterBox" Classes="search small" Margin="14,0"
                      Text="{Binding ActionPanel.Filter}" PlaceholderText="Search actions…"

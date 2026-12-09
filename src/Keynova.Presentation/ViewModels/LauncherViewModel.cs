@@ -133,7 +133,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             Refresh();
         }
 
-        if (NoticeKind != NoticeKind.Warning)
+        if (NoticeKind is not NoticeKind.Warning and not NoticeKind.Error)
         {
             ClearNotice();
         }
@@ -164,6 +164,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
         RequestHide();
     }
+
+    /// <summary>Shows an error that did not come from the launcher itself (e.g. a command-line request).</summary>
+    public void ReportError(string message) => RunOnUi(() => ShowNotice(message, NoticeKind.Error));
 
     public void SetHotkeyStatus(HotkeyRegistration? status)
     {

@@ -19,6 +19,7 @@ public sealed class SettingsModelTests
         Assert.IsTrue(settings.General.HideOnFocusLoss);
         Assert.IsTrue(settings.General.ClearSearchOnOpen);
         Assert.IsFalse(settings.Appearance.EnableBlur);
+        Assert.IsTrue(settings.General.ShowTrayIcon);
     }
 
     [TestMethod]

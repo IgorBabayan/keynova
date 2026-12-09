@@ -13,6 +13,9 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
   <ItemGroup>
+    <AvaloniaResource Include="..\..\assets\keynova.ico" Link="Assets\keynova.ico" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Keynova.UnitTests" />
     <InternalsVisibleTo Include="Keynova.UITests" />
   </ItemGroup>
