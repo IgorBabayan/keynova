@@ -126,6 +126,11 @@ public sealed class InstanceRequestHandler(
     private async Task<InstanceReply> RunCommandAsync(string id, CancellationToken cancellationToken)
     {
         var key = id.StartsWith(ApplicationCatalog.CommandIdPrefix, StringComparison.Ordinal) ? id[ApplicationCatalog.CommandIdPrefix.Length..] : id;
+        if (commands.Find(key) is { } disabledCommand && settings.Current.DisabledCommands.Contains(disabledCommand.Id))
+        {
+            return InstanceReply.Fail($"The command '{disabledCommand.Id}' is turned off in Settings → Extensions.");
+        }
+
         if (commands.Find(key) is not { } command)
         {
             var known = string.Join(", ", commands.Commands.Select(c => c.Id));

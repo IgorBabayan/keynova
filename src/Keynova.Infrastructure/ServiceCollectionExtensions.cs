@@ -1,4 +1,6 @@
 using Keynova.Application.Settings;
+using Keynova.Application.Storage;
+using Keynova.Infrastructure.Storage;
 using Keynova.Infrastructure.Settings;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,6 +14,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Keynova.Application.Launcher.IAppDirectories>(paths);
         services.AddSingleton<JsonSettingsService>();
         services.AddSingleton<ISettingsService>(sp => sp.GetRequiredService<JsonSettingsService>());
+        services.AddSingleton<KeynovaDatabase>();
+        services.AddSingleton<IUsageStore>(sp => sp.GetRequiredService<KeynovaDatabase>());
+        services.AddSingleton<IAliasStore>(sp => sp.GetRequiredService<KeynovaDatabase>());
+        services.AddSingleton<IApplicationCache>(sp => sp.GetRequiredService<KeynovaDatabase>());
         return services;
     }
 }

@@ -1,6 +1,7 @@
 using Keynova.Application.Commands;
 using Keynova.Application.Search;
 using Keynova.Application.Settings;
+using Keynova.Application.Storage;
 using Keynova.Domain.Applications;
 using Keynova.Extensions.Abstractions;
 using Keynova.Platform.Abstractions;
@@ -20,8 +21,16 @@ public sealed class ApplicationCatalog : IDisposable
     private readonly IApplicationDiscoveryService _discovery;
     private readonly ICommandRegistry _commands;
     private readonly ISettingsService _settings;
+    private readonly IUsageStore _usage;
+    private readonly IAliasStore _aliases;
+    private readonly IApplicationCache _cache;
+    private readonly TimeProvider _time;
     private readonly ILogger<ApplicationCatalog> _logger;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
+
+    // Guards applying a result (cache or discovery). Held briefly, never across discovery itself, so the
+    // cache can fill the index while the first discovery is still running.
+    private readonly Lock _applyGate = new();
     private IReadOnlyList<AppEntry> _applications = [];
     private Dictionary<string, SearchItem> _itemsById = new(StringComparer.Ordinal);
     private Dictionary<string, AppEntry> _applicationsById = new(StringComparer.Ordinal);
@@ -29,20 +38,31 @@ public sealed class ApplicationCatalog : IDisposable
     private readonly TaskCompletionSource _firstIndex = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _refreshing;
     private bool _hasIndexedOnce;
+    private bool _hasDiscoveredOnce;
 
     public ApplicationCatalog(
         IApplicationDiscoveryService discovery,
         ICommandRegistry commands,
         ISettingsService settings,
         CatalogRefresher refresher,
-        ILogger<ApplicationCatalog> logger)
+        ILogger<ApplicationCatalog> logger,
+        IUsageStore? usage = null,
+        IAliasStore? aliases = null,
+        IApplicationCache? cache = null,
+        TimeProvider? time = null)
     {
         _discovery = discovery;
         _commands = commands;
         _settings = settings;
+        _usage = usage ?? new InMemoryUsageStore();
+        _aliases = aliases ?? new InMemoryAliasStore();
+        _cache = cache ?? new NullApplicationCache();
+        _time = time ?? TimeProvider.System;
         _logger = logger;
         _discovery.ApplicationsChanged += OnApplicationsChanged;
         _settings.Changed += OnSettingsChanged;
+        _usage.Changed += OnStoreChanged;
+        _aliases.Changed += OnStoreChanged;
         refresher.Attach(RefreshAsync);
         RebuildIndex();
     }
@@ -71,6 +91,44 @@ public sealed class ApplicationCatalog : IDisposable
     /// <summary>Looks up an application by <see cref="AppEntry.Id"/>.</summary>
     public AppEntry? FindApplication(string applicationId) => _applicationsById.GetValueOrDefault(applicationId);
 
+    /// <summary>
+    /// Shows the applications found last time until discovery finishes, so the first search after a cold
+    /// start already has results. Does nothing once discovery has completed.
+    /// </summary>
+    public async Task<int> LoadCachedAsync(CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<AppEntry> cached;
+        try
+        {
+            cached = await _cache.LoadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not read the application cache");
+            return 0;
+        }
+
+        lock (_applyGate)
+        {
+            // A cache is only useful before the first discovery result; afterwards it is older than the index.
+            if (_hasDiscoveredOnce || HasIndexedOnce || cached.Count == 0)
+            {
+                return 0;
+            }
+
+            SetApplications(cached);
+            RebuildIndex();
+            Volatile.Write(ref _hasIndexedOnce, true);
+        }
+
+        _firstIndex.TrySetResult();
+        IndexChanged?.Invoke(this, EventArgs.Empty);
+        _logger.LogInformation("Loaded {Count} cached applications", cached.Count);
+
+        IndexChanged?.Invoke(this, EventArgs.Empty);
+        return cached.Count;
+    }
+
     public async Task<int> RefreshAsync(CancellationToken cancellationToken = default)
     {
         await _refreshLock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -82,15 +140,14 @@ public sealed class ApplicationCatalog : IDisposable
             var directories = _settings.Current.AdditionalApplicationDirectories;
             var applications = await Task.Run(() => _discovery.DiscoverAsync(directories, cancellationToken), cancellationToken)
                 .ConfigureAwait(false);
-            _applications = applications;
-            var byId = new Dictionary<string, AppEntry>(applications.Count, StringComparer.Ordinal);
-            foreach (var app in applications)
+            lock (_applyGate)
             {
-                byId.TryAdd(app.Id, app);
+                SetApplications(applications);
+                RebuildIndex();
+                _hasDiscoveredOnce = true;
             }
 
-            _applicationsById = byId;
-            RebuildIndex();
+            _ = SaveCacheAsync(applications);
             _logger.LogInformation(
                 "Indexed {Count} applications in {Elapsed:F0} ms",
                 applications.Count,
@@ -116,13 +173,56 @@ public sealed class ApplicationCatalog : IDisposable
     {
         _discovery.ApplicationsChanged -= OnApplicationsChanged;
         _settings.Changed -= OnSettingsChanged;
+        _usage.Changed -= OnStoreChanged;
+        _aliases.Changed -= OnStoreChanged;
         _refreshLock.Dispose();
     }
 
+    private void SetApplications(IReadOnlyList<AppEntry> applications)
+    {
+        _applications = applications;
+        var byId = new Dictionary<string, AppEntry>(applications.Count, StringComparer.Ordinal);
+        foreach (var app in applications)
+        {
+            byId.TryAdd(app.Id, app);
+        }
+
+        _applicationsById = byId;
+    }
+
+    private async Task SaveCacheAsync(IReadOnlyList<AppEntry> applications)
+    {
+        try
+        {
+            await _cache.SaveAsync(applications).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not update the application cache");
+        }
+    }
+
+    private int Boost(string itemId, HashSet<string> favorites, IReadOnlyDictionary<string, UsageStats> usage, bool trackUsage, DateTimeOffset now) =>
+        (favorites.Contains(itemId) ? 40 : 0)
+        + (trackUsage && usage.TryGetValue(itemId, out var stats) ? UsageRanking.Boost(stats, now) : 0);
+
     private void RebuildIndex()
+    {
+        // Re-entrant: callers that swap the application list already hold the gate.
+        lock (_applyGate)
+        {
+            RebuildIndexCore();
+        }
+    }
+
+    private void RebuildIndexCore()
     {
         var settings = _settings.Current;
         var favorites = new HashSet<string>(settings.Favorites, StringComparer.Ordinal);
+        var disabled = new HashSet<string>(settings.DisabledCommands, StringComparer.Ordinal);
+        var usage = _usage.Snapshot;
+        var aliases = _aliases.Snapshot;
+        var now = _time.GetUtcNow();
         var items = new List<SearchItem>(_applications.Count + _commands.Commands.Count);
         foreach (var app in _applications)
         {
@@ -131,18 +231,25 @@ public sealed class ApplicationCatalog : IDisposable
             {
                 Id = id,
                 Title = app.DisplayName,
+                Subtitle = aliases.GetValueOrDefault(id),
+                Alias = aliases.GetValueOrDefault(id),
                 Kind = SearchItemKind.Application,
                 Payload = app,
                 ExecutableName = app.ExecutablePath is null ? null : PathNames.GetFileNameWithoutExtension(app.ExecutablePath),
                 Description = app.Description,
                 Keywords = app.Keywords,
-                Boost = favorites.Contains(id) ? 40 : 0,
+                Boost = Boost(id, favorites, usage, settings.General.TrackUsage, now),
                 IconKey = "app",
             });
         }
 
         foreach (var command in _commands.Commands)
         {
+            if (disabled.Contains(command.Id))
+            {
+                continue;
+            }
+
             var id = ItemIdFor(command);
             items.Add(new SearchItem
             {
@@ -151,8 +258,9 @@ public sealed class ApplicationCatalog : IDisposable
                 Subtitle = command.Subtitle,
                 Kind = SearchItemKind.Command,
                 Payload = command,
+                Alias = aliases.GetValueOrDefault(id),
                 Keywords = command.Keywords,
-                Boost = favorites.Contains(id) ? 40 : 0,
+                Boost = Boost(id, favorites, usage, settings.General.TrackUsage, now),
                 IconKey = command.IconKey,
             });
         }
@@ -168,6 +276,12 @@ public sealed class ApplicationCatalog : IDisposable
     }
 
     private void OnSettingsChanged(object? sender, KeynovaSettings settings)
+    {
+        RebuildIndex();
+        IndexChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnStoreChanged(object? sender, EventArgs e)
     {
         RebuildIndex();
         IndexChanged?.Invoke(this, EventArgs.Empty);

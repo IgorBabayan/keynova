@@ -4,6 +4,7 @@ using Keynova.Application.Applications;
 using Keynova.Application.Catalog;
 using Keynova.Application.Search;
 using Keynova.Application.Settings;
+using Keynova.Application.Storage;
 using Keynova.Domain.Applications;
 using Keynova.Domain.Input;
 using Keynova.Platform.Abstractions;
@@ -28,6 +29,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     private readonly IIconCache _icons;
     private readonly IUiDispatcher _ui;
     private readonly ILogger<LauncherViewModel> _logger;
+    public const int RecentCount = 5;
+
+    private readonly IUsageStore _usage;
     private IReadOnlyList<ResultRow> _results = [];
     private string? _hotkeyWarning;
     private CancellationTokenSource? _searchCts;
@@ -40,9 +44,13 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         IIconCache icons,
         IUiDispatcher ui,
         ShortcutRecorderViewModel recorder,
-        ILogger<LauncherViewModel> logger)
+        ILogger<LauncherViewModel> logger,
+        IUsageStore? usage = null,
+        IAliasStore? aliases = null)
     {
         Recorder = recorder;
+        _usage = usage ?? new InMemoryUsageStore();
+        AliasEditor = new AliasEditorViewModel(aliases ?? new InMemoryAliasStore());
         _search = search;
         _catalog = catalog;
         _actions = actions;
@@ -80,6 +88,8 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     public ActionPanelViewModel ActionPanel { get; } = new();
 
     public ShortcutRecorderViewModel Recorder { get; }
+
+    public AliasEditorViewModel AliasEditor { get; }
 
     public IReadOnlyList<string> ActionShortcutParts { get; }
 
@@ -153,6 +163,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     {
         // Never leave global shortcuts suspended behind a hidden recorder.
         Recorder.Cancel();
+        AliasEditor.Cancel();
         CloseActionPanel();
     }
 
@@ -174,6 +185,12 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     /// <summary>Escape: closes the action panel first, otherwise hides the launcher.</summary>
     public void Escape()
     {
+        if (AliasEditor.IsOpen)
+        {
+            AliasEditor.Cancel();
+            return;
+        }
+
         if (Recorder.IsOpen)
         {
             Recorder.Cancel();
@@ -319,7 +336,15 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Platform actions plus the launcher's own "Assign Global Shortcut…".</summary>
+    public async Task SaveAliasAsync()
+    {
+        if (await AliasEditor.SaveAsync() is { } message)
+        {
+            RunOnUi(() => ShowNotice(message, NoticeKind.Success));
+        }
+    }
+
+    /// <summary>Platform actions plus the launcher's own "Assign Global Shortcut…" and "Set Alias…".</summary>
     public IReadOnlyList<ResultAction> GetActions(SearchItem item)
     {
         var actions = _actions.GetActions(item).ToList();
@@ -340,6 +365,19 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             actions.Insert(index < 0 ? actions.Count : index, assign);
         }
 
+        var hasAlias = !string.IsNullOrEmpty(item.Alias);
+        var aliasAction = new ResultAction(
+            ActionIds.SetAlias,
+            hasAlias ? "Change Alias…" : "Set Alias…",
+            "tag",
+            _ =>
+            {
+                RunOnUi(() => AliasEditor.Begin(item));
+                return Task.FromResult(ActionOutcome.Done);
+            },
+            HidesLauncher: false);
+        var favoriteIndex = actions.FindIndex(a => a.Id is ActionIds.AddFavorite or ActionIds.RemoveFavorite);
+        actions.Insert(favoriteIndex < 0 ? actions.Count : favoriteIndex, aliasAction);
         return actions;
     }
 
@@ -477,6 +515,31 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
                     ? new Shortcut(ShortcutModifiers.Alt, (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)).ToDisplayString(platform).Replace(" + ", " ", StringComparison.Ordinal)
                     : KindLabel(favorites[i].Kind);
                 Add(new ResultRow(favorites[i], [], accessory, i < 9));
+            }
+        }
+
+        // Frequently and recently opened items, ranked by frecency.
+        if (settings.General.TrackUsage)
+        {
+            var now = DateTimeOffset.UtcNow;
+            var recent = _usage.Snapshot
+                .Where(p => !favoriteIds.Contains(p.Key))
+                .Select(p => (Item: _catalog.FindItem(p.Key), Stats: p.Value))
+                .Where(r => r.Item is not null)
+                .OrderByDescending(r => UsageRanking.Boost(r.Stats, now))
+                .ThenByDescending(r => r.Stats.LastUsed)
+                .Take(RecentCount)
+                .ToList();
+            if (recent.Count > 0)
+            {
+                rows.Add(new GroupHeaderRow("Recent"));
+                foreach (var (item, _) in recent)
+                {
+                    favoriteIds.Add(item!.Id);
+                    Add(shortcutLabels.TryGetValue(item.Id, out var label)
+                        ? new ResultRow(item, [], label, true)
+                        : new ResultRow(item, [], KindLabel(item.Kind), false));
+                }
             }
         }
 

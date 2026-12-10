@@ -183,6 +183,14 @@
             <Border Classes="row-divider" />
             <Grid Classes="setting" ColumnDefinitions="*,Auto">
               <StackPanel Classes="label">
+                <TextBlock Text="Rank by usage" />
+                <TextBlock Classes="detail" Text="Remember what you open, on this computer only, and show frequent and recent items first." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" x:Name="TrackUsageToggle" IsChecked="{Binding TrackUsage}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
                 <TextBlock Text="When an application is already open" />
                 <TextBlock Classes="detail" Text="What Open Application does. Open New Instance is always in the action panel." />
               </StackPanel>
@@ -340,6 +348,35 @@
               <Button Grid.Column="1" Content="Rebuild Index" Command="{Binding RebuildIndexCommand}" IsEnabled="{Binding !IsIndexing}" />
             </Grid>
 
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Usage history" />
+                <TextBlock Classes="detail" Text="{Binding UsageSummary}" />
+              </StackPanel>
+              <Button Grid.Column="1" x:Name="ClearUsageButton" Content="Clear History" Command="{Binding ClearUsageHistoryCommand}" IsEnabled="{Binding HasUsage}" />
+            </Grid>
+
+            <TextBlock Classes="group-title" Text="Aliases" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" Text="Typing an alias puts its result first. Set one from the launcher's action panel with Set Alias…" />
+            <ItemsControl ItemsSource="{Binding AliasRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:AliasRow">
+                  <Grid ColumnDefinitions="*,Auto" MinHeight="40">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <Border Classes="keycap" VerticalAlignment="Center"><TextBlock Text="{Binding Alias}" /></Border>
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove alias"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).RemoveAliasCommand}" CommandParameter="{Binding}">
+                      <Path Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="detail" Text="No aliases yet." IsVisible="{Binding !HasAliases}" />
+
             <TextBlock Classes="group-title" Text="Additional folders" />
             <TextBlock Classes="detail" Margin="0,0,0,8" Text="Shortcuts and executables in these folders are indexed too, up to six levels deep." />
             <ItemsControl ItemsSource="{Binding AdditionalDirectories}">
@@ -381,6 +418,32 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock Classes="detail" Text="No favorites yet." IsVisible="{Binding !HasFavorites}" />
+          </StackPanel>
+
+          <!-- Extensions -->
+          <StackPanel x:Name="ExtensionsPage" IsVisible="{Binding IsExtensions}">
+            <TextBlock Classes="section-title" Text="Extensions" />
+            <TextBlock Classes="section-subtitle" Text="Built-in commands. Turned-off commands are hidden from search and the command line." />
+            <ItemsControl x:Name="CommandList" ItemsSource="{Binding Commands}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:CommandRow">
+                  <StackPanel>
+                    <Grid Classes="setting" ColumnDefinitions="Auto,*,Auto">
+                      <Border Classes="glyph-tile" Margin="0,0,12,0">
+                        <Path Classes="icon accent" Width="15" Height="15" Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
+                      </Border>
+                      <StackPanel Grid.Column="1" Classes="label">
+                        <TextBlock Text="{Binding Title}" />
+                        <TextBlock Classes="detail" Text="{Binding CommandLine}" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" />
+                    </Grid>
+                    <Border Classes="row-divider" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="detail" Margin="0,14,0,0" Text="Third-party extensions are not supported yet: they will run isolated, with explicit permissions." />
           </StackPanel>
 
           <!-- Advanced -->

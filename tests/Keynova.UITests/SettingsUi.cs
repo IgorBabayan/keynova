@@ -74,7 +74,16 @@ internal sealed class SettingsUi : IDisposable
         LauncherHotkey.Start();
         AutoStart = autoStart?.Invoke() ?? new SupportedAutoStart();
         ViewModel = new SettingsViewModel(Settings, AutoStart, Catalog, refresher, AppShortcuts, LauncherHotkey,
-            new WindowsLikeCapabilities(), new Directories(), new AvaloniaUiDispatcher(), NullLogger<SettingsViewModel>.Instance);
+            new WindowsLikeCapabilities(), new Directories(), new AvaloniaUiDispatcher(), NullLogger<SettingsViewModel>.Instance,
+            new CommandRegistry(
+            [
+                new FakeCommand("keynova.settings", "Open Settings", "settings"),
+                new FakeCommand("keynova.reindex", "Rebuild Application Index", "refresh"),
+                new FakeCommand("keynova.toggle-launch-at-login", "Toggle Launch at Login", "power"),
+                new FakeCommand("keynova.quit", "Quit Keynova", "power"),
+            ]),
+            Usage,
+            Aliases);
         Window = new SettingsWindow(ViewModel);
         Window.Show();
         LauncherUi.Pump();
@@ -85,6 +94,10 @@ internal sealed class SettingsUi : IDisposable
     public InMemorySettingsService Settings { get; } = new();
 
     public FakeHotkeyService Hotkeys { get; } = new();
+
+    public Keynova.Application.Storage.InMemoryUsageStore Usage { get; } = new();
+
+    public Keynova.Application.Storage.InMemoryAliasStore Aliases { get; } = new();
 
     public IAutoStartService AutoStart { get; }
 

@@ -45,6 +45,13 @@ public partial class LauncherWindow : Window
             }
         };
 
+        viewModel.AliasEditor.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AliasEditorViewModel.IsOpen))
+            {
+                FocusActiveInput();
+            }
+        };
         viewModel.Recorder.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ShortcutRecorderViewModel.IsOpen))
@@ -98,6 +105,13 @@ public partial class LauncherWindow : Window
     /// <summary>Puts keyboard focus where typing should go: the action filter or the search box.</summary>
     public void FocusActiveInput()
     {
+        if (ViewModel?.AliasEditor.IsOpen == true)
+        {
+            AliasBox.Focus(NavigationMethod.Pointer);
+            AliasBox.SelectAll();
+            return;
+        }
+
         if (ViewModel?.Recorder.IsOpen == true)
         {
             // The recorder takes focus so typed characters never reach the search box.
@@ -117,6 +131,18 @@ public partial class LauncherWindow : Window
     {
         if (ViewModel is not { } vm)
         {
+            return;
+        }
+
+        if (vm.AliasEditor.IsOpen)
+        {
+            // The alias box handles typing; only Enter and Escape are taken here.
+            e.Handled = e.Key switch
+            {
+                Key.Enter => Do(() => _ = vm.SaveAliasAsync()),
+                Key.Escape => Do(vm.AliasEditor.Cancel),
+                _ => false,
+            };
             return;
         }
 

@@ -2,6 +2,7 @@ using Keynova.Application.Applications;
 using Keynova.Application.Catalog;
 using Keynova.Application.Search;
 using Keynova.Application.Settings;
+using Keynova.Application.Storage;
 using Keynova.Domain.Applications;
 using Keynova.Domain.Input;
 using Keynova.Extensions.Abstractions;
@@ -40,6 +41,7 @@ public static class ActionIds
     public const string OpenNewInstance = "open-new-instance";
     public const string RemoveShortcut = "remove-shortcut";
     public const string AssignShortcut = "assign-shortcut";
+    public const string SetAlias = "set-alias";
     public const string RunAsAdministrator = "run-as-admin";
     public const string OpenLocation = "open-location";
     public const string CopyPath = "copy-path";
@@ -60,7 +62,8 @@ public sealed class ActionService(
     IApplicationLauncher launcher,
     ApplicationOpener opener,
     IClipboardService clipboard,
-    ISettingsService settings) : IActionService
+    ISettingsService settings,
+    IUsageStore? usage = null) : IActionService
 {
     public static Shortcut PrimaryShortcut { get; } = new(ShortcutModifiers.None, "Enter");
 
@@ -129,9 +132,18 @@ public sealed class ActionService(
         return actions;
     }
 
-    private static List<ResultAction> GetCommandActions(IKeynovaCommand command) =>
+    private List<ResultAction> GetCommandActions(IKeynovaCommand command) =>
     [
-        new(ActionIds.RunCommand, "Run Command", command.IconKey, async ct => ToOutcome(await command.ExecuteAsync(ct).ConfigureAwait(false)), command.HidesLauncher),
+        new(ActionIds.RunCommand, "Run Command", command.IconKey, async ct =>
+        {
+            var result = await command.ExecuteAsync(ct).ConfigureAwait(false);
+            if (result.Status == CommandStatus.Success && usage is not null && settings.Current.General.TrackUsage)
+            {
+                usage.Record(ApplicationCatalog.ItemIdFor(command), DateTimeOffset.UtcNow);
+            }
+
+            return ToOutcome(result);
+        }, command.HidesLauncher),
     ];
 
     private bool PreferExisting => settings.Current.General.ActivationMode == ActivationMode.ActivateExisting;

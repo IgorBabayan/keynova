@@ -1,3 +1,6 @@
+using Keynova.Application.Catalog;
+using Keynova.Application.Settings;
+using Keynova.Application.Storage;
 using Keynova.Domain.Applications;
 using Keynova.Platform.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -10,20 +13,37 @@ namespace Keynova.Application.Applications;
 public sealed record OpenOptions(bool PreferExistingWindow, bool Elevated = false, string? Arguments = null);
 
 /// <summary>Opens applications consistently for the launcher, global shortcuts and the command line.</summary>
-public sealed class ApplicationOpener(IApplicationLauncher launcher, IWindowActivationService activation, ILogger<ApplicationOpener> logger)
+public sealed class ApplicationOpener(
+    IApplicationLauncher launcher,
+    IWindowActivationService activation,
+    ILogger<ApplicationOpener> logger,
+    IUsageStore? usage = null,
+    ISettingsService? settings = null,
+    TimeProvider? time = null)
 {
     public bool CanActivateExisting => activation.IsSupported;
 
-    public Task<LaunchResult> OpenAsync(AppEntry app, OpenOptions options, CancellationToken cancellationToken = default)
+    /// <summary>Opens <paramref name="app"/> and, when usage tracking is on, records it for ranking.</summary>
+    public async Task<LaunchResult> OpenAsync(AppEntry app, OpenOptions options, CancellationToken cancellationToken = default)
     {
+        LaunchResult result;
         var activate = options.PreferExistingWindow && !options.Elevated && string.IsNullOrEmpty(options.Arguments) && activation.IsSupported;
         if (activate && activation.TryActivate(app))
         {
             logger.LogDebug("Activated the running {App}", app.DisplayName);
-            return Task.FromResult(LaunchResult.Success);
+            result = LaunchResult.Success;
+        }
+        else
+        {
+            result = await launcher.LaunchAsync(WithArguments(app, options.Arguments), options.Elevated, cancellationToken).ConfigureAwait(false);
         }
 
-        return launcher.LaunchAsync(WithArguments(app, options.Arguments), options.Elevated, cancellationToken);
+        if (result.Status == LaunchStatus.Success && usage is not null && settings?.Current.General.TrackUsage != false)
+        {
+            usage.Record(ApplicationCatalog.ItemIdFor(app), (time ?? TimeProvider.System).GetUtcNow());
+        }
+
+        return result;
     }
 
     /// <summary>

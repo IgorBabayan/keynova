@@ -13,6 +13,7 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddKeynovaApplication(this IServiceCollection services)
     {
+        services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ICommandRegistry, CommandRegistry>();
         services.AddSingleton<CatalogRefresher>();
         services.AddSingleton<ApplicationCatalog>();

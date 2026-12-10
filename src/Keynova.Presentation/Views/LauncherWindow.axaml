@@ -179,6 +179,27 @@
             </StackPanel>
           </StackPanel>
         </Border>
+        <Border x:Name="AliasPanel"
+                Classes="action-panel recorder"
+                IsVisible="{Binding AliasEditor.IsOpen}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Width="400"
+                Padding="22,18"
+                AutomationProperties.Name="Alias editor">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="panel-title" Margin="0" HorizontalAlignment="Center" Text="{Binding AliasEditor.Title}" />
+            <TextBox x:Name="AliasBox" Classes="field" Text="{Binding AliasEditor.Text}" PlaceholderText="e.g. ff" MaxLength="32" />
+            <TextBlock Classes="recorder-message error" Text="{Binding AliasEditor.Error}" IsVisible="{Binding AliasEditor.HasError}" />
+            <TextBlock Classes="recorder-message" Text="Typing the alias puts this result first. Leave it empty to remove the alias." />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+              <Border Classes="keycap"><TextBlock Text="↵" /></Border>
+              <TextBlock Classes="hint" Text="Save" Margin="0,0,10,0" />
+              <Border Classes="keycap"><TextBlock Text="Esc" /></Border>
+              <TextBlock Classes="hint" Text="Cancel" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
       </Panel>
 
       <Border Grid.Row="3" Classes="divider" />

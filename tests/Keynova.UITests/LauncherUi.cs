@@ -76,13 +76,13 @@ internal sealed class LauncherUi : IDisposable
     {
         Command = new FakeCommand("keynova.reindex", "Rebuild Application Index", "refresh", hidesLauncher: false);
         Catalog = new ApplicationCatalog(Discovery, new CommandRegistry([Command, new FakeCommand("keynova.quit", "Quit Keynova", "power")]),
-            Settings, new CatalogRefresher(), NullLogger<ApplicationCatalog>.Instance);
+            Settings, new CatalogRefresher(), NullLogger<ApplicationCatalog>.Instance, Usage, Aliases);
         if (index)
         {
             Catalog.RefreshAsync().GetAwaiter().GetResult();
         }
 
-        var opener = TestOpeners.Create(Launcher, Activation);
+        var opener = new ApplicationOpener(Launcher, Activation, NullLogger<ApplicationOpener>.Instance, Usage, Settings);
         Shortcuts = new ApplicationShortcutManager(Hotkeys, Settings, Catalog, opener, NullLogger<ApplicationShortcutManager>.Instance);
         Shortcuts.Start();
         ViewModel = new LauncherViewModel(
@@ -93,7 +93,9 @@ internal sealed class LauncherUi : IDisposable
             icons ? new SyntheticIconCache() : new NoIcons(),
             new AvaloniaUiDispatcher(),
             new ShortcutRecorderViewModel(Settings, Shortcuts, Catalog),
-            NullLogger<LauncherViewModel>.Instance);
+            NullLogger<LauncherViewModel>.Instance,
+            Usage,
+            Aliases);
         ViewModel.HideRequested += (_, _) => HideRequests++;
         Window = new LauncherWindow(ViewModel);
         ViewModel.OnOpening();
@@ -107,6 +109,10 @@ internal sealed class LauncherUi : IDisposable
     public FakeLauncher Launcher { get; } = new();
 
     public FakeActivation Activation { get; } = new();
+
+    public Keynova.Application.Storage.InMemoryUsageStore Usage { get; } = new();
+
+    public Keynova.Application.Storage.InMemoryAliasStore Aliases { get; } = new();
 
     public FakeHotkeyService Hotkeys { get; } = new();
 

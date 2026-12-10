@@ -33,7 +33,8 @@ public sealed class HostCompositionTests
             typeof(IWindowActivationService), typeof(IAutoStartService), typeof(Keynova.Application.Applications.ApplicationShortcutManager),
             typeof(Keynova.Application.Applications.ApplicationOpener), typeof(ShortcutRecorderViewModel), typeof(TrayController),
             typeof(Keynova.Application.Launcher.ISettingsWindow), typeof(SettingsWindowController), typeof(Keynova.Presentation.ViewModels.Settings.SettingsViewModel),
-            typeof(Keynova.Application.Launcher.IAppDirectories),
+            typeof(Keynova.Application.Launcher.IAppDirectories), typeof(Keynova.Application.Storage.IUsageStore),
+            typeof(Keynova.Application.Storage.IAliasStore), typeof(Keynova.Application.Storage.IApplicationCache),
         ];
 
         foreach (var type in required)
@@ -51,6 +52,19 @@ public sealed class HostCompositionTests
         var ids = host.Services.GetRequiredService<ICommandRegistry>().Commands.Select(c => c.Id).ToArray();
 
         CollectionAssert.AreEquivalent(new[] { "keynova.settings", "keynova.reindex", "keynova.toggle-launch-at-login", "keynova.quit" }, ids);
+    }
+
+    [TestMethod]
+    public void Storage_IsOneDatabaseBehindAllStores()
+    {
+        using var temp = new TempDirectory();
+        using var host = Program.BuildHost([], new AppPaths(temp.Combine("config"), temp.Combine("data"), temp.Combine("logs")));
+        var services = host.Services;
+
+        var database = services.GetRequiredService<Keynova.Infrastructure.Storage.KeynovaDatabase>();
+        Assert.AreSame(database, services.GetRequiredService<Keynova.Application.Storage.IUsageStore>());
+        Assert.AreSame(database, services.GetRequiredService<Keynova.Application.Storage.IAliasStore>());
+        Assert.AreSame(database, services.GetRequiredService<Keynova.Application.Storage.IApplicationCache>());
     }
 
     [TestMethod]

@@ -41,6 +41,9 @@ public sealed record KeynovaSettings
     /// <summary>Search item identifiers in the user's order.</summary>
     public IReadOnlyList<string> Favorites { get; set; } = [];
 
+    /// <summary>Identifiers of commands the user turned off; they are hidden from search and the command line.</summary>
+    public IReadOnlyList<string> DisabledCommands { get; set; } = [];
+
     /// <summary>Extra directories scanned for applications in addition to the platform defaults.</summary>
     public IReadOnlyList<string> AdditionalApplicationDirectories { get; set; } = [];
 
@@ -53,6 +56,7 @@ public sealed record KeynovaSettings
         Shortcuts = (Shortcuts ?? new ShortcutSettings()).Normalize(),
         Favorites = (Favorites ?? []).Where(f => !string.IsNullOrWhiteSpace(f)).Distinct(StringComparer.Ordinal).ToArray(),
         AdditionalApplicationDirectories = (AdditionalApplicationDirectories ?? []).Where(d => !string.IsNullOrWhiteSpace(d)).ToArray(),
+        DisabledCommands = (DisabledCommands ?? []).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.Ordinal).ToArray(),
     };
 }
 
@@ -70,6 +74,9 @@ public sealed record GeneralSettings
     public bool ClearSearchOnOpen { get; set; } = true;
 
     public ActivationMode ActivationMode { get; set; } = ActivationMode.ActivateExisting;
+
+    /// <summary>Remember what is opened (locally) to rank frequent and recent items higher.</summary>
+    public bool TrackUsage { get; set; } = true;
 }
 
 public sealed record AppearanceSettings

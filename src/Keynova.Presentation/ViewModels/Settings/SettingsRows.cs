@@ -9,6 +9,7 @@ public enum SettingsSection
     Appearance,
     Shortcuts,
     Applications,
+    Extensions,
     Advanced,
     About,
 }
@@ -22,6 +23,23 @@ public sealed record Choice<T>(T Value, string Label)
 }
 
 public sealed record FavoriteRow(string Id, string Title);
+
+public sealed record AliasRow(string ItemId, string Title, string Alias);
+
+/// <summary>A built-in command that can be turned off.</summary>
+public sealed partial class CommandRow(string id, string title, string iconKey) : ObservableObject
+{
+    public string Id { get; } = id;
+
+    public string Title { get; } = title;
+
+    public string IconKey { get; } = iconKey;
+
+    public string CommandLine => $"keynova --command {Id}";
+
+    [ObservableProperty]
+    public partial bool Enabled { get; set; }
+}
 
 public sealed record CapabilityRow(string Name, string Status, string? Detail, bool IsAvailable);
 

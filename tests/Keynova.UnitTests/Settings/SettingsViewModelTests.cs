@@ -25,7 +25,7 @@ public sealed class SettingsViewModelTests
         Assert.IsTrue(vm.IsShortcuts);
         Assert.IsFalse(vm.IsGeneral);
         CollectionAssert.AreEqual(
-            new[] { "General", "Appearance", "Shortcuts", "Applications", "Advanced", "About" },
+            new[] { "General", "Appearance", "Shortcuts", "Applications", "Extensions", "Advanced", "About" },
             vm.Sections.Select(s => s.Title).ToArray());
     }
 
@@ -506,5 +506,96 @@ public sealed class SettingsViewModelTests
         f.Dispose();
 
         Assert.AreEqual(1, f.RecordingEnds);
+    }
+}
+
+[TestClass]
+public sealed class SettingsStorageTests
+{
+    private sealed class Fixture : IDisposable
+    {
+        private readonly SettingsFixture _base = new();
+
+        public Fixture()
+        {
+            Command = new FakeCommand("test.cmd", "Test Command", "refresh");
+            ViewModel = new SettingsViewModel(_base.Settings, _base.AutoStart, _base.Catalog, new Keynova.Application.Catalog.CatalogRefresher(),
+                _base.AppShortcuts, _base.LauncherHotkey, new Keynova.Platform.Abstractions.Fallback.FallbackCapabilityService(),
+                new FakeDirectories(_base.Root), new Keynova.UnitTests.Presentation.ImmediateUiDispatcher(),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<SettingsViewModel>.Instance,
+                new Keynova.Application.Commands.CommandRegistry([Command]), Usage, Aliases);
+        }
+
+        public FakeCommand Command { get; }
+
+        public Keynova.Application.Storage.InMemoryUsageStore Usage { get; } = new();
+
+        public Keynova.Application.Storage.InMemoryAliasStore Aliases { get; } = new();
+
+        public InMemorySettingsService Settings => _base.Settings;
+
+        public SettingsViewModel ViewModel { get; }
+
+        public void Dispose()
+        {
+            ViewModel.Dispose();
+            _base.Dispose();
+        }
+    }
+
+    [TestMethod]
+    public void UsageTracking_CanBeTurnedOffAndHistoryCleared()
+    {
+        using var f = new Fixture();
+        f.Usage.Record("app:test:firefox", DateTimeOffset.UtcNow);
+        Assert.AreEqual("1 application or command remembered.", f.ViewModel.UsageSummary);
+
+        f.ViewModel.TrackUsage = false;
+        f.ViewModel.ClearUsageHistoryCommand.Execute(null);
+
+        Assert.IsFalse(f.Settings.Current.General.TrackUsage);
+        Assert.IsEmpty(f.Usage.Snapshot);
+        Assert.AreEqual("Nothing remembered yet.", f.ViewModel.UsageSummary);
+        Assert.IsFalse(f.ViewModel.HasUsage);
+    }
+
+    [TestMethod]
+    public async Task Aliases_AreListedAndRemovable()
+    {
+        using var f = new Fixture();
+        await f.Aliases.SetAsync("app:test:firefox", "ff");
+
+        var row = f.ViewModel.AliasRows.Single();
+        Assert.AreEqual(("Firefox", "ff"), (row.Title, row.Alias));
+
+        await f.ViewModel.RemoveAliasCommand.ExecuteAsync(row);
+
+        Assert.IsEmpty(f.Aliases.Snapshot);
+        Assert.IsFalse(f.ViewModel.HasAliases);
+    }
+
+    [TestMethod]
+    public void Commands_CanBeTurnedOffAndOn()
+    {
+        using var f = new Fixture();
+        var row = f.ViewModel.Commands.Single();
+        Assert.IsTrue(row.Enabled);
+        Assert.AreEqual("keynova --command test.cmd", row.CommandLine);
+
+        row.Enabled = false;
+        CollectionAssert.AreEqual(new[] { "test.cmd" }, f.Settings.Current.DisabledCommands.ToArray());
+
+        row.Enabled = true;
+        Assert.IsEmpty(f.Settings.Current.DisabledCommands);
+    }
+
+    [TestMethod]
+    public async Task CommandToggles_FollowChangesMadeElsewhere()
+    {
+        using var f = new Fixture();
+
+        await f.Settings.UpdateAsync(s => s with { DisabledCommands = ["test.cmd"] });
+
+        Assert.IsFalse(f.ViewModel.Commands.Single().Enabled);
     }
 }

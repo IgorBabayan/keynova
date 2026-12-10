@@ -159,8 +159,9 @@ internal static class Program
             var services = host.Services;
             LogCapabilities(services);
 
-            // Discovery runs on the thread pool while Avalonia initialises.
-            _ = StartIndexingAsync(services.GetRequiredService<ApplicationCatalog>());
+            // Storage and discovery run on the thread pool while Avalonia initialises. Task.Run matters: opening
+            // SQLite is largely synchronous and must not hold up the startup thread.
+            _ = Task.Run(() => StartIndexingAsync(services.GetRequiredService<Keynova.Infrastructure.Storage.KeynovaDatabase>(), services.GetRequiredService<ApplicationCatalog>()));
 
             App.Services = services;
             App.InitialRequest = request;
@@ -178,16 +179,34 @@ internal static class Program
         }
     }
 
-    private static async Task StartIndexingAsync(ApplicationCatalog catalog)
+    private static async Task StartIndexingAsync(Keynova.Infrastructure.Storage.KeynovaDatabase database, ApplicationCatalog catalog)
     {
+        // Discovery and storage start together. Whichever finishes first fills the index: last session's
+        // applications from the cache, or the fresh discovery that replaces them (a cache arriving after a
+        // discovery is ignored by the catalog).
+        var discovery = Task.Run(async () =>
+        {
+            try
+            {
+                await catalog.RefreshAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Initial application indexing failed");
+            }
+        });
+
         try
         {
-            await catalog.RefreshAsync().ConfigureAwait(false);
+            await database.InitializeAsync().ConfigureAwait(false);
+            await catalog.LoadCachedAsync().ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Initial application indexing failed");
+            Log.Error(ex, "Local storage is unavailable; continuing without usage history and aliases");
         }
+
+        await discovery.ConfigureAwait(false);
     }
 
     private static void LogCapabilities(IServiceProvider services)

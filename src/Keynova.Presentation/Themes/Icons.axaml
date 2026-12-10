@@ -24,5 +24,7 @@
   <StreamGeometry x:Key="Icon.trash">M4.5,7 H19.5 M9.5,7 V4.5 H14.5 V7 M6.5,7 L7.5,19.5 H16.5 L17.5,7 M10.5,10.5 V16 M13.5,10.5 V16</StreamGeometry>
   <StreamGeometry x:Key="Icon.chevron-up">M6,15 L12,9 L18,15</StreamGeometry>
   <StreamGeometry x:Key="Icon.chevron-down">M6,9 L12,15 L18,9</StreamGeometry>
+  <StreamGeometry x:Key="Icon.tag">M3.5,12.2 L3.5,4.5 Q3.5,3.5 4.5,3.5 L12.2,3.5 L20.5,11.8 L11.8,20.5 Z M8,8 H8.1</StreamGeometry>
+  <StreamGeometry x:Key="Icon.puzzle">M9,4.5 A2,2 0 0 1 13,4.5 V6 H17.5 V10.5 H19 A2,2 0 0 1 19,14.5 H17.5 V19 H13 V17.5 A2,2 0 0 0 9,17.5 V19 H4.5 V14.5 H6 A2,2 0 0 0 6,10.5 H4.5 V6 H9 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.warning">M12,4 L21,19.5 H3 Z M12,10 V14 M12,16.8 V17</StreamGeometry>
 </ResourceDictionary>

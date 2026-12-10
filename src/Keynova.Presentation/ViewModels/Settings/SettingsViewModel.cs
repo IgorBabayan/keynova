@@ -5,7 +5,9 @@ using CommunityToolkit.Mvvm.Input;
 using Keynova.Application.Applications;
 using Keynova.Application.Catalog;
 using Keynova.Application.Launcher;
+using Keynova.Application.Commands;
 using Keynova.Application.Settings;
+using Keynova.Application.Storage;
 using Keynova.Domain.Input;
 using Keynova.Platform.Abstractions;
 using Keynova.Presentation.Services;
@@ -45,6 +47,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly IAppDirectories _directories;
     private readonly IUiDispatcher _ui;
     private readonly ILogger<SettingsViewModel> _logger;
+    private readonly IUsageStore _usage;
+    private readonly IAliasStore _aliases;
     private readonly Timer _sliderTimer;
     private readonly Lock _sliderGate = new();
     private bool _sliderPending;
@@ -63,8 +67,32 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IPlatformCapabilityService capabilities,
         IAppDirectories directories,
         IUiDispatcher ui,
-        ILogger<SettingsViewModel> logger)
+        ILogger<SettingsViewModel> logger,
+        ICommandRegistry? commands = null,
+        IUsageStore? usage = null,
+        IAliasStore? aliases = null)
     {
+        _usage = usage ?? new InMemoryUsageStore();
+        _aliases = aliases ?? new InMemoryAliasStore();
+        foreach (var command in commands?.Commands ?? [])
+        {
+            var row = new CommandRow(command.Id, command.Title, command.IconKey);
+            row.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(CommandRow.Enabled) && !_loading)
+                {
+                    var enabled = row.Enabled;
+                    Update(s => s with
+                    {
+                        DisabledCommands = enabled
+                            ? s.DisabledCommands.Where(id => id != row.Id).ToArray()
+                            : [.. s.DisabledCommands.Where(id => id != row.Id), row.Id],
+                    }, nameof(Commands));
+                }
+            };
+            Commands.Add(row);
+        }
+
         _settings = settings;
         _autoStart = autoStart;
         _catalog = catalog;
@@ -95,6 +123,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _appShortcuts.StatusChanged += OnShortcutStatusChanged;
         _launcherHotkey.StatusChanged += OnLauncherStatusChanged;
         _catalog.IndexChanged += OnIndexChanged;
+        _usage.Changed += OnStorageChanged;
+        _aliases.Changed += OnStorageChanged;
     }
 
     /// <summary>A shortcut field started recording: global shortcuts should be suspended.</summary>
@@ -113,12 +143,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         new(SettingsSection.Appearance, "Appearance", "palette"),
         new(SettingsSection.Shortcuts, "Shortcuts", "keyboard"),
         new(SettingsSection.Applications, "Applications", "grid"),
+        new(SettingsSection.Extensions, "Extensions", "puzzle"),
         new(SettingsSection.Advanced, "Advanced", "sliders"),
         new(SettingsSection.About, "About", "info"),
     ];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGeneral), nameof(IsAppearance), nameof(IsShortcuts), nameof(IsApplications), nameof(IsAdvanced), nameof(IsAbout))]
+    [NotifyPropertyChangedFor(nameof(IsGeneral), nameof(IsAppearance), nameof(IsShortcuts), nameof(IsApplications), nameof(IsExtensions), nameof(IsAdvanced), nameof(IsAbout))]
     public partial SettingsNavItem SelectedSection { get; set; }
 
     public bool IsGeneral => SelectedSection.Section == SettingsSection.General;
@@ -128,6 +159,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public bool IsShortcuts => SelectedSection.Section == SettingsSection.Shortcuts;
 
     public bool IsApplications => SelectedSection.Section == SettingsSection.Applications;
+
+    public bool IsExtensions => SelectedSection.Section == SettingsSection.Extensions;
 
     public bool IsAdvanced => SelectedSection.Section == SettingsSection.Advanced;
 
@@ -221,6 +254,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     {
         get => _settings.Current.General.ClearSearchOnOpen;
         set => Update(s => s with { General = s.General with { ClearSearchOnOpen = value } });
+    }
+
+    public bool TrackUsage
+    {
+        get => _settings.Current.General.TrackUsage;
+        set => Update(s => s with { General = s.General with { TrackUsage = value } });
     }
 
     public IReadOnlyList<Choice<ActivationMode>> ActivationModes { get; } =
@@ -393,6 +432,23 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string IndexStatus { get; private set; }
 
+    public string UsageSummary => _usage.Snapshot.Count switch
+    {
+        0 => "Nothing remembered yet.",
+        1 => "1 application or command remembered.",
+        var n => $"{n} applications and commands remembered.",
+    };
+
+    public bool HasUsage => _usage.Snapshot.Count > 0;
+
+    public ObservableCollection<AliasRow> AliasRows { get; } = [];
+
+    public bool HasAliases => AliasRows.Count > 0;
+
+    // ── Extensions ────────────────────────────────────────────────────────────
+
+    public ObservableCollection<CommandRow> Commands { get; } = [];
+
     [ObservableProperty]
     public partial bool IsIndexing { get; private set; }
 
@@ -466,6 +522,20 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void RemoveFavorite(FavoriteRow row) =>
         Update(s => s with { Favorites = s.Favorites.Where(f => f != row.Id).ToArray() });
+
+    [RelayCommand]
+    private async Task ClearUsageHistoryAsync()
+    {
+        await _usage.ClearAsync();
+        ShowStatus("Usage history cleared.");
+    }
+
+    [RelayCommand]
+    private async Task RemoveAliasAsync(AliasRow row)
+    {
+        await _aliases.SetAsync(row.ItemId, null);
+        ShowStatus($"Removed the alias \"{row.Alias}\".");
+    }
 
     [RelayCommand]
     private async Task RebuildIndexAsync()
@@ -586,6 +656,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _appShortcuts.StatusChanged -= OnShortcutStatusChanged;
         _launcherHotkey.StatusChanged -= OnLauncherStatusChanged;
         _catalog.IndexChanged -= OnIndexChanged;
+        _usage.Changed -= OnStorageChanged;
+        _aliases.Changed -= OnStorageChanged;
     }
 
     /// <summary>Writes pending slider values now.</summary>
@@ -909,6 +981,21 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             }
         }
 
+        _loading = true;
+        try
+        {
+            var disabled = new HashSet<string>(settings.DisabledCommands, StringComparer.Ordinal);
+            foreach (var row in Commands)
+            {
+                row.Enabled = !disabled.Contains(row.Id);
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        LoadStorageRows();
         Replace(AdditionalDirectories, settings.AdditionalApplicationDirectories);
         Replace(Favorites, settings.Favorites.Select(id => new FavoriteRow(id, _catalog.FindItem(id)?.Title ?? id)));
         AssignableApplications = _catalog.Applications
@@ -920,6 +1007,18 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         // Every simple property reads straight from the settings.
         OnPropertyChanged(string.Empty);
     }
+
+    private void LoadStorageRows()
+    {
+        Replace(AliasRows, _aliases.Snapshot
+            .Select(p => new AliasRow(p.Key, _catalog.FindItem(p.Key)?.Title ?? p.Key, p.Value))
+            .OrderBy(r => r.Alias, StringComparer.Ordinal));
+        OnPropertyChanged(nameof(HasAliases));
+        OnPropertyChanged(nameof(UsageSummary));
+        OnPropertyChanged(nameof(HasUsage));
+    }
+
+    private void OnStorageChanged(object? sender, EventArgs e) => RunOnUi(LoadStorageRows);
 
     private void UpdateIndexStatus() =>
         IndexStatus = !_catalog.HasIndexedOnce ? "Indexing…"

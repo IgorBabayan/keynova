@@ -1,0 +1,280 @@
+using Keynova.Application.Storage;
+using Keynova.Domain.Applications;
+using Keynova.Infrastructure.Storage;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Keynova.IntegrationTests;
+
+[TestClass]
+public sealed class DatabaseTests
+{
+    private static async Task<KeynovaDatabase> OpenAsync(TempDirectory temp)
+    {
+        var database = new KeynovaDatabase(temp.Combine("data", KeynovaDatabase.FileName), NullLogger<KeynovaDatabase>.Instance);
+        await database.InitializeAsync();
+        return database;
+    }
+
+    [TestMethod]
+    public async Task Initialize_CreatesTheDatabaseInWalMode()
+    {
+        using var temp = new TempDirectory();
+        await using var database = await OpenAsync(temp);
+
+        Assert.IsTrue(File.Exists(database.FilePath));
+        await using var connection = new SqliteConnection($"Data Source={database.FilePath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA journal_mode;";
+        Assert.AreEqual("wal", (string?)await command.ExecuteScalarAsync());
+    }
+
+    [TestMethod]
+    public void Migrations_MatchTheModel()
+    {
+        using var context = new KeynovaDbContext(new DbContextOptionsBuilder<KeynovaDbContext>().UseSqlite("Data Source=:memory:").Options);
+
+        Assert.IsFalse(context.Database.HasPendingModelChanges(), "Run: dotnet ef migrations add <Name> --project src/Keynova.Infrastructure");
+        Assert.AreEqual(KeynovaDatabase.LatestMigration, context.Database.GetMigrations().Last(), "Update KeynovaDatabase.LatestMigration after adding a migration");
+    }
+
+    [TestMethod]
+    public async Task EntityFramework_RunsOnlyWhenTheSchemaIsBehind()
+    {
+        using var temp = new TempDirectory();
+        await using (var first = await OpenAsync(temp))
+        {
+            Assert.IsTrue(first.MigrationsApplied, "a new database is created by the migrations");
+        }
+
+        await using var second = await OpenAsync(temp);
+        Assert.IsFalse(second.MigrationsApplied, "an up-to-date database opens without EF Core");
+    }
+
+    [TestMethod]
+    public async Task RowsWrittenDirectly_ReadBackThroughEntityFramework()
+    {
+        using var temp = new TempDirectory();
+        var when = new DateTimeOffset(2026, 12, 1, 8, 30, 15, 123, TimeSpan.FromHours(2));
+        await using (var database = await OpenAsync(temp))
+        {
+            ((IUsageStore)database).Record("app:a", when);
+            await ((IAliasStore)database).SetAsync("app:a", "aa");
+        }
+
+        var options = new DbContextOptionsBuilder<KeynovaDbContext>().UseSqlite($"Data Source={temp.Combine("data", KeynovaDatabase.FileName)};Pooling=False").Options;
+        await using var context = new KeynovaDbContext(options);
+        var usage = await context.Usage.SingleAsync();
+        Assert.AreEqual(when.UtcDateTime, usage.LastUsedUtc);
+        Assert.AreEqual(1, usage.Count);
+        Assert.AreEqual("aa", (await context.Aliases.SingleAsync()).Alias);
+    }
+
+    [TestMethod]
+    public async Task AFailedWrite_FailsOnlyItsCaller()
+    {
+        using var temp = new TempDirectory();
+        await using var database = await OpenAsync(temp);
+        IAliasStore aliases = database;
+        await aliases.SetAsync("app:a", "aa");
+
+        // Bypass the in-memory uniqueness check to hit the database's unique index.
+        await using (var connection = new SqliteConnection($"Data Source={database.FilePath}"))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "INSERT INTO Aliases (ItemId, Alias) VALUES ('app:z', 'zz');";
+            await command.ExecuteNonQueryAsync();
+        }
+
+        await Assert.ThrowsExactlyAsync<SqliteException>(() => aliases.SetAsync("app:b", "zz"));
+        Assert.IsFalse(aliases.Snapshot.ContainsKey("app:b"), "the refused alias is not kept in memory either");
+        ((IUsageStore)database).Record("app:c", DateTimeOffset.UtcNow);
+        await aliases.SetAsync("app:c", "cc");
+        await database.DisposeAsync();
+
+        await using var reopened = await OpenAsync(temp);
+        Assert.AreEqual(1, ((IUsageStore)reopened).Snapshot["app:c"].Count);
+        Assert.AreEqual("cc", ((IAliasStore)reopened).Snapshot["app:c"]);
+    }
+
+    [TestMethod]
+    public async Task WithoutADatabase_AwaitedWritesStillComplete()
+    {
+        using var temp = new TempDirectory();
+        File.WriteAllText(temp.Combine("blocked"), "a file where the data folder should be");
+        await using var database = new KeynovaDatabase(Path.Combine(temp.Combine("blocked"), KeynovaDatabase.FileName), NullLogger<KeynovaDatabase>.Instance);
+
+        await Assert.ThrowsAsync<Exception>(() => database.InitializeAsync());
+        await ((IAliasStore)database).SetAsync("app:a", "aa").WaitAsync(TimeSpan.FromSeconds(5));
+        await ((IUsageStore)database).ClearAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.AreEqual("aa", ((IAliasStore)database).Snapshot["app:a"], "kept for this session");
+    }
+
+    [TestMethod]
+    public async Task ManyWrites_AreBatchedAndAllPersisted()
+    {
+        using var temp = new TempDirectory();
+        await using (var database = await OpenAsync(temp))
+        {
+            for (var i = 0; i < 500; i++)
+            {
+                ((IUsageStore)database).Record("app:" + (i % 25), DateTimeOffset.UtcNow);
+            }
+        }
+
+        await using var reopened = await OpenAsync(temp);
+        Assert.HasCount(25, ((IUsageStore)reopened).Snapshot);
+        Assert.AreEqual(500, ((IUsageStore)reopened).Snapshot.Values.Sum(s => s.Count));
+    }
+
+    [TestMethod]
+    public async Task Usage_SurvivesARestartAndAccumulates()
+    {
+        using var temp = new TempDirectory();
+        var when = new DateTimeOffset(2026, 12, 1, 8, 30, 0, TimeSpan.Zero);
+        await using (var database = await OpenAsync(temp))
+        {
+            IUsageStore usage = database;
+            usage.Record("app:a", when);
+            usage.Record("app:a", when.AddHours(1));
+            usage.Record("cmd:b", when);
+        }
+
+        await using var reopened = await OpenAsync(temp);
+        IUsageStore store = reopened;
+        Assert.AreEqual(new UsageStats(2, when.AddHours(1)), store.Snapshot["app:a"]);
+        Assert.AreEqual(1, store.Snapshot["cmd:b"].Count);
+    }
+
+    [TestMethod]
+    public async Task RecordsMadeBeforeInitialization_AreKept()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Combine("data", KeynovaDatabase.FileName);
+        await using (var first = await OpenAsync(temp))
+        {
+            ((IUsageStore)first).Record("app:a", DateTimeOffset.UtcNow);
+        }
+
+        await using var database = new KeynovaDatabase(path, NullLogger<KeynovaDatabase>.Instance);
+        ((IUsageStore)database).Record("app:a", DateTimeOffset.UtcNow);
+        await database.InitializeAsync();
+
+        Assert.AreEqual(2, ((IUsageStore)database).Snapshot["app:a"].Count);
+    }
+
+    [TestMethod]
+    public async Task ClearingUsage_IsPersisted()
+    {
+        using var temp = new TempDirectory();
+        await using (var database = await OpenAsync(temp))
+        {
+            ((IUsageStore)database).Record("app:a", DateTimeOffset.UtcNow);
+            await ((IUsageStore)database).ClearAsync();
+        }
+
+        await using var reopened = await OpenAsync(temp);
+        Assert.IsEmpty(((IUsageStore)reopened).Snapshot);
+    }
+
+    [TestMethod]
+    public async Task Aliases_PersistAndStayUnique()
+    {
+        using var temp = new TempDirectory();
+        await using (var database = await OpenAsync(temp))
+        {
+            IAliasStore aliases = database;
+            await aliases.SetAsync("app:firefox", " FF ");
+            await aliases.SetAsync("app:rider", "rd");
+            await aliases.SetAsync("app:rider", "ij");
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => aliases.SetAsync("app:other", "ff"));
+        }
+
+        await using var reopened = await OpenAsync(temp);
+        IAliasStore store = reopened;
+        Assert.AreEqual("ff", store.Snapshot["app:firefox"]);
+        Assert.AreEqual("ij", store.Snapshot["app:rider"]);
+        Assert.HasCount(2, store.Snapshot);
+
+        await store.SetAsync("app:firefox", null);
+        Assert.IsFalse(store.Snapshot.ContainsKey("app:firefox"));
+    }
+
+    [TestMethod]
+    public async Task ApplicationCache_RoundTripsEveryField()
+    {
+        using var temp = new TempDirectory();
+        AppEntry[] apps =
+        [
+            new() { Id = "b", DisplayName = "Beta", LaunchTarget = @"C:\Start\Beta.lnk", ExecutablePath = @"C:\Beta\beta.exe", Arguments = "--x",
+                WorkingDirectory = @"C:\Beta", Description = "The beta", IconPath = @"C:\Beta\beta.ico", IconIndex = 3, Keywords = ["Vendor", "Tools"],
+                Source = ApplicationSource.StartMenu },
+            new() { Id = "a", DisplayName = "Alpha", LaunchTarget = "/usr/bin/alpha", Source = ApplicationSource.Manual },
+        ];
+        await using (var database = await OpenAsync(temp))
+        {
+            await database.SaveAsync(apps);
+            await database.SaveAsync(apps);
+        }
+
+        await using var reopened = await OpenAsync(temp);
+        var loaded = await reopened.LoadAsync();
+
+        Assert.HasCount(2, loaded);
+        Assert.AreEqual("b", loaded[0].Id, "discovery order is preserved");
+        Assert.AreEqual(apps[0] with { Keywords = loaded[0].Keywords }, loaded[0]);
+        CollectionAssert.AreEqual(new[] { "Vendor", "Tools" }, loaded[0].Keywords.ToArray());
+        Assert.IsEmpty(loaded[1].Keywords);
+    }
+
+    [TestMethod]
+    public async Task CorruptedDatabases_AreKeptAsideAndReplaced()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.WriteFile("data/" + KeynovaDatabase.FileName, System.Text.Encoding.ASCII.GetBytes(new string('x', 8192)));
+
+        await using var database = await OpenAsync(temp);
+        ((IUsageStore)database).Record("app:a", DateTimeOffset.UtcNow);
+
+        Assert.HasCount(1, Directory.GetFiles(temp.Combine("data"), KeynovaDatabase.FileName + ".corrupt-*"));
+        Assert.AreEqual(1, ((IUsageStore)database).Snapshot["app:a"].Count);
+        Assert.IsTrue(File.Exists(path));
+    }
+
+    [TestMethod]
+    public async Task Changes_AreAnnounced()
+    {
+        using var temp = new TempDirectory();
+        await using var database = await OpenAsync(temp);
+        var usageChanges = 0;
+        var aliasChanges = 0;
+        ((IUsageStore)database).Changed += (_, _) => usageChanges++;
+        ((IAliasStore)database).Changed += (_, _) => aliasChanges++;
+
+        ((IUsageStore)database).Record("app:a", DateTimeOffset.UtcNow);
+        await ((IAliasStore)database).SetAsync("app:a", "aa");
+
+        Assert.AreEqual(1, usageChanges);
+        Assert.AreEqual(1, aliasChanges);
+    }
+
+    [TestMethod]
+    public async Task Writes_DoNotBlockTheCaller()
+    {
+        using var temp = new TempDirectory();
+        await using var database = await OpenAsync(temp);
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < 200; i++)
+        {
+            ((IUsageStore)database).Record("app:" + (i % 10), DateTimeOffset.UtcNow);
+        }
+
+        watch.Stop();
+        Assert.IsLessThan(200, watch.ElapsedMilliseconds, "recording only updates memory and queues the write");
+    }
+}
