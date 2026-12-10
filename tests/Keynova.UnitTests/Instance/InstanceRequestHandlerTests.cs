@@ -108,6 +108,18 @@ public sealed class InstanceRequestHandlerTests
     }
 
     [TestMethod]
+    [DataRow("org.gnome.Calculator")]
+    [DataRow("org.gnome.Calculator.desktop")]
+    [DataRow("xdg:org.gnome.Calculator.desktop")]
+    [DataRow("ORG.GNOME.CALCULATOR")]
+    public void FindApplication_AcceptsDesktopFileIds(string key)
+    {
+        var apps = new[] { TestApps.Create("Calculator", "gnome-calculator") with { Id = "xdg:org.gnome.Calculator.desktop" } };
+
+        Assert.AreEqual("Calculator", InstanceRequestHandler.FindApplication(apps, key)?.DisplayName);
+    }
+
+    [TestMethod]
     public void FindApplication_RefusesAmbiguousNames()
     {
         var apps = new[] { TestApps.Create("Python", "py312.exe") with { Id = "a" }, TestApps.Create("Python", "py313.exe") with { Id = "b" } };

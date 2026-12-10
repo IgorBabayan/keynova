@@ -20,6 +20,7 @@
     <ProjectReference Include="..\Keynova.Extensions.BuiltIn\Keynova.Extensions.BuiltIn.csproj" />
     <ProjectReference Include="..\Keynova.Platform.Abstractions\Keynova.Platform.Abstractions.csproj" />
     <ProjectReference Include="..\Keynova.Platform.Windows\Keynova.Platform.Windows.csproj" />
+    <ProjectReference Include="..\Keynova.Platform.Linux\Keynova.Platform.Linux.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" />

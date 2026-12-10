@@ -82,7 +82,9 @@ public sealed class InstanceRequestHandler(
             key = key[ApplicationCatalog.ApplicationIdPrefix.Length..];
         }
 
-        var byId = applications.FirstOrDefault(a => string.Equals(a.Id, key, StringComparison.OrdinalIgnoreCase));
+        // Linux users know apps by their desktop file: "firefox" and "firefox.desktop" both find "xdg:firefox.desktop".
+        string[] ids = [key, "xdg:" + key, "xdg:" + key + ".desktop"];
+        var byId = applications.FirstOrDefault(a => ids.Any(id => string.Equals(a.Id, id, StringComparison.OrdinalIgnoreCase)));
         if (byId is not null)
         {
             return byId;

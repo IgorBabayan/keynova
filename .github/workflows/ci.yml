@@ -34,7 +34,15 @@ jobs:
         run: dotnet build Keynova.sln -c Release --no-restore
 
       - name: Test
+        if: runner.os != 'Linux'
         run: dotnet test Keynova.sln -c Release --no-build --logger trx --results-directory TestResults
+
+      # A virtual X server, so the X11 integration (global shortcuts, clipboard, paste) is tested for real.
+      - name: Test (with Xvfb)
+        if: runner.os == 'Linux'
+        env:
+          XDG_SESSION_TYPE: x11
+        run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dotnet test Keynova.sln -c Release --no-build --logger trx --results-directory TestResults
 
       - name: Upload test results and rendered frames
         if: always()

@@ -1,0 +1,72 @@
+using System.Runtime.Versioning;
+using Keynova.Platform.Abstractions;
+using Keynova.Platform.Linux.Icons;
+using Keynova.Platform.Linux.X11;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Keynova.Platform.Linux;
+
+/// <summary>What Keynova can do in this Linux session, shown in Settings → Advanced.</summary>
+public sealed class LinuxCapabilityService(LinuxSession? session = null, ISystemPowerService? power = null) : IPlatformCapabilityService
+{
+    private readonly LinuxSession _session = session ?? LinuxSession.Current;
+
+    public string PlatformName => _session.IsWayland ? "Linux (Wayland)" : _session.IsX11 ? "Linux (X11)" : "Linux";
+
+    public IReadOnlyList<PlatformCapability> GetCapabilities()
+    {
+        var x11 = _session.IsX11;
+        var x11Only = _session.IsWayland ? "Wayland doesn't allow this for apps; it works in an X11 session." : "Needs an X11 session.";
+        return
+        [
+            new(CapabilityIds.ApplicationDiscovery, "Application discovery", CapabilityStatus.Available, ".desktop files, including Flatpak and Snap"),
+            new(CapabilityIds.ApplicationIcons, "Application icons", CapabilityStatus.Available, "Icon theme (PNG and SVG)"),
+            new(CapabilityIds.Elevation, "Run as administrator", CapabilityStatus.Unavailable, "Graphical apps can't run as root safely; use pkexec or sudo in a terminal."),
+            new(CapabilityIds.GlobalHotkeys, "Global shortcuts", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable,
+                x11 ? "XGrabKey" : "Bind a shortcut to \"keynova --toggle\" in your desktop's keyboard settings."),
+            new(CapabilityIds.CursorMonitor, "Open on the cursor's monitor", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable, x11 ? null : x11Only),
+            new(CapabilityIds.WindowActivation, "Activate running applications", x11 ? CapabilityStatus.Limited : CapabilityStatus.Unavailable,
+                x11 ? "Matches windows by program; Flatpak and Snap apps open a new window" : x11Only),
+            new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.Available, "~/.config/autostart"),
+            new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Limited, "StatusNotifier; GNOME needs the AppIndicator extension"),
+            new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, "xdg-open"),
+            new(CapabilityIds.Power, "Lock, sleep, restart and shut down",
+                power?.IsSupported(PowerAction.ShutDown) == true ? CapabilityStatus.Available : CapabilityStatus.Unavailable, "systemd-logind and polkit"),
+            new(CapabilityIds.ClipboardHistory, "Clipboard history", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable,
+                x11 ? "XFixes; skips content password managers mark as secret" : x11Only),
+            new(CapabilityIds.Paste, "Paste into the previous app", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable, x11 ? "XTest" : x11Only),
+        ];
+    }
+}
+
+public static class ServiceCollectionExtensions
+{
+    [SupportedOSPlatform("linux")]
+    public static IServiceCollection AddKeynovaLinuxPlatform(this IServiceCollection services)
+    {
+        services.AddSingleton(LinuxSession.Current);
+        services.AddSingleton<IProcessRunner, ProcessRunner>();
+        services.AddSingleton<IApplicationDiscoveryService>(sp => new LinuxApplicationDiscoveryService(
+            sp.GetService<Microsoft.Extensions.Logging.ILogger<LinuxApplicationDiscoveryService>>(), session: sp.GetRequiredService<LinuxSession>()));
+        services.AddSingleton<IShellService, ShellService>();
+        services.AddSingleton<IApplicationLauncher>(sp => new LinuxApplicationLauncher(
+            sp.GetRequiredService<IProcessRunner>(), sp.GetRequiredService<IShellService>(), sp.GetService<Microsoft.Extensions.Logging.ILogger<LinuxApplicationLauncher>>()));
+        services.AddSingleton<IApplicationIconProvider>(sp => new LinuxIconProvider(
+            sp.GetRequiredService<IProcessRunner>(), sp.GetService<Microsoft.Extensions.Logging.ILogger<LinuxIconProvider>>()));
+        services.AddSingleton<IGlobalHotkeyService>(sp => new X11HotkeyService(
+            sp.GetService<Microsoft.Extensions.Logging.ILogger<X11HotkeyService>>(), sp.GetRequiredService<LinuxSession>()));
+        services.AddSingleton<IWindowPlacementService>(sp => new X11WindowPlacementService(sp.GetRequiredService<LinuxSession>()));
+        services.AddSingleton<IWindowActivationService>(sp => new X11WindowActivationService(sp.GetRequiredService<LinuxSession>()));
+        services.AddSingleton<IAutoStartService>(_ => new LinuxAutoStartService(
+            LinuxAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
+        services.AddSingleton<ISystemPowerService>(sp => new LinuxPowerService(
+            sp.GetRequiredService<IProcessRunner>(), logger: sp.GetService<Microsoft.Extensions.Logging.ILogger<LinuxPowerService>>()));
+        services.AddSingleton<IClipboardMonitor>(sp => new X11ClipboardMonitor(
+            sp.GetService<Microsoft.Extensions.Logging.ILogger<X11ClipboardMonitor>>(), sp.GetRequiredService<LinuxSession>()));
+        services.AddSingleton<IPasteService>(sp => new X11PasteService(sp.GetRequiredService<LinuxSession>()));
+        services.AddSingleton<ISystemPreferences>(sp => new LinuxSystemPreferences(sp.GetRequiredService<IProcessRunner>()));
+        services.AddSingleton<ISystemInfoService, SystemInfoService>();
+        services.AddSingleton<IPlatformCapabilityService>(sp => new LinuxCapabilityService(sp.GetRequiredService<LinuxSession>(), sp.GetRequiredService<ISystemPowerService>()));
+        return services;
+    }
+}

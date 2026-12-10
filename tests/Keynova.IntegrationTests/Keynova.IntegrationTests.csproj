@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="MSTest" />
   </ItemGroup>
@@ -6,6 +9,7 @@
     <ProjectReference Include="..\..\src\Keynova.Desktop\Keynova.Desktop.csproj" />
     <ProjectReference Include="..\..\src\Keynova.Infrastructure\Keynova.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Keynova.Platform.Windows\Keynova.Platform.Windows.csproj" />
+    <ProjectReference Include="..\..\src\Keynova.Platform.Linux\Keynova.Platform.Linux.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />

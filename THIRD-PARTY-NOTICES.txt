@@ -12,6 +12,10 @@ CommunityToolkit.Mvvm                               MIT       https://github.com
 Microsoft.Extensions.DependencyInjection / Hosting  MIT       https://github.com/dotnet/runtime
 Serilog, Serilog.Extensions.Hosting,
 Serilog.Sinks.File                                  Apache-2.0 https://github.com/serilog/serilog
+Svg.Skia, Svg.Model, Svg.SceneGraph, Svg.Animation,
+ShimSkiaSharp (Linux SVG icons)                     MIT       https://github.com/wieslawsoltes/Svg.Skia
+Svg.Custom (fork of SVG.NET)                        MS-PL     https://github.com/wieslawsoltes/Svg.Skia, https://github.com/svg-net/SVG
+ExCSS                                               MIT       https://github.com/TylerBrinks/ExCSS
 
 Tests only
 ----------

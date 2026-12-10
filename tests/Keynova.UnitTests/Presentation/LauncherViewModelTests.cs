@@ -331,6 +331,23 @@ public sealed class LauncherViewModelTests
     }
 
     [TestMethod]
+    public void UnsupportedHotkeys_AreExplainedOnce()
+    {
+        using var fixture = new LauncherFixture();
+        var vm = fixture.ViewModel;
+        var unsupported = new HotkeyRegistration("launcher", Keynova.Domain.Input.Shortcut.Parse("Alt+Space"), HotkeyRegistrationStatus.Unsupported, "Bind keynova --toggle in your desktop settings.");
+
+        vm.SetHotkeyStatus(unsupported);
+        Assert.AreEqual(NoticeKind.Warning, vm.NoticeKind);
+        StringAssert.Contains(vm.Notice, "keynova --toggle");
+
+        vm.Query = "fire";
+        Assert.IsFalse(vm.HasNotice, "it isn't something to fix in Keynova, so it doesn't stay");
+        vm.SetHotkeyStatus(unsupported);
+        Assert.IsFalse(vm.HasNotice, "explained once per run");
+    }
+
+    [TestMethod]
     public void ApplicationRows_RequestTheirIcons()
     {
         using var fixture = new LauncherFixture();

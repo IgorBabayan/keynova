@@ -9,6 +9,7 @@
     <ProjectReference Include="..\..\src\Keynova.Extensions.BuiltIn\Keynova.Extensions.BuiltIn.csproj" />
     <ProjectReference Include="..\..\src\Keynova.Platform.Abstractions\Keynova.Platform.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\Keynova.Platform.Windows\Keynova.Platform.Windows.csproj" />
+    <ProjectReference Include="..\..\src\Keynova.Platform.Linux\Keynova.Platform.Linux.csproj" />
     <ProjectReference Include="..\..\src\Keynova.Presentation\Keynova.Presentation.csproj" />
   </ItemGroup>
   <ItemGroup>

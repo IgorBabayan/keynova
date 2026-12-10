@@ -63,7 +63,7 @@ public sealed class HostCompositionTests
         var providers = host.Services.GetRequiredService<Keynova.Application.Search.InlineResultService>().Providers.Select(p => p.Id).ToArray();
         CollectionAssert.AreEqual(new[] { "keynova.calculator", "keynova.open-url", "keynova.quick-links", "keynova.web-search" }, providers, "calculation first, web search last");
         Assert.IsInstanceOfType<Keynova.Presentation.Services.LauncherController>(host.Services.GetRequiredService<Keynova.Application.Launcher.ICommandPresenter>());
-        Assert.AreEqual(OperatingSystem.IsWindows(), host.Services.GetRequiredService<Keynova.Platform.Abstractions.IPasteService>().IsSupported);
+        Assert.AreEqual(OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && Keynova.Platform.Linux.LinuxSession.Current.IsX11), host.Services.GetRequiredService<Keynova.Platform.Abstractions.IPasteService>().IsSupported);
     }
 
     [TestMethod]
@@ -84,10 +84,16 @@ public sealed class HostCompositionTests
             }
         }
 
-        if (!OperatingSystem.IsWindows())
+        if (OperatingSystem.IsMacOS())
         {
-            Assert.IsFalse(commands.Single(c => c.Id == "keynova.shut-down").IsAvailable, "power actions are Windows-only for now");
+            Assert.IsFalse(commands.Single(c => c.Id == "keynova.shut-down").IsAvailable, "power actions aren't built for macOS yet");
             Assert.IsFalse(commands.Single(c => c.Id == "keynova.clipboard-history").IsAvailable);
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            Assert.AreEqual(Directory.Exists("/run/systemd/system"), commands.Single(c => c.Id == "keynova.shut-down").IsAvailable, "power actions go through systemd");
+            Assert.AreEqual(Keynova.Platform.Linux.LinuxSession.Current.IsX11, commands.Single(c => c.Id == "keynova.clipboard-history").IsAvailable, "clipboard history needs X11");
         }
     }
 
@@ -112,8 +118,13 @@ public sealed class HostCompositionTests
 
         var platform = host.Services.GetRequiredService<IPlatformCapabilityService>();
 
-        Assert.AreEqual(
-            OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : "Linux",
-            platform.PlatformName);
+        StringAssert.StartsWith(
+            platform.PlatformName,
+            OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : "Linux");
+        if (OperatingSystem.IsLinux())
+        {
+            Assert.IsInstanceOfType<Keynova.Platform.Linux.LinuxCapabilityService>(platform);
+            Assert.IsInstanceOfType<Keynova.Platform.Linux.LinuxApplicationDiscoveryService>(host.Services.GetRequiredService<IApplicationDiscoveryService>());
+        }
     }
 }

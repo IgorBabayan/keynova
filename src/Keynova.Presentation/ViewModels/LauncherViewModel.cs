@@ -36,6 +36,10 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     private readonly InlineResultService? _inline;
     private readonly ISystemPreferences _systemPreferences;
     private string? _announcedUpdate;
+    private bool _explainedUnsupportedHotkey;
+
+    /// <summary>The current warning is an explanation, not a problem to keep showing.</summary>
+    private bool _warningClearsOnTyping;
     private IReadOnlyList<ResultRow> _results = [];
     private string? _hotkeyWarning;
     private CancellationTokenSource? _searchCts;
@@ -381,6 +385,20 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     public void SetHotkeyStatus(HotkeyRegistration? status)
     {
+        if (status is { Status: HotkeyRegistrationStatus.Unsupported })
+        {
+            // Not a failure to fix in Keynova (e.g. Wayland): explain once, then stay out of the way.
+            _hotkeyWarning = null;
+            if (!_explainedUnsupportedHotkey)
+            {
+                _explainedUnsupportedHotkey = true;
+                ShowNotice(status.Error ?? "Global shortcuts aren't available here. Use keynova --toggle instead.", NoticeKind.Warning);
+                _warningClearsOnTyping = true;
+            }
+
+            return;
+        }
+
         _hotkeyWarning = status is { IsRegistered: false } ? status.Error ?? "The launcher shortcut could not be registered." : null;
         if (_hotkeyWarning is not null)
         {
@@ -655,7 +673,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     partial void OnQueryChanged(string value)
     {
-        if (NoticeKind != NoticeKind.Warning)
+        if (NoticeKind != NoticeKind.Warning || _warningClearsOnTyping)
         {
             ClearNotice();
         }
@@ -1000,12 +1018,14 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     private void ShowNotice(string message, NoticeKind kind)
     {
+        _warningClearsOnTyping = false;
         Notice = message;
         NoticeKind = kind;
     }
 
     private void ClearNotice()
     {
+        _warningClearsOnTyping = false;
         if (_hotkeyWarning is not null)
         {
             ShowNotice(_hotkeyWarning, NoticeKind.Warning);
