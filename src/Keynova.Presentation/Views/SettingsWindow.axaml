@@ -1,0 +1,839 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:s="using:Keynova.Presentation.ViewModels.Settings"
+        xmlns:c="using:Keynova.Presentation.Controls"
+        x:Class="Keynova.Presentation.Views.SettingsWindow"
+        x:DataType="s:SettingsViewModel"
+        Title="Keynova Settings"
+        Width="860" Height="620" MinWidth="720" MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource WindowBackgroundBrush}">
+  <Window.Styles>
+    <Style Selector="TextBlock.section-title">
+      <Setter Property="FontSize" Value="20" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,2" />
+    </Style>
+    <Style Selector="TextBlock.section-subtitle">
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style Selector="TextBlock.group-title">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+      <Setter Property="Margin" Value="0,22,0,4" />
+    </Style>
+    <Style Selector="Grid.setting">
+      <Setter Property="MinHeight" Value="56" />
+    </Style>
+    <Style Selector="Grid.setting > StackPanel.label">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,8,16,8" />
+      <Setter Property="Spacing" Value="2" />
+    </Style>
+    <Style Selector="TextBlock.detail">
+      <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.detail.error">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    </Style>
+    <Style Selector="TextBlock.detail.ok">
+      <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+    </Style>
+    <Style Selector="Border.row-divider">
+      <Setter Property="Height" Value="1" />
+      <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+    </Style>
+    <Style Selector="ToggleSwitch">
+      <Setter Property="OnContent" Value="" />
+      <Setter Property="OffContent" Value="" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="ComboBox, Slider">
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="6" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.shortcut">
+      <Setter Property="MinWidth" Value="180" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="CornerRadius" Value="18" />
+      <Setter Property="Padding" Value="12,4" />
+      <Setter Property="Background" Value="{DynamicResource SurfaceBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.shortcut.recording">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border.editor">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14" />
+    </Style>
+    <Style Selector="TextBlock.detail.error">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    </Style>
+    <Style Selector="Button.danger">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    </Style>
+    <Style Selector="ListBox.nav">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem">
+      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SelectionBorderBrush}" />
+      <Setter Property="BorderThickness" Value="{DynamicResource SelectionBorderThickness}" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+    </Style>
+    <Style Selector="Border.status-bar">
+      <Setter Property="Padding" Value="14,8" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{DynamicResource NoticeBackgroundBrush}" />
+      <Setter Property="Margin" Value="28,0,28,16" />
+    </Style>
+  </Window.Styles>
+
+  <Grid ColumnDefinitions="200,*">
+    <!-- Sidebar -->
+    <Border Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+      <ListBox x:Name="Navigation" Classes="nav" Margin="10,12" ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}"
+               AutomationProperties.Name="Settings sections">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="s:SettingsNavItem">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <c:IconPath Classes="icon" Width="15" Height="15" Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
+              <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+
+    <Grid Grid.Column="1" RowDefinitions="*,Auto">
+      <ScrollViewer x:Name="ContentScroller" HorizontalScrollBarVisibility="Disabled">
+        <Panel Margin="28,22,28,24">
+
+          <!-- General -->
+          <StackPanel x:Name="GeneralPage" IsVisible="{Binding IsGeneral}">
+            <TextBlock Classes="section-title" Text="General" />
+            <TextBlock Classes="section-subtitle" Text="Startup and application behavior" />
+
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Launch at login" />
+                <TextBlock Classes="detail" Text="{Binding LaunchAtLoginDetail}" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" x:Name="LaunchAtLoginToggle" IsChecked="{Binding LaunchAtLogin}" IsEnabled="{Binding LaunchAtLoginSupported}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Start hidden" />
+                <TextBlock Classes="detail" Text="Don't show the launcher when Keynova starts." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding StartHidden}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Show tray icon" />
+                <TextBlock Classes="detail" Text="Quick access to Keynova from the notification area." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" x:Name="TrayToggle" IsChecked="{Binding ShowTrayIcon}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Hide on focus loss" />
+                <TextBlock Classes="detail" Text="Hide the launcher when you click another window." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding HideOnFocusLoss}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Hide after running an action" />
+                <TextBlock Classes="detail" Text="Get out of the way once an application opens." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding HideAfterExecute}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Clear search on open" />
+                <TextBlock Classes="detail" Text="Otherwise the previous search is kept." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ClearSearchOnOpen}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Rank by usage" />
+                <TextBlock Classes="detail" Text="Remember what you open, on this computer only, and show frequent and recent items first." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" x:Name="TrackUsageToggle" IsChecked="{Binding TrackUsage}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="When an application is already open" />
+                <TextBlock Classes="detail" Text="What Open Application does. Open New Instance is always in the action panel." />
+              </StackPanel>
+              <ComboBox Grid.Column="1" Width="270" ItemsSource="{Binding ActivationModes}" SelectedItem="{Binding SelectedActivationMode}" />
+            </Grid>
+          </StackPanel>
+
+          <!-- Appearance -->
+          <StackPanel x:Name="AppearancePage" IsVisible="{Binding IsAppearance}">
+            <TextBlock Classes="section-title" Text="Appearance" />
+            <TextBlock Classes="section-subtitle" Text="How and where the launcher appears" />
+
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label"><TextBlock Text="Theme" /></StackPanel>
+              <ListBox x:Name="ThemeBox" Grid.Column="1" Classes="segmented" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
+                       AutomationProperties.Name="Theme" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Dark colour scheme" />
+                <TextBlock Classes="detail" Text="Used whenever the theme is dark. More come with extensions." />
+              </StackPanel>
+              <ComboBox x:Name="DarkSchemeBox" Grid.Column="1" Width="260" ItemsSource="{Binding DarkSchemes}" SelectedItem="{Binding SelectedDarkScheme}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Light colour scheme" />
+                <TextBlock Classes="detail" Text="Used whenever the theme is light." />
+              </StackPanel>
+              <ComboBox x:Name="LightSchemeBox" Grid.Column="1" Width="260" ItemsSource="{Binding LightSchemes}" SelectedItem="{Binding SelectedLightScheme}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Accent colour" />
+                <TextBlock Classes="detail" Text="{Binding AccentName}" />
+              </StackPanel>
+              <ListBox x:Name="AccentBox" Grid.Column="1" Classes="swatches" ItemsSource="{Binding Accents}" SelectedItem="{Binding SelectedAccent}"
+                       AutomationProperties.Name="Accent colour">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="s:AccentSwatch">
+                    <Panel Width="20" Height="20" ToolTip.Tip="{Binding Name}" AutomationProperties.AccessibilityView="Raw">
+                      <Ellipse Fill="{Binding Brush}" />
+                      <c:IconPath Classes="icon" Width="10" Height="10" Stroke="White" Data="{StaticResource Icon.monitor}" IsVisible="{Binding IsSystem}" />
+                    </Panel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Position" />
+                <TextBlock Classes="detail" Text="Launcher placement on screen." />
+              </StackPanel>
+              <ListBox x:Name="PositionBox" Grid.Column="1" Classes="segmented" ItemsSource="{Binding Positions}" SelectedItem="{Binding SelectedPosition}"
+                       AutomationProperties.Name="Position" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label"><TextBlock Text="Open on" /></StackPanel>
+              <ComboBox x:Name="MonitorBox" Grid.Column="1" Width="290" ItemsSource="{Binding Monitors}" SelectedItem="{Binding SelectedMonitor}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto,Auto" IsEnabled="{Binding IsTopCenter}">
+              <StackPanel Classes="label"><TextBlock Text="Distance from the top" /></StackPanel>
+              <Slider Grid.Column="1" Width="200" Minimum="0" Maximum="60" Value="{Binding VerticalOffsetPercent}" />
+              <TextBlock Grid.Column="2" Classes="detail" Width="52" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding VerticalOffsetPercent, StringFormat={}{0:0} %}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto,Auto">
+              <StackPanel Classes="label"><TextBlock Text="Window width" /></StackPanel>
+              <Slider Grid.Column="1" Width="200" Minimum="{Binding MinWindowWidth}" Maximum="{Binding MaxWindowWidth}" Value="{Binding WindowWidth}" />
+              <TextBlock Grid.Column="2" Classes="detail" Width="52" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding WindowWidth, StringFormat={}{0:0} px}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto,Auto">
+              <StackPanel Classes="label"><TextBlock Text="Window height" /></StackPanel>
+              <Slider Grid.Column="1" Width="200" Minimum="{Binding MinWindowHeight}" Maximum="{Binding MaxWindowHeightLimit}" Value="{Binding MaxWindowHeight}" />
+              <TextBlock Grid.Column="2" Classes="detail" Width="52" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding MaxWindowHeight, StringFormat={}{0:0} px}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Size" />
+                <TextBlock Classes="detail" Text="Text and icons in the launcher." />
+              </StackPanel>
+              <ListBox x:Name="SizeBox" Grid.Column="1" Classes="segmented" ItemsSource="{Binding Sizes}" SelectedItem="{Binding SelectedSize}"
+                       AutomationProperties.Name="Size" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Density" />
+                <TextBlock Classes="detail" Text="Compact fits more results on screen." />
+              </StackPanel>
+              <ListBox x:Name="DensityBox" Grid.Column="1" Classes="segmented" ItemsSource="{Binding Densities}" SelectedItem="{Binding SelectedDensity}"
+                       AutomationProperties.Name="Density" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto,Auto">
+              <StackPanel Classes="label"><TextBlock Text="Opacity" /></StackPanel>
+              <Slider Grid.Column="1" Width="200" Minimum="60" Maximum="100" Value="{Binding OpacityPercent}" />
+              <TextBlock Grid.Column="2" Classes="detail" Width="52" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding OpacityPercent, StringFormat={}{0:0} %}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Background blur" />
+                <TextBlock Classes="detail" Text="Uses the system's backdrop blur where available; otherwise the background stays opaque." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnableBlur}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Animations" />
+                <TextBlock Classes="detail" Text="Subtle selection transitions. They never delay typing." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnableAnimations}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto" IsEnabled="{Binding EnableAnimations}">
+              <StackPanel Classes="label">
+                <TextBlock Text="Follow the system's reduced motion" />
+                <TextBlock Classes="detail" Text="No animations while animation effects are turned off in the system settings." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding FollowSystemMotion}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Show in taskbar" />
+                <TextBlock Classes="detail" Text="While the launcher is open, so Alt+Tab can find it." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowInTaskbar}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label"><TextBlock Text="Always on top" /></StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding AlwaysOnTop}" />
+            </Grid>
+          </StackPanel>
+
+          <!-- Shortcuts -->
+          <StackPanel x:Name="ShortcutsPage" IsVisible="{Binding IsShortcuts}">
+            <TextBlock Classes="section-title" Text="Shortcuts" />
+            <TextBlock Classes="section-subtitle" Text="System-wide keyboard shortcuts. Click a shortcut, then press the new combination." />
+
+            <Grid Classes="setting" ColumnDefinitions="*,Auto,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Open Keynova" />
+                <TextBlock Classes="detail" Classes.error="{Binding LauncherShortcutHasProblem}" Text="{Binding LauncherShortcutStatus}" />
+                <TextBlock Classes="detail error" Text="{Binding LauncherShortcut.Error}" IsVisible="{Binding LauncherShortcut.HasError}" />
+              </StackPanel>
+              <Button Grid.Column="1" x:Name="LauncherShortcutButton" Classes="shortcut" Classes.recording="{Binding LauncherShortcut.IsRecording}"
+                      Command="{Binding LauncherShortcut.BeginCommand}" Margin="0,0,14,0" AutomationProperties.Name="Launcher shortcut">
+                <Panel>
+                  <ItemsControl ItemsSource="{Binding LauncherShortcut.Keys}" IsVisible="{Binding LauncherShortcut.HasKeys}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><Border Classes="keycap"><TextBlock Text="{Binding}" /></Border></DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="detail" Text="Press keys…" IsVisible="{Binding !LauncherShortcut.HasKeys}" VerticalAlignment="Center" />
+                </Panel>
+              </Button>
+              <ToggleSwitch Grid.Column="2" IsChecked="{Binding LauncherShortcutEnabled}" />
+            </Grid>
+
+            <TextBlock Classes="group-title" Text="Application shortcuts" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" Text="Open an application without showing Keynova. Arguments and Run as administrator always start a new instance." />
+
+            <ItemsControl x:Name="ApplicationShortcutList" ItemsSource="{Binding ApplicationShortcuts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:ApplicationShortcutRow">
+                  <StackPanel>
+                    <Grid Classes="setting" ColumnDefinitions="*,Auto,Auto,Auto">
+                      <StackPanel Classes="label">
+                        <TextBlock Text="{Binding Name}" FontWeight="Medium" />
+                        <TextBlock Classes="detail" Classes.error="{Binding HasProblem}" Text="{Binding Status}" />
+                        <TextBlock Classes="detail error" Text="{Binding Editor.Error}" IsVisible="{Binding Editor.HasError}" />
+                      </StackPanel>
+                      <Button Grid.Column="1" Classes="shortcut" Classes.recording="{Binding Editor.IsRecording}" Command="{Binding Editor.BeginCommand}" Margin="0,0,14,0"
+                              AutomationProperties.Name="{Binding Name, StringFormat='Shortcut for {0}'}">
+                        <Panel>
+                          <ItemsControl ItemsSource="{Binding Editor.Keys}" IsVisible="{Binding Editor.HasKeys}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><Border Classes="keycap"><TextBlock Text="{Binding}" /></Border></DataTemplate></ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <TextBlock Classes="detail" Text="Press keys…" IsVisible="{Binding !Editor.HasKeys}" VerticalAlignment="Center" />
+                        </Panel>
+                      </Button>
+                      <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" IsEnabled="{Binding IsSaved}" AutomationProperties.Name="{Binding Name, StringFormat='Shortcut for {0} on'}" />
+                      <Button Grid.Column="3" Classes="icon" ToolTip.Tip="Remove shortcut" Margin="8,0,0,0" AutomationProperties.Name="{Binding Name, StringFormat='Remove shortcut for {0}'}"
+                              Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).RemoveApplicationShortcutCommand}" CommandParameter="{Binding}">
+                        <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                      </Button>
+                    </Grid>
+                    <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,12" IsEnabled="{Binding IsSaved}">
+                      <CheckBox Content="Switch to open window" IsChecked="{Binding ActivateExisting}" Margin="0,0,18,0" />
+                      <CheckBox Grid.Column="1" Content="Run as administrator" IsChecked="{Binding RunAsAdministrator}" Margin="0,0,18,0" />
+                      <TextBox Grid.Column="2" PlaceholderText="Arguments (optional)" Text="{Binding Arguments, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{Binding Name, StringFormat='Arguments for {0}'}" />
+                    </Grid>
+                    <Border Classes="row-divider" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Add a shortcut" />
+                <TextBlock Classes="detail" Text="Choose an application, then press the combination." />
+              </StackPanel>
+              <ComboBox Grid.Column="1" x:Name="AddApplicationBox" Width="260" PlaceholderText="Choose an application…"
+                        ItemsSource="{Binding AssignableApplications}" SelectionChanged="OnAddApplicationSelected" />
+            </Grid>
+          </StackPanel>
+
+          <!-- Applications -->
+          <StackPanel x:Name="ApplicationsPage" IsVisible="{Binding IsApplications}">
+            <TextBlock Classes="section-title" Text="Applications" />
+            <TextBlock Classes="section-subtitle" Text="What Keynova indexes and what it shows first" />
+
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Application index" />
+                <TextBlock Classes="detail" Text="{Binding IndexStatus}" />
+              </StackPanel>
+              <Button Grid.Column="1" Content="Rebuild Index" Command="{Binding RebuildIndexCommand}" IsEnabled="{Binding !IsIndexing}" />
+            </Grid>
+
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Usage history" />
+                <TextBlock Classes="detail" Text="{Binding UsageSummary}" />
+              </StackPanel>
+              <Button Grid.Column="1" x:Name="ClearUsageButton" Content="Clear History" Command="{Binding ClearUsageHistoryCommand}" IsEnabled="{Binding HasUsage}" />
+            </Grid>
+
+            <TextBlock Classes="group-title" Text="Aliases" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" Text="Typing an alias puts its result first. Set one from the launcher's action panel with Set Alias…" />
+            <ItemsControl ItemsSource="{Binding AliasRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:AliasRow">
+                  <Grid ColumnDefinitions="*,Auto" MinHeight="40">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <Border Classes="keycap" VerticalAlignment="Center"><TextBlock Text="{Binding Alias}" /></Border>
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove alias" AutomationProperties.Name="{Binding Title, StringFormat='Remove alias for {0}'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).RemoveAliasCommand}" CommandParameter="{Binding}">
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="detail" Text="No aliases yet." IsVisible="{Binding !HasAliases}" />
+
+            <TextBlock Classes="group-title" Text="Additional folders" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" Text="Shortcuts and executables in these folders are indexed too, up to six levels deep." />
+            <ItemsControl ItemsSource="{Binding AdditionalDirectories}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Grid ColumnDefinitions="*,Auto" MinHeight="40">
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove folder" AutomationProperties.Name="{Binding StringFormat='Remove folder {0}'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).RemoveDirectoryCommand}" CommandParameter="{Binding}">
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Content="Add Folder…" Command="{Binding AddDirectoryCommand}" Margin="0,6,0,0" />
+
+            <TextBlock Classes="group-title" Text="Favorites" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" Text="Shown first when the search is empty and opened with Alt + 1–9. Add favorites from the launcher's action panel." />
+            <ItemsControl ItemsSource="{Binding Favorites}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:FavoriteRow">
+                  <Grid ColumnDefinitions="*,Auto,Auto,Auto" MinHeight="40">
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Move up" AutomationProperties.Name="{Binding Title, StringFormat='Move {0} up'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).MoveFavoriteUpCommand}" CommandParameter="{Binding}">
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.chevron-up}" />
+                    </Button>
+                    <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Move down" AutomationProperties.Name="{Binding Title, StringFormat='Move {0} down'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).MoveFavoriteDownCommand}" CommandParameter="{Binding}">
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.chevron-down}" />
+                    </Button>
+                    <Button Grid.Column="3" Classes="icon" ToolTip.Tip="Remove from favorites" AutomationProperties.Name="{Binding Title, StringFormat='Remove {0} from favorites'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).RemoveFavoriteCommand}" CommandParameter="{Binding}">
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="detail" Text="No favorites yet." IsVisible="{Binding !HasFavorites}" />
+          </StackPanel>
+
+          <!-- Extensions -->
+          <StackPanel x:Name="ExtensionsPage" IsVisible="{Binding IsExtensions}">
+            <TextBlock Classes="section-title" Text="Extensions" />
+            <TextBlock Classes="section-subtitle" Text="Installed extensions and built-in commands. Turned-off commands are hidden from search and the command line." />
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,4">
+              <TextBlock Classes="group-title" Margin="0" VerticalAlignment="Center" Text="Installed" />
+              <Button Grid.Column="1" x:Name="InstallExtensionButton" Content="Install Extension…" Command="{Binding Extensions.InstallCommand}" />
+            </Grid>
+            <TextBlock Classes="detail" Margin="0,0,0,8"
+                       Text="An extension is a folder with an extension.json. Themes are only colours; extensions with commands run their own program and stay off until you allow them." />
+            <TextBlock Classes="detail" Classes.error="{Binding Extensions.StatusIsError}" Classes.ok="{Binding !Extensions.StatusIsError}"
+                       Text="{Binding Extensions.Status}" IsVisible="{Binding Extensions.HasStatus}" Margin="0,0,0,8"
+                       AutomationProperties.LiveSetting="Polite" />
+            <ItemsControl x:Name="ExtensionList" ItemsSource="{Binding Extensions.Extensions}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:ExtensionRow">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" MinHeight="56" Margin="0,6">
+                      <Border Classes="glyph-tile" Margin="0,0,12,0" VerticalAlignment="Top">
+                        <c:IconPath Classes="icon accent" Width="15" Height="15" Data="{StaticResource Icon.puzzle}" />
+                      </Border>
+                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Text="{Binding Name}" FontWeight="Medium" />
+                          <TextBlock Classes="detail" Text="{Binding Subtitle}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Classes="detail" Text="{Binding Description}" IsVisible="{Binding HasDescription}" />
+                        <TextBlock Classes="detail" Text="{Binding Contributions}" />
+                        <TextBlock Classes="detail" Text="{Binding Access}" />
+                        <TextBlock Classes="detail error" Text="{Binding Error}" IsVisible="{Binding IsBroken}" />
+                      </StackPanel>
+                      <Button Grid.Column="2" Classes="link" Content="Remove" Margin="0,0,14,0" VerticalAlignment="Center"
+                              IsVisible="{Binding CanRemove}" Command="{Binding RemoveCommand}"
+                              AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}" />
+                      <ToggleSwitch Grid.Column="3" IsChecked="{Binding Enabled}" IsEnabled="{Binding CanToggle}" VerticalAlignment="Center"
+                                    AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding StateText}" />
+                    </Grid>
+                    <Border Classes="editor" Margin="44,0,0,10" IsVisible="{Binding IsAskingApproval}">
+                      <StackPanel Spacing="10">
+                        <TextBlock Text="{Binding ApprovalMessage}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Button Classes="accent" Content="Allow and Turn On" Command="{Binding AllowCommand}"
+                                  AutomationProperties.Name="{Binding Name, StringFormat='Allow {0} and turn it on'}" />
+                          <Button Content="Cancel" Command="{Binding CancelApprovalCommand}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                    <Border Classes="row-divider" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="detail" Text="No extensions installed." IsVisible="{Binding !Extensions.HasExtensions}" />
+
+            <TextBlock Classes="group-title" Text="Commands" />
+            <ItemsControl x:Name="CommandList" ItemsSource="{Binding Commands}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:CommandRow">
+                  <StackPanel>
+                    <Grid Classes="setting" ColumnDefinitions="Auto,*,Auto">
+                      <Border Classes="glyph-tile" Margin="0,0,12,0">
+                        <c:IconPath Classes="icon accent" Width="15" Height="15" Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
+                      </Border>
+                      <StackPanel Grid.Column="1" Classes="label">
+                        <TextBlock Text="{Binding Title}" />
+                        <TextBlock Classes="detail" Text="{Binding CommandLine}" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" IsEnabled="{Binding IsAvailable}" AutomationProperties.Name="{Binding Title}" />
+                    </Grid>
+                    <Border Classes="row-divider" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Search the Web -->
+            <TextBlock Classes="group-title" Text="Search the Web" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Search engine" />
+                <TextBlock Classes="detail" Text="Offered at the bottom of every search." />
+              </StackPanel>
+              <ComboBox x:Name="EngineBox" Grid.Column="1" Width="230" ItemsSource="{Binding CommandSettings.Engines}" SelectedItem="{Binding CommandSettings.SelectedEngine}" />
+            </Grid>
+            <StackPanel IsVisible="{Binding CommandSettings.IsCustomEngine}" Spacing="6" Margin="0,0,0,10">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox x:Name="CustomSearchBox" Text="{Binding CommandSettings.CustomSearchUrl}" PlaceholderText="https://example.com/search?q={query}" />
+                <Button Grid.Column="1" Margin="8,0,0,0" Content="Save" Command="{Binding CommandSettings.SaveCustomSearchCommand}" />
+              </Grid>
+              <TextBlock Classes="detail error" Text="{Binding CommandSettings.CustomSearchError}" IsVisible="{Binding CommandSettings.HasCustomSearchError}" />
+            </StackPanel>
+
+            <!-- Quick Links -->
+            <TextBlock Classes="group-title" Text="Quick Links" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"
+                       Text="Saved links you open from the launcher by name. With {query} in the URL, type the keyword, a space and the text: “gh keynova”." />
+            <ItemsControl x:Name="QuickLinkList" ItemsSource="{Binding CommandSettings.QuickLinks}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:QuickLinkRow">
+                  <Grid ColumnDefinitions="*,Auto,Auto" MinHeight="44">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        <Border Classes="keycap" IsVisible="{Binding HasKeyword}"><TextBlock Text="{Binding Keyword}" /></Border>
+                      </StackPanel>
+                      <TextBlock Classes="detail" Text="{Binding Url}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="link" Content="Edit" Margin="12,0" AutomationProperties.Name="{Binding Name, StringFormat='Edit {0}'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.EditLinkCommand}" CommandParameter="{Binding}" />
+                    <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Remove Quick Link" AutomationProperties.Name="{Binding Name, StringFormat='Remove Quick Link {0}'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveLinkCommand}" CommandParameter="{Binding}">
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="detail" Text="No Quick Links yet." IsVisible="{Binding !CommandSettings.HasQuickLinks}" />
+            <Button x:Name="AddQuickLinkButton" Margin="0,10,0,0" Content="Add Quick Link…" Command="{Binding CommandSettings.NewLinkCommand}"
+                    IsVisible="{Binding !CommandSettings.IsEditingLink}" />
+            <Border x:Name="QuickLinkEditor" Classes="editor" IsVisible="{Binding CommandSettings.IsEditingLink}" Margin="0,10,0,0">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="group-title" Margin="0" Text="{Binding CommandSettings.LinkEditorTitle}" />
+                <TextBox x:Name="LinkNameBox" Text="{Binding CommandSettings.LinkName}" PlaceholderText="Name, e.g. GitHub" MaxLength="80" />
+                <TextBox x:Name="LinkUrlBox" Text="{Binding CommandSettings.LinkUrl}" PlaceholderText="https://github.com/search?q={query}" />
+                <TextBox x:Name="LinkKeywordBox" Text="{Binding CommandSettings.LinkKeyword}" PlaceholderText="Keyword (optional), e.g. gh" MaxLength="32" />
+                <TextBlock Classes="detail error" Text="{Binding CommandSettings.LinkError}" IsVisible="{Binding CommandSettings.HasLinkError}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                  <Button Content="Cancel" Command="{Binding CommandSettings.CancelLinkCommand}" />
+                  <Button x:Name="SaveQuickLinkButton" Classes="accent" Content="Save" Command="{Binding CommandSettings.SaveLinkCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Search Files -->
+            <TextBlock Classes="group-title" Text="Search Files" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"
+                       Text="Folders searched by name. Build output, caches and version-control folders are skipped." />
+            <TextBlock Classes="detail" Text="Your home folder (add folders to search only those)." IsVisible="{Binding CommandSettings.UsesHomeFolder}" />
+            <ItemsControl ItemsSource="{Binding CommandSettings.FileSearchFolders}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Grid ColumnDefinitions="*,Auto" MinHeight="40">
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove folder" AutomationProperties.Name="{Binding StringFormat='Remove folder {0}'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveFileSearchFolderCommand}" CommandParameter="{Binding}">
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Margin="0,10,0,4" Content="Add Folder…" Command="{Binding CommandSettings.AddFileSearchFolderCommand}" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Include hidden files and folders" />
+                <TextBlock Classes="detail" Text="Dot-folders and files with the hidden attribute." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding CommandSettings.IncludeHiddenFiles}" />
+            </Grid>
+
+            <!-- Clipboard History -->
+            <TextBlock Classes="group-title" Text="Clipboard History" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto" IsEnabled="{Binding CommandSettings.IsClipboardSupported}">
+              <StackPanel Classes="label">
+                <TextBlock Text="Record clipboard history" />
+                <TextBlock Classes="detail" TextWrapping="Wrap"
+                           Text="Text only, kept in memory and never saved to disk. Turning it off forgets everything. Content password managers mark as private is always skipped." />
+              </StackPanel>
+              <ToggleSwitch x:Name="ClipboardToggle" Grid.Column="1" IsChecked="{Binding CommandSettings.ClipboardHistoryEnabled}" />
+            </Grid>
+            <TextBlock Classes="detail" Text="Not available on this platform yet." IsVisible="{Binding !CommandSettings.IsClipboardSupported}" />
+            <StackPanel IsVisible="{Binding CommandSettings.ClipboardHistoryEnabled}">
+              <Border Classes="row-divider" />
+              <Grid Classes="setting" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="label"><TextBlock Text="Entries to keep" /></StackPanel>
+                <NumericUpDown Grid.Column="1" Width="140" Increment="10" FormatString="0"
+                               Minimum="{Binding CommandSettings.ClipboardMinEntries}" Maximum="{Binding CommandSettings.ClipboardMaxEntriesLimit}"
+                               Value="{Binding CommandSettings.ClipboardMaxEntries}" />
+              </Grid>
+              <TextBlock Classes="detail" Margin="0,10,0,6" Text="Never record copies from these applications:" />
+              <ItemsControl ItemsSource="{Binding CommandSettings.ExcludedApplications}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="36">
+                      <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove" AutomationProperties.Name="{Binding StringFormat='Stop excluding {0}'}"
+                              Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveExcludedApplicationCommand}" CommandParameter="{Binding}">
+                        <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                      </Button>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                <TextBox Text="{Binding CommandSettings.NewExcludedApplication}" PlaceholderText="Executable name, e.g. KeePassXC.exe" />
+                <Button Grid.Column="1" Margin="8,0,0,0" Content="Add" Command="{Binding CommandSettings.AddExcludedApplicationCommand}" />
+              </Grid>
+            </StackPanel>
+
+            <TextBlock Classes="detail" Margin="0,18,0,0" Text="Third-party extensions are not supported yet: they will run isolated, with explicit permissions." />
+          </StackPanel>
+
+          <!-- Advanced -->
+          <StackPanel x:Name="AdvancedPage" IsVisible="{Binding IsAdvanced}">
+            <TextBlock Classes="section-title" Text="Advanced" />
+            <TextBlock Classes="section-subtitle" Text="Files, backups and diagnostics" />
+
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Settings file" />
+                <TextBlock Classes="detail" Text="{Binding SettingsFile}" />
+              </StackPanel>
+              <Button Grid.Column="1" Content="Show in Folder" Command="{Binding OpenSettingsFolderCommand}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Logs" />
+                <TextBlock Classes="detail" Text="{Binding LogDirectory}" />
+              </StackPanel>
+              <Button Grid.Column="1" Content="Open Log Folder" Command="{Binding OpenLogFolderCommand}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Logging" />
+                <TextBlock Classes="detail" Text="Detailed logs help with bug reports; they never contain clipboard text." />
+              </StackPanel>
+              <ComboBox x:Name="LogLevelBox" Grid.Column="1" Width="260" ItemsSource="{Binding LogLevels}" SelectedItem="{Binding SelectedLogLevel}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Back up settings" />
+                <TextBlock Classes="detail" Text="Export to a file, or import one exported earlier." />
+              </StackPanel>
+              <Button Grid.Column="1" Content="Export…" Command="{Binding ExportCommand}" Margin="0,0,8,0" />
+              <Button Grid.Column="2" Content="Import…" Command="{Binding ImportCommand}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Reset all settings" />
+                <TextBlock Classes="detail" Text="Restores the defaults, including shortcuts and favorites." />
+              </StackPanel>
+              <Button Grid.Column="1" Classes="danger" Content="Reset…" Command="{Binding BeginResetCommand}" IsVisible="{Binding !IsConfirmingReset}" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsConfirmingReset}">
+                <Button x:Name="ConfirmResetButton" Classes="danger" Content="Reset Everything" Command="{Binding ConfirmResetCommand}" />
+                <Button Content="Cancel" Command="{Binding CancelResetCommand}" />
+              </StackPanel>
+            </Grid>
+
+            <TextBlock Classes="group-title" Text="Shortcut registration" />
+            <ItemsControl ItemsSource="{Binding ShortcutDiagnostics}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:ShortcutDiagnosticRow">
+                  <Grid ColumnDefinitions="*,150,170" MinHeight="32">
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="detail" Text="{Binding Shortcut}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="detail" Classes.ok="{Binding IsRegistered}" Classes.error="{Binding !IsRegistered}" Text="{Binding Status}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Classes="group-title" Text="{Binding PlatformName, StringFormat={}{0} integration}" />
+            <ItemsControl ItemsSource="{Binding Capabilities}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:CapabilityRow">
+                  <Grid ColumnDefinitions="*,170" MinHeight="32" Margin="0,2">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" />
+                      <TextBlock Classes="detail" Text="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="detail" Classes.ok="{Binding IsAvailable}" Text="{Binding Status}" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- About -->
+          <StackPanel x:Name="AboutPage" IsVisible="{Binding IsAbout}" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,0,0,10">
+              <Image Source="avares://Keynova.Presentation/Assets/keynova.ico" Width="56" Height="56" />
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Classes="section-title" Text="Keynova" />
+                <TextBlock Classes="detail" Text="{Binding Version, StringFormat=Version {0}}" />
+              </StackPanel>
+            </StackPanel>
+            <TextBlock Classes="detail" Text="A keyboard-first launcher. Usage history and settings stay on this computer; Keynova collects no telemetry." />
+            <TextBlock Classes="detail" Text="{Binding Runtime}" />
+            <TextBlock Classes="group-title" Text="Updates" IsVisible="{Binding CanCheckForUpdates}" />
+            <StackPanel IsVisible="{Binding CanCheckForUpdates}">
+              <Grid Classes="setting" ColumnDefinitions="*,Auto,Auto">
+                <StackPanel Classes="label">
+                  <TextBlock Text="Check for updates" />
+                  <TextBlock x:Name="UpdateStatusText" Classes="detail" Text="{Binding UpdateStatus}" IsVisible="{Binding HasUpdateStatus}" />
+                  <TextBlock Classes="detail" Text="Asks GitHub for the latest release. Nothing else is sent." IsVisible="{Binding !HasUpdateStatus}" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="accent" Content="Download…" Command="{Binding OpenDownloadPageCommand}" IsVisible="{Binding IsUpdateAvailable}" Margin="0,0,8,0" />
+                <Button x:Name="CheckUpdatesButton" Grid.Column="2" Content="Check Now" Command="{Binding CheckForUpdatesCommand}" />
+              </Grid>
+              <Border Classes="row-divider" />
+              <Grid Classes="setting" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="label">
+                  <TextBlock Text="Check automatically" />
+                  <TextBlock Classes="detail" Text="Once a day. Off by default: Keynova goes online only when you ask." />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding CheckForUpdatesAutomatically}" />
+              </Grid>
+            </StackPanel>
+            <StackPanel Spacing="8" Margin="0,14,0,0">
+              <Button Classes="link" Content="Source code on GitHub" Command="{Binding OpenRepositoryCommand}" />
+              <Button Classes="link" Content="License" Command="{Binding OpenLicenseCommand}" />
+              <Button Classes="link" Content="Third-party components and licenses" Command="{Binding OpenThirdPartyNoticesCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Panel>
+      </ScrollViewer>
+
+      <Border Grid.Row="1" Classes="status-bar" IsVisible="{Binding HasStatus}">
+        <TextBlock x:Name="StatusText" Classes="detail" Classes.error="{Binding StatusIsError}" Text="{Binding StatusMessage}" />
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

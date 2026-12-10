@@ -1,0 +1,367 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Keynova.Presentation.ViewModels"
+        xmlns:c="using:Keynova.Presentation.Controls"
+        xmlns:ext="using:Keynova.Extensions.Abstractions"
+        x:Class="Keynova.Presentation.Views.LauncherWindow"
+        x:DataType="vm:LauncherViewModel"
+        Title="Keynova"
+        WindowDecorations="None"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowStartupLocation="Manual"
+        Width="796"
+        Height="556">
+  <!-- Scales the whole launcher for Settings → Appearance → Size; vector text stays sharp. -->
+  <LayoutTransformControl x:Name="Scaler">
+  <Border x:Name="Shell"
+          Classes="launcher-shell"
+          Classes.animated="{Binding AnimationsEnabled}">
+    <Grid RowDefinitions="56,Auto,*,Auto,40">
+
+      <!-- Search -->
+      <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto" Margin="18,0,10,0">
+        <c:IconPath Classes="icon search" Data="{StaticResource Icon.search}" Margin="0,0,12,0" AutomationProperties.AccessibilityView="Raw" />
+        <!-- Which list is open (Search Files…); Escape or Backspace on an empty search goes back -->
+        <Border x:Name="ListChip" Grid.Column="1" Classes="list-chip" IsVisible="{Binding IsInList}"
+                ToolTip.Tip="Esc or ⌫ to go back">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <c:IconPath Classes="icon accent" Width="12" Height="12" Data="{Binding ListIconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
+            <TextBlock Text="{Binding ListTitle}" />
+          </StackPanel>
+        </Border>
+        <TextBox x:Name="SearchBox"
+                 Grid.Column="2"
+                 Classes="search"
+                 Text="{Binding Query}"
+                 PlaceholderText="{Binding Placeholder}"
+                 AutomationProperties.Name="{Binding Placeholder}"
+                 AutomationProperties.HelpText="{Binding SearchHelp}" />
+        <Button Grid.Column="3" x:Name="SettingsButton" Classes="settings-gear" Click="OnSettingsClick"
+                ToolTip.Tip="Settings" AutomationProperties.Name="Settings" Focusable="False">
+          <c:IconPath Classes="icon" Width="16" Height="16" Data="{StaticResource Icon.settings}" />
+        </Button>
+      </Grid>
+
+      <Border Grid.Row="1" Classes="divider" />
+
+      <!-- Results, states and the action panel overlay -->
+      <Panel Grid.Row="2">
+        <DockPanel>
+          <Border DockPanel.Dock="Top"
+                  Classes="notice"
+                  Classes.error="{Binding NoticeKind, Converter={x:Static c:NoticeKindConverter.Error}}"
+                  Classes.success="{Binding NoticeKind, Converter={x:Static c:NoticeKindConverter.Success}}"
+                  IsVisible="{Binding HasNotice}">
+            <!-- Read out when it appears or changes: errors, confirmations, "copied". -->
+            <TextBlock x:Name="NoticeText" Text="{Binding Notice}" AutomationProperties.LiveSetting="Polite" />
+          </Border>
+          <ScrollViewer x:Name="ResultsScroller"
+                        HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+            <Panel>
+            <!-- Glides to the selected row (SlidingSelection); rows draw the selection themselves when motion is off. -->
+            <Border x:Name="ResultsHighlight" Classes="selection-highlight" />
+            <ItemsControl x:Name="ResultsList"
+                          ItemsSource="{Binding Rows}"
+                          Margin="0,2,0,8"
+                          AutomationProperties.Name="Results">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.DataTemplates>
+                <DataTemplate DataType="vm:GroupHeaderRow">
+                  <TextBlock Classes="group-header" Text="{Binding Title}" />
+                </DataTemplate>
+                <DataTemplate DataType="vm:ResultRow">
+                  <Border Classes="result-row" Classes.selected="{Binding IsSelected}">
+                    <Panel>
+                    <!-- Hover fades this layer's opacity: fading the row's own background from Transparent flashes. -->
+                    <Border Classes="hover-fill" />
+                    <Grid Classes="row-content" ColumnDefinitions="Auto,*,Auto">
+                      <Panel Classes="result-icon" AutomationProperties.AccessibilityView="Raw">
+                        <Image Source="{Binding Icon}" IsVisible="{Binding HasIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <Border Classes="glyph-tile" IsVisible="{Binding !HasIcon}">
+                          <c:IconPath Classes="icon" Classes.accent="{Binding IsCommand}" Width="15" Height="15"
+                                Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
+                        </Border>
+                      </Panel>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,12,0" VerticalAlignment="Center" ClipToBounds="True">
+                        <c:HighlightedTextBlock Classes="title" SourceText="{Binding Title}" Highlights="{Binding Highlights}" />
+                        <TextBlock Classes="subtitle" Text="{Binding Subtitle}" IsVisible="{Binding HasSubtitle}" />
+                      </StackPanel>
+                      <Border Grid.Column="2" Classes="accessory" Classes.shortcut="{Binding AccessoryIsShortcut}">
+                        <TextBlock Text="{Binding Accessory}" />
+                      </Border>
+                    </Grid>
+                    </Panel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.DataTemplates>
+            </ItemsControl>
+            </Panel>
+          </ScrollViewer>
+        </DockPanel>
+
+        <StackPanel x:Name="LoadingState" VerticalAlignment="Center" Spacing="4" IsVisible="{Binding IsLoading}">
+          <TextBlock Classes="state-title" Text="{Binding LoadingTitle}" />
+          <TextBlock Classes="state-detail" Text="{Binding LoadingDetail}" />
+        </StackPanel>
+
+        <StackPanel x:Name="EmptyState" VerticalAlignment="Center" Spacing="4" IsVisible="{Binding IsEmpty}">
+          <TextBlock Classes="state-title" Text="{Binding EmptyTitle}" />
+          <TextBlock Classes="state-detail" Text="{Binding EmptyDetail}" />
+        </StackPanel>
+
+        <!-- A command's detail page: covers the results; its actions are in the action panel. -->
+        <Border x:Name="DetailPanel" Classes="page" IsVisible="{Binding Detail.IsOpen}" Focusable="True"
+                AutomationProperties.Name="{Binding Detail.Title}">
+          <Grid RowDefinitions="Auto,*" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.ColumnSpan="2" Classes="page-title" Text="{Binding Detail.Title}" />
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="20,0,20,16" Spacing="8">
+                <TextBlock Classes="state-detail" Text="Loading…" IsVisible="{Binding Detail.IsLoading}" />
+                <TextBlock Classes="page-error" Text="{Binding Detail.Error}" IsVisible="{Binding Detail.HasError}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Assertive" />
+                <SelectableTextBlock x:Name="DetailText" Classes="page-text" Classes.mono="{Binding Detail.Monospace}"
+                                     Text="{Binding Detail.Text}" IsVisible="{Binding Detail.HasText}" TextWrapping="Wrap" />
+              </StackPanel>
+            </ScrollViewer>
+            <Border Grid.Row="1" Grid.Column="1" Classes="page-metadata" IsVisible="{Binding Detail.HasMetadata}">
+              <ItemsControl ItemsSource="{Binding Detail.Metadata}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="ext:DetailMetadata">
+                    <StackPanel Margin="0,0,0,10" Spacing="2">
+                      <TextBlock Classes="metadata-label" Text="{Binding Label}" />
+                      <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </Grid>
+        </Border>
+
+        <!-- A command's form: Enter submits, Escape cancels. -->
+        <Border x:Name="FormPanel" Classes="page" IsVisible="{Binding Form.IsOpen}" Focusable="True" AutomationProperties.Name="{Binding Form.Title}">
+          <Grid RowDefinitions="Auto,*">
+            <TextBlock Classes="page-title" Text="{Binding Form.Title}" />
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="20,0,20,16" Spacing="12">
+                <ItemsControl x:Name="FormFields" ItemsSource="{Binding Form.Fields}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FormFieldViewModel">
+                      <StackPanel Spacing="5">
+                        <TextBlock Classes="metadata-label" Text="{Binding Label}" IsVisible="{Binding !IsCheckbox}" />
+                        <TextBox Classes="field" Text="{Binding Value}" PlaceholderText="{Binding Placeholder}" MaxLength="{Binding MaxLength}"
+                                 IsVisible="{Binding IsText}" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding Info}" />
+                        <TextBox Classes="field multiline" Text="{Binding Value}" PlaceholderText="{Binding Placeholder}" MaxLength="{Binding MaxLength}"
+                                 AcceptsReturn="True" TextWrapping="Wrap" Height="96" IsVisible="{Binding IsMultiline}"
+                                 AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding Info}" />
+                        <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" IsVisible="{Binding IsCheckbox}"
+                                  AutomationProperties.HelpText="{Binding Info}" />
+                        <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption}" HorizontalAlignment="Stretch"
+                                  PlaceholderText="{Binding Placeholder}" IsVisible="{Binding IsDropdown}"
+                                  AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding Info}">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="ext:FormOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Classes="state-detail" Text="{Binding Info}" IsVisible="{Binding HasInfo}" TextWrapping="Wrap" HorizontalAlignment="Left" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="page-error" Text="{Binding Form.Error}" IsVisible="{Binding Form.HasError}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Assertive" />
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+
+        <Border x:Name="ActionPanel"
+                Classes="action-panel"
+                IsVisible="{Binding IsActionPanelOpen}"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Margin="0,0,10,8"
+                Width="330"
+                MaxHeight="412">
+          <Grid RowDefinitions="Auto,*,Auto,40">
+            <TextBlock Classes="panel-title" Text="{Binding ActionPanel.Title}" />
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="0,0,0,6">
+            <Panel>
+            <Border x:Name="ActionsHighlight" Classes="selection-highlight action" />
+            <ItemsControl x:Name="ActionList" ItemsSource="{Binding ActionPanel.Rows}"
+                          AutomationProperties.Name="Actions">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:ActionRow">
+                  <Border Classes="action-row" Classes.selected="{Binding IsSelected}">
+                    <Panel>
+                    <Border Classes="hover-fill" />
+                    <Grid Classes="row-content" ColumnDefinitions="Auto,*,Auto">
+                      <c:IconPath Classes="icon" Width="15" Height="15" Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
+                      <c:HighlightedTextBlock Grid.Column="1" Classes="title" Margin="10,0" SourceText="{Binding Title}" Highlights="{Binding Highlights}" />
+                      <ItemsControl Grid.Column="2" ItemsSource="{Binding ShortcutKeys}" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="3" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <Border Classes="keycap"><TextBlock Text="{Binding}" /></Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Grid>
+                    </Panel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            </Panel>
+            </ScrollViewer>
+            <Border Grid.Row="2" Classes="divider" />
+            <TextBox Grid.Row="3" x:Name="ActionFilterBox" Classes="search small" Margin="14,0"
+                     Text="{Binding ActionPanel.Filter}" PlaceholderText="Search actions…"
+                     AutomationProperties.Name="Search actions" />
+          </Grid>
+        </Border>
+        <Border x:Name="RecorderPanel"
+                Classes="action-panel recorder"
+                IsVisible="{Binding Recorder.IsOpen}"
+                Focusable="True"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Width="440"
+                Padding="22,18"
+                AutomationProperties.Name="Shortcut recorder">
+          <StackPanel Spacing="14">
+            <TextBlock Classes="panel-title" Margin="0" HorizontalAlignment="Center" Text="{Binding Recorder.Title}" />
+            <Panel MinHeight="36">
+              <ItemsControl x:Name="RecordedKeys" ItemsSource="{Binding Recorder.Keys}" HorizontalAlignment="Center" IsVisible="{Binding Recorder.HasKeys}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="6" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Border Classes="keycap large"><TextBlock Text="{Binding}" /></Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="state-detail" VerticalAlignment="Center" Text="Waiting for keys…" IsVisible="{Binding !Recorder.HasKeys}" />
+            </Panel>
+            <TextBlock Classes="recorder-message"
+                       Classes.error="{Binding Recorder.MessageKind, Converter={x:Static c:NoticeKindConverter.Error}}"
+                       Text="{Binding Recorder.Message}"
+                       AutomationProperties.LiveSetting="Polite" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+              <Border Classes="keycap"><TextBlock Text="↵" /></Border>
+              <TextBlock Classes="hint" Text="Save" Margin="0,0,10,0" />
+              <Border Classes="keycap"><TextBlock Text="Esc" /></Border>
+              <TextBlock Classes="hint" Text="Cancel" Margin="0,0,10,0" />
+              <Border Classes="keycap"><TextBlock Text="⌫" /></Border>
+              <TextBlock Classes="hint" Text="Clear" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border x:Name="AliasPanel"
+                Classes="action-panel recorder"
+                IsVisible="{Binding AliasEditor.IsOpen}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Width="400"
+                Padding="22,18"
+                AutomationProperties.Name="Alias editor">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="panel-title" Margin="0" HorizontalAlignment="Center" Text="{Binding AliasEditor.Title}" />
+            <TextBox x:Name="AliasBox" Classes="field" Text="{Binding AliasEditor.Text}" PlaceholderText="e.g. ff" MaxLength="32"
+                     AutomationProperties.Name="{Binding AliasEditor.Title}"
+                     AutomationProperties.HelpText="Typing the alias puts this result first. Leave it empty to remove the alias." />
+            <TextBlock Classes="recorder-message error" Text="{Binding AliasEditor.Error}" IsVisible="{Binding AliasEditor.HasError}"
+                       AutomationProperties.LiveSetting="Assertive" />
+            <TextBlock Classes="recorder-message" Text="Typing the alias puts this result first. Leave it empty to remove the alias." />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+              <Border Classes="keycap"><TextBlock Text="↵" /></Border>
+              <TextBlock Classes="hint" Text="Save" Margin="0,0,10,0" />
+              <Border Classes="keycap"><TextBlock Text="Esc" /></Border>
+              <TextBlock Classes="hint" Text="Cancel" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border x:Name="ConfirmPanel"
+                Classes="action-panel recorder"
+                IsVisible="{Binding Confirmation.IsOpen}"
+                Focusable="True"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Width="400"
+                Padding="22,18"
+                AutomationProperties.Name="{Binding Confirmation.Title}"
+                AutomationProperties.HelpText="{Binding Confirmation.Message}">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="panel-title" Margin="0" HorizontalAlignment="Center" Text="{Binding Confirmation.Title}" />
+            <TextBlock Classes="recorder-message" Text="{Binding Confirmation.Message}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
+              <Border Classes="keycap"><TextBlock Text="↵" /></Border>
+              <TextBlock Classes="hint" Text="{Binding Confirmation.ConfirmLabel}" Margin="0,0,10,0" />
+              <Border Classes="keycap"><TextBlock Text="Esc" /></Border>
+              <TextBlock Classes="hint" Text="Cancel" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Panel>
+
+      <Border Grid.Row="3" Classes="divider" />
+
+      <!-- Footer -->
+      <Grid Grid.Row="4" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" Margin="16,0,10,0">
+        <c:IconPath Classes="icon accent" Width="15" Height="15" Data="{StaticResource Icon.logo}" AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock Grid.Column="1" Classes="footer-brand" Text="Keynova" Margin="8,0,0,0" />
+        <!-- Screen readers: focus stays in the search box, so the selected result is read from this polite live region.
+             Invisible, but kept in the layout (a collapsed element isn't in the accessibility tree). -->
+        <TextBlock x:Name="Announcer" Grid.Column="2" Text="{Binding Announcement}" Opacity="0" MaxHeight="1" FontSize="1"
+                   IsHitTestVisible="False" TextTrimming="None" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Grid.Column="3" Classes="footer-action" Text="{Binding PrimaryActionTitle}" IsVisible="{Binding HasSelection}" Margin="0,0,8,0" />
+        <ItemsControl Grid.Column="4" ItemsSource="{Binding PrimaryShortcutParts}" IsVisible="{Binding HasSelection}" VerticalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="3" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border Classes="keycap"><TextBlock Text="{Binding}" /></Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border Grid.Column="5" Classes="footer-separator" IsVisible="{Binding HasSelection}" />
+        <TextBlock Grid.Column="6" Classes="footer-action" Text="Actions" Margin="0,0,8,0" IsVisible="{Binding HasSelection}" />
+        <ItemsControl Grid.Column="7" ItemsSource="{Binding ActionShortcutParts}" IsVisible="{Binding HasSelection}" VerticalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="3" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border Classes="keycap"><TextBlock Text="{Binding}" /></Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Grid>
+    </Grid>
+  </Border>
+  </LayoutTransformControl>
+</Window>

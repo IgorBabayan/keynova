@@ -1,0 +1,267 @@
+using Keynova.Domain.Applications;
+using Keynova.Domain.Input;
+
+namespace Keynova.Platform.Abstractions;
+
+/// <summary>Finds installed applications.</summary>
+public interface IApplicationDiscoveryService
+{
+    /// <summary>Raised (on any thread, already debounced) when installed applications may have changed.</summary>
+    event EventHandler? ApplicationsChanged;
+
+    Task<IReadOnlyList<AppEntry>> DiscoverAsync(IReadOnlyList<string> additionalDirectories, CancellationToken cancellationToken);
+}
+
+public enum LaunchStatus
+{
+    Success,
+    /// <summary>The user dismissed an elevation or confirmation prompt.</summary>
+    Cancelled,
+    Failed,
+}
+
+public readonly record struct LaunchResult(LaunchStatus Status, string? Error = null)
+{
+    public static LaunchResult Success { get; } = new(LaunchStatus.Success);
+
+    public static LaunchResult Cancelled { get; } = new(LaunchStatus.Cancelled);
+
+    public static LaunchResult Failed(string error) => new(LaunchStatus.Failed, error);
+}
+
+/// <summary>Launches applications through the platform's intended mechanism.</summary>
+public interface IApplicationLauncher
+{
+    /// <summary>Whether <paramref name="entry"/> can be started with administrator privileges.</summary>
+    bool CanElevate(AppEntry entry);
+
+    /// <summary>Whether the location of <paramref name="entry"/> can be shown in the file manager.</summary>
+    bool CanRevealLocation(AppEntry entry);
+
+    Task<LaunchResult> LaunchAsync(AppEntry entry, bool elevated, CancellationToken cancellationToken);
+
+    Task<LaunchResult> RevealLocationAsync(AppEntry entry, CancellationToken cancellationToken);
+}
+
+/// <summary>Straight (unpremultiplied) BGRA8888 pixels.</summary>
+public sealed record IconImage(int Width, int Height, byte[] Pixels);
+
+public interface IApplicationIconProvider
+{
+    /// <summary>Returns the icon closest to <paramref name="size"/> pixels, or null when none is available.</summary>
+    Task<IconImage?> GetIconAsync(AppEntry entry, int size, CancellationToken cancellationToken);
+}
+
+public enum HotkeyRegistrationStatus
+{
+    Registered,
+    /// <summary>Another application or the OS already owns the combination.</summary>
+    Conflict,
+    Invalid,
+    Unsupported,
+    Failed,
+}
+
+public sealed record HotkeyRegistration(string Id, Shortcut Shortcut, HotkeyRegistrationStatus Status, string? Error = null)
+{
+    public bool IsRegistered => Status == HotkeyRegistrationStatus.Registered;
+}
+
+/// <summary>System-wide shortcuts. Only the registered combinations are observed; no other input is read.</summary>
+public interface IGlobalHotkeyService : IDisposable
+{
+    bool IsSupported { get; }
+
+    /// <summary>Registers (or replaces) the shortcut identified by <paramref name="id"/>. The callback runs on a background thread.</summary>
+    HotkeyRegistration Register(string id, Shortcut shortcut, Action callback);
+
+    bool Unregister(string id);
+}
+
+/// <summary>Brings an already running application's window to the front.</summary>
+public interface IWindowActivationService
+{
+    bool IsSupported { get; }
+
+    /// <summary>Activates a top-level window of <paramref name="entry"/>; false when none is running or it cannot be activated.</summary>
+    bool TryActivate(AppEntry entry);
+
+    /// <summary>
+    /// Called after the launcher hides. Where the system leaves a windowless app active (macOS),
+    /// hands focus back to the app the user was in; elsewhere the system already did.
+    /// </summary>
+    void ReturnFocus()
+    {
+    }
+
+    /// <summary>
+    /// Called after the launcher is shown, with its native window handle. Where the window manager's focus-stealing
+    /// prevention can refuse the app's own activation request (X11), asks again as the user's action so typing
+    /// goes straight to the search box; elsewhere the system already focused it.
+    /// </summary>
+    void FocusLauncher(nint window)
+    {
+    }
+}
+
+/// <summary>Starts Keynova when the user signs in. The OS registration is the source of truth.</summary>
+public interface IAutoStartService
+{
+    bool IsSupported { get; }
+
+    bool IsEnabled();
+
+    /// <summary>Registers or removes the per-user login item. Never requires administrator rights.</summary>
+    void SetEnabled(bool enabled);
+}
+
+public readonly record struct ScreenPoint(int X, int Y);
+
+public interface IWindowPlacementService
+{
+    /// <summary>The mouse cursor position in physical screen pixels, when the platform exposes it.</summary>
+    ScreenPoint? GetCursorPosition();
+
+    /// <summary>The centre of another application's window that is in front, in physical pixels; null when unknown.</summary>
+    ScreenPoint? GetActiveWindowCenter() => null;
+}
+
+/// <summary>User preferences the operating system exposes to applications.</summary>
+public interface ISystemPreferences
+{
+    /// <summary>True when the user turned animations off system-wide (Windows: "Animation effects").</summary>
+    bool PrefersReducedMotion { get; }
+
+    /// <summary>The system asks for high contrast (Windows contrast themes, GNOME high contrast, macOS Increase contrast).</summary>
+    bool PrefersHighContrast => false;
+
+    /// <summary>The colours the user chose for high contrast, where the system has them (Windows); otherwise null.</summary>
+    HighContrastPalette? HighContrastColors => null;
+}
+
+/// <summary>High-contrast colours as 0xAARRGGBB; Keynova maps its tokens onto them.</summary>
+/// <param name="Background">Window background.</param>
+/// <param name="Text">Window text, also used for borders.</param>
+/// <param name="Highlight">Selection and focus.</param>
+/// <param name="HighlightText">Text on a highlight.</param>
+/// <param name="Disabled">Disabled and secondary text.</param>
+/// <param name="Link">Links and accents.</param>
+public sealed record HighContrastPalette(uint Background, uint Text, uint Highlight, uint HighlightText, uint Disabled, uint Link);
+
+public sealed class NoSystemPreferences : ISystemPreferences
+{
+    public bool PrefersReducedMotion => false;
+}
+
+public interface IClipboardService
+{
+    Task SetTextAsync(string text, CancellationToken cancellationToken);
+}
+
+public enum CapabilityStatus
+{
+    Available,
+    /// <summary>Works with limitations described in <see cref="PlatformCapability.Detail"/>.</summary>
+    Limited,
+    /// <summary>The platform supports it but Keynova does not implement it yet.</summary>
+    NotImplemented,
+    /// <summary>The platform or environment does not allow it.</summary>
+    Unavailable,
+}
+
+public sealed record PlatformCapability(string Id, string Name, CapabilityStatus Status, string? Detail = null);
+
+public static class CapabilityIds
+{
+    public const string ApplicationDiscovery = "applications.discovery";
+    public const string StoreApplications = "applications.store";
+    public const string ApplicationIcons = "applications.icons";
+    public const string Elevation = "applications.elevation";
+    public const string GlobalHotkeys = "input.global-hotkeys";
+    public const string CursorMonitor = "window.cursor-monitor";
+    public const string WindowActivation = "window.activation";
+    public const string AutoStart = "system.autostart";
+    public const string Tray = "system.tray";
+    public const string OpenFiles = "system.open-files";
+    public const string Power = "system.power";
+    public const string ClipboardHistory = "system.clipboard-history";
+    public const string Paste = "input.paste";
+}
+
+public interface IPlatformCapabilityService
+{
+    string PlatformName { get; }
+
+    IReadOnlyList<PlatformCapability> GetCapabilities();
+}
+
+/// <summary>Opens URLs, files and folders with the user's default applications.</summary>
+public interface IShellService
+{
+    /// <summary>Opens <paramref name="url"/> in the default handler. Callers decide which schemes are allowed.</summary>
+    Task<LaunchResult> OpenUrlAsync(Uri url, CancellationToken cancellationToken);
+
+    /// <summary>Opens an existing file with its default application, or a folder in the file manager.</summary>
+    Task<LaunchResult> OpenPathAsync(string path, CancellationToken cancellationToken);
+
+    /// <summary>Shows the file manager with <paramref name="path"/> selected where the platform allows it.</summary>
+    Task<LaunchResult> RevealPathAsync(string path, CancellationToken cancellationToken);
+}
+
+public enum PowerAction
+{
+    Lock,
+    Sleep,
+    SignOut,
+    Restart,
+    ShutDown,
+}
+
+/// <summary>Locks, suspends or ends the session. Never asks for or stores administrator credentials.</summary>
+public interface ISystemPowerService
+{
+    bool IsSupported(PowerAction action);
+
+    Task<LaunchResult> ExecuteAsync(PowerAction action, CancellationToken cancellationToken);
+}
+
+/// <param name="SourceApplication">Executable name of the clipboard owner, when the platform reports it.</param>
+public sealed record ClipboardTextCopied(string Text, string? SourceApplication, DateTimeOffset When);
+
+/// <summary>
+/// Observes text copied to the clipboard, only while started (clipboard history is opt-in). Content that
+/// password managers mark as private (the standard "exclude from clipboard history" formats) is never reported.
+/// </summary>
+public interface IClipboardMonitor : IDisposable
+{
+    bool IsSupported { get; }
+
+    bool IsRunning { get; }
+
+    /// <summary>Raised on a background thread.</summary>
+    event EventHandler<ClipboardTextCopied>? TextCopied;
+
+    /// <summary>Starts observing; false when the platform refused.</summary>
+    bool Start();
+
+    void Stop();
+}
+
+/// <summary>
+/// Pastes the clipboard into the application the user was in before the launcher appeared, by sending the
+/// platform's paste shortcut once that application is in front again. Only ever on an explicit user action.
+/// </summary>
+public interface IPasteService
+{
+    bool IsSupported { get; }
+
+    Task<LaunchResult> PasteAsync(CancellationToken cancellationToken);
+}
+
+public sealed record SystemInfoEntry(string Section, string Label, string Value);
+
+public interface ISystemInfoService
+{
+    /// <summary>Collects the information; may read from disk, so call it off the UI thread.</summary>
+    IReadOnlyList<SystemInfoEntry> GetInfo();
+}

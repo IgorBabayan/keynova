@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Lays out the release packages from a published build (run by .github/workflows/release.yml). Not shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>keynova-pack</AssemblyName>
+    <RootNamespace>Keynova.Packaging</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Keynova.UnitTests" />
+  </ItemGroup>
+</Project>

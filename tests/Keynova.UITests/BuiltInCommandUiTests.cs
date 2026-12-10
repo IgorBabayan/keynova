@@ -1,0 +1,117 @@
+using Avalonia.Input;
+using Avalonia.Styling;
+using Keynova.Platform.Abstractions;
+
+namespace Keynova.UITests;
+
+[TestClass]
+public sealed class BuiltInCommandUiTests
+{
+    [TestMethod]
+    public void Enter_CopiesACalculation() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        ui.Type("12*4");
+
+        Assert.AreEqual("48", ui.ViewModel.SelectedRow!.Title);
+        ui.Press(PhysicalKey.Enter);
+
+        Assert.AreEqual("48", ui.Clipboard.Text);
+    });
+
+    [TestMethod]
+    public void ListCommands_OpenAndCloseFromTheKeyboard() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        ui.Type("search files");
+        ui.Press(PhysicalKey.Enter);
+
+        Assert.IsTrue(ui.Window.ListChip.IsVisible);
+        Assert.AreEqual("Search the test list…", ui.Window.SearchBox.PlaceholderText);
+        Assert.AreEqual(string.Empty, ui.Window.SearchBox.Text);
+        Assert.AreSame(ui.Window.SearchBox, ui.Focused);
+
+        ui.Type("x");
+        Assert.AreEqual("First x", ui.ViewModel.SelectedRow!.Title);
+        ui.Press(PhysicalKey.Backspace);
+        Assert.IsTrue(ui.ViewModel.IsInList, "Backspace deletes text first");
+
+        ui.Press(PhysicalKey.Backspace);
+        Assert.IsFalse(ui.ViewModel.IsInList, "Backspace on an empty search goes back");
+        Assert.IsFalse(ui.Window.ListChip.IsVisible);
+        Assert.AreEqual(0, ui.HideRequests);
+    });
+
+    [TestMethod]
+    public void Restart_WaitsForEnterAndIgnoresTyping() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        ui.Type("restart");
+        ui.Press(PhysicalKey.Enter);
+
+        Assert.IsTrue(ui.Window.ConfirmPanel.IsVisible);
+        Assert.AreSame(ui.Window.ConfirmPanel, ui.Focused);
+        ui.Type("abc");
+        ui.Press(PhysicalKey.Space);
+        Assert.AreEqual("restart", ui.ViewModel.Query, "typing never reaches the search box");
+        Assert.IsEmpty(ui.Power.Executed);
+
+        ui.Press(PhysicalKey.Escape);
+        Assert.IsFalse(ui.Window.ConfirmPanel.IsVisible);
+        Assert.AreSame(ui.Window.SearchBox, ui.Focused);
+        Assert.IsEmpty(ui.Power.Executed);
+
+        ui.Press(PhysicalKey.Enter);
+        ui.Press(PhysicalKey.Enter);
+        SpinWait.SpinUntil(() => ui.Power.Executed.Count > 0, TimeSpan.FromSeconds(2));
+        CollectionAssert.AreEqual(new[] { PowerAction.Restart }, ui.Power.Executed);
+    });
+}
+
+[TestClass]
+public sealed class BuiltInCommandVisualTests
+{
+    public TestContext TestContext { get; set; } = null!;
+
+    [TestCleanup]
+    public void ResetTheme() => HeadlessSetup.Run(() => LauncherUi.UseTheme(ThemeVariant.Dark));
+
+    [TestMethod]
+    public void Launcher_Dark_Calculator() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        LauncherUi.UseTheme(ThemeVariant.Dark);
+        ui.Type("(1200 + 345) * 15%");
+        VisualRegression.Verify(TestContext, ui, "launcher-dark-calculator");
+    });
+
+    [TestMethod]
+    public void Launcher_Dark_List() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        ui.List.Results = q =>
+        [
+            new("Files",
+            [
+                new() { Id = "a", Title = "report-final.pdf", Subtitle = "~/Documents", IconKey = "file", Actions = [] },
+                new() { Id = "b", Title = "Report 2026.docx", Subtitle = "~/Documents/Work", IconKey = "file", Actions = [] },
+            ]),
+            new("Folders", [new() { Id = "c", Title = "reports", Subtitle = "~/Projects", IconKey = "folder", Accessory = "Folder", Actions = [] }]),
+        ];
+        LauncherUi.UseTheme(ThemeVariant.Dark);
+        ui.ViewModel.EnterList(ui.List);
+        ui.Type("report");
+        Assert.AreEqual("Open", ui.ViewModel.PrimaryActionTitle);
+        VisualRegression.Verify(TestContext, ui, "launcher-dark-list");
+    });
+
+    [TestMethod]
+    public void Launcher_Dark_Confirmation() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        LauncherUi.UseTheme(ThemeVariant.Dark);
+        ui.Type("restart");
+        ui.Press(PhysicalKey.Enter);
+        VisualRegression.Verify(TestContext, ui, "launcher-dark-confirm");
+    });
+}

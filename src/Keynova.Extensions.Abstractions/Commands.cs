@@ -1,0 +1,252 @@
+namespace Keynova.Extensions.Abstractions;
+
+public enum CommandStatus
+{
+    Success,
+    Cancelled,
+    Failed,
+}
+
+/// <param name="Query">When set, the launcher stays open and replaces the search text with it.</param>
+public readonly record struct CommandResult(CommandStatus Status, string? Message = null, string? Query = null)
+{
+    public static CommandResult ReplaceQuery(string query) => new(CommandStatus.Success, Query: query);
+
+    public static CommandResult Done { get; } = new(CommandStatus.Success);
+
+    public static CommandResult Success(string message) => new(CommandStatus.Success, message);
+
+    public static CommandResult Failed(string message) => new(CommandStatus.Failed, message);
+}
+
+/// <summary>An immediate-action command shown in launcher search. Built-ins and extensions use the same contract.</summary>
+public interface IKeynovaCommand : IKeynovaCommandOptions
+{
+    /// <summary>Globally unique, stable identifier such as <c>keynova.reindex</c>.</summary>
+    string Id { get; }
+
+    string Title { get; }
+
+    string? Subtitle { get; }
+
+    IReadOnlyList<string> Keywords { get; }
+
+    /// <summary>Name of an icon in the Keynova icon set.</summary>
+    string IconKey { get; }
+
+    /// <summary>Whether the launcher should hide after a successful run.</summary>
+    bool HidesLauncher { get; }
+
+    Task<CommandResult> ExecuteAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Optional behaviour of a command; every member has a default so simple commands stay simple.</summary>
+public interface IKeynovaCommandOptions
+{
+    /// <summary>
+    /// When set, the launcher asks before running (for example before shutting down). The command line
+    /// shows the same prompt in the launcher instead of running straight away.
+    /// </summary>
+    CommandConfirmation? Confirmation => null;
+
+    /// <summary>False when the platform can't do this; the command is then hidden from search.</summary>
+    bool IsAvailable => true;
+
+    /// <summary>Why the command is unavailable, shown in Settings → Extensions.</summary>
+    string? UnavailableReason => null;
+}
+
+public sealed record CommandConfirmation(string Title, string Message, string ConfirmLabel);
+
+/// <summary>An action on a list or inline result. The first action is the primary one (Enter).</summary>
+/// <param name="AlwaysHidesLauncher">
+/// Hide even when "Hide after running an action" is off, because the action needs the previous app in
+/// front (pasting into it).
+/// </param>
+public sealed record ItemAction(
+    string Id,
+    string Title,
+    string IconKey,
+    Func<CancellationToken, Task<CommandResult>> Execute,
+    bool HidesLauncher = true,
+    bool AlwaysHidesLauncher = false);
+
+/// <summary>A row shown by a list command or an inline result provider.</summary>
+public sealed record ListItem
+{
+    public required string Id { get; init; }
+
+    public required string Title { get; init; }
+
+    public string? Subtitle { get; init; }
+
+    /// <summary>Name of an icon in the Keynova icon set.</summary>
+    public string IconKey { get; init; } = "dot";
+
+    /// <summary>Short text on the right of the row, such as "Calculator" or a file size.</summary>
+    public string? Accessory { get; init; }
+
+    /// <summary>Extra words the row can be found by, when it is part of the main search index.</summary>
+    public IReadOnlyList<string> Keywords { get; init; } = [];
+
+    public required IReadOnlyList<ItemAction> Actions { get; init; }
+
+    /// <summary>When set, "Show Details" opens this in the launcher.</summary>
+    public DetailView? Detail { get; init; }
+}
+
+/// <summary>A label and value shown beside a detail view's text (size, author, date…).</summary>
+public sealed record DetailMetadata(string Label, string Value);
+
+/// <summary>A read-only page in the launcher: a title, text and metadata, with actions (Enter runs the first).</summary>
+public sealed record DetailView
+{
+    public required string Title { get; init; }
+
+    /// <summary>Plain text; line breaks are kept and long lines wrap.</summary>
+    public string Text { get; init; } = string.Empty;
+
+    /// <summary>Show the text in a fixed-width font (code, logs).</summary>
+    public bool Monospace { get; init; }
+
+    public IReadOnlyList<DetailMetadata> Metadata { get; init; } = [];
+
+    public IReadOnlyList<ItemAction> Actions { get; init; } = [];
+}
+
+/// <summary>A command that opens a detail page.</summary>
+public interface IDetailCommand : IKeynovaCommand
+{
+    /// <summary>Loads the page; may do I/O (runs off the UI thread).</summary>
+    ValueTask<DetailView> LoadAsync(CancellationToken cancellationToken);
+}
+
+public enum FormFieldKind
+{
+    Text,
+    MultilineText,
+    Checkbox,
+    Dropdown,
+}
+
+public sealed record FormOption(string Value, string Label);
+
+/// <summary>One input of a form. Values travel as strings: checkboxes are "true" or "false".</summary>
+public sealed record FormField
+{
+    public required string Id { get; init; }
+
+    public required string Label { get; init; }
+
+    public FormFieldKind Kind { get; init; } = FormFieldKind.Text;
+
+    public string? Placeholder { get; init; }
+
+    public string? DefaultValue { get; init; }
+
+    public bool Required { get; init; }
+
+    /// <summary>Choices of a <see cref="FormFieldKind.Dropdown"/>.</summary>
+    public IReadOnlyList<FormOption> Options { get; init; } = [];
+
+    /// <summary>Help shown under the field.</summary>
+    public string? Info { get; init; }
+
+    /// <summary>Most characters a text field accepts.</summary>
+    public int MaxLength { get; init; } = 10_000;
+}
+
+public sealed record FormView(string Title, IReadOnlyList<FormField> Fields, string SubmitLabel = "Submit")
+{
+    /// <summary>Why <paramref name="values"/> can't be submitted, or null when they can.</summary>
+    public string? Validate(IReadOnlyDictionary<string, string> values)
+    {
+        foreach (var field in Fields)
+        {
+            values.TryGetValue(field.Id, out var value);
+            value ??= string.Empty;
+            if (field.Required && field.Kind != FormFieldKind.Checkbox && string.IsNullOrWhiteSpace(value))
+            {
+                return $"{field.Label} is required.";
+            }
+
+            if (value.Length > field.MaxLength)
+            {
+                return $"{field.Label} is too long.";
+            }
+
+            if (field.Kind == FormFieldKind.Dropdown && value.Length > 0 && !field.Options.Any(o => o.Value == value))
+            {
+                return $"Choose one of the options for {field.Label}.";
+            }
+
+            if (field.Kind == FormFieldKind.Checkbox && value is not ("true" or "false" or ""))
+            {
+                return $"{field.Label} must be on or off.";
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>A command that asks for input first, then runs with the values.</summary>
+public interface IFormCommand : IKeynovaCommand
+{
+    FormView Form { get; }
+
+    Task<CommandResult> SubmitAsync(IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken);
+}
+
+public sealed record ListSection(string? Title, IReadOnlyList<ListItem> Items);
+
+/// <summary>
+/// A command that opens its own searchable list in the launcher (Search Files, Clipboard History…).
+/// Escape, or Backspace on an empty search, returns to the main search.
+/// </summary>
+public interface IListCommand : IKeynovaCommand
+{
+    string Placeholder { get; }
+
+    /// <summary>Shown when <see cref="SearchAsync"/> returns nothing.</summary>
+    string EmptyMessage => "Nothing found.";
+
+    /// <summary>
+    /// Called on the UI thread for every change of the search text, including the initial empty one.
+    /// Must not block: return a completed task for in-memory data and move any I/O to the thread pool.
+    /// The token is cancelled as soon as the text changes again.
+    /// </summary>
+    ValueTask<IReadOnlyList<ListSection>> SearchAsync(string query, CancellationToken cancellationToken);
+
+    /// <summary>The list was closed; release anything that is only needed while it is open.</summary>
+    void OnClosed()
+    {
+    }
+}
+
+public enum InlinePlacement
+{
+    /// <summary>Above the matching applications and commands (a calculation, a URL that was typed).</summary>
+    Top,
+
+    /// <summary>In the "Use with…" group at the bottom (search the web for the text).</summary>
+    Fallback,
+}
+
+public sealed record InlineResult(ListItem Item, InlinePlacement Placement);
+
+/// <summary>Answers the main search text directly, like the calculator.</summary>
+public interface IInlineResultProvider
+{
+    /// <summary>Stable identifier, also used to turn the provider off in Settings → Extensions.</summary>
+    string Id { get; }
+
+    string Title { get; }
+
+    string Description { get; }
+
+    string IconKey { get; }
+
+    /// <summary>Runs on the UI thread on every keystroke: in-memory work only, no I/O beyond a cheap path check.</summary>
+    IReadOnlyList<InlineResult> GetResults(string query);
+}

@@ -1,0 +1,87 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Keynova design tokens. Sizes are device-independent pixels. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="WindowBackgroundColor">#191A1E</Color>
+      <Color x:Key="SurfaceBackgroundColor">#202126</Color>
+      <Color x:Key="SelectedBackgroundColor">#303137</Color>
+      <Color x:Key="HoverBackgroundColor">#292A30</Color>
+      <Color x:Key="BorderColor">#35363D</Color>
+      <Color x:Key="PrimaryTextColor">#F2F2F4</Color>
+      <Color x:Key="SecondaryTextColor">#A1A1AA</Color>
+      <Color x:Key="MutedTextColor">#71717A</Color>
+      <Color x:Key="AccentColor">#8B9AFF</Color>
+      <Color x:Key="ErrorColor">#F87171</Color>
+      <Color x:Key="SuccessColor">#4ADE80</Color>
+      <Color x:Key="NoticeBackgroundColor">#24252B</Color>
+      <Color x:Key="SegmentBackgroundColor">#141519</Color>
+      <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
+      <SolidColorBrush x:Key="SurfaceBackgroundBrush" Color="{StaticResource SurfaceBackgroundColor}" />
+      <SolidColorBrush x:Key="SelectedBackgroundBrush" Color="{StaticResource SelectedBackgroundColor}" />
+      <SolidColorBrush x:Key="HoverBackgroundBrush" Color="{StaticResource HoverBackgroundColor}" />
+      <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
+      <SolidColorBrush x:Key="PrimaryTextBrush" Color="{StaticResource PrimaryTextColor}" />
+      <SolidColorBrush x:Key="SecondaryTextBrush" Color="{StaticResource SecondaryTextColor}" />
+      <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource MutedTextColor}" />
+      <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+      <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
+      <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+      <SolidColorBrush x:Key="NoticeBackgroundBrush" Color="{StaticResource NoticeBackgroundColor}" />
+      <SolidColorBrush x:Key="SegmentBackgroundBrush" Color="{StaticResource SegmentBackgroundColor}" />
+      <SolidColorBrush x:Key="WindowBackgroundTranslucentBrush" Color="#D6191A1E" />
+      <BoxShadows x:Key="WindowShadow">0 14 36 0 #73000000, 0 0 0 1 #0FFFFFFF</BoxShadows>
+      <BoxShadows x:Key="PopupShadow">0 10 28 0 #66000000</BoxShadows>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Light">
+      <Color x:Key="WindowBackgroundColor">#F8F8FA</Color>
+      <Color x:Key="SurfaceBackgroundColor">#FFFFFF</Color>
+      <Color x:Key="SelectedBackgroundColor">#E7E7EC</Color>
+      <Color x:Key="HoverBackgroundColor">#EFEFF3</Color>
+      <Color x:Key="BorderColor">#DCDCE2</Color>
+      <Color x:Key="PrimaryTextColor">#18181B</Color>
+      <Color x:Key="SecondaryTextColor">#52525B</Color>
+      <Color x:Key="MutedTextColor">#8A8A93</Color>
+      <Color x:Key="AccentColor">#5465E8</Color>
+      <Color x:Key="ErrorColor">#DC2626</Color>
+      <Color x:Key="SuccessColor">#16A34A</Color>
+      <Color x:Key="NoticeBackgroundColor">#EEEEF2</Color>
+      <Color x:Key="SegmentBackgroundColor">#E9E9EE</Color>
+      <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
+      <SolidColorBrush x:Key="SurfaceBackgroundBrush" Color="{StaticResource SurfaceBackgroundColor}" />
+      <SolidColorBrush x:Key="SelectedBackgroundBrush" Color="{StaticResource SelectedBackgroundColor}" />
+      <SolidColorBrush x:Key="HoverBackgroundBrush" Color="{StaticResource HoverBackgroundColor}" />
+      <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
+      <SolidColorBrush x:Key="PrimaryTextBrush" Color="{StaticResource PrimaryTextColor}" />
+      <SolidColorBrush x:Key="SecondaryTextBrush" Color="{StaticResource SecondaryTextColor}" />
+      <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource MutedTextColor}" />
+      <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+      <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}" />
+      <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+      <SolidColorBrush x:Key="NoticeBackgroundBrush" Color="{StaticResource NoticeBackgroundColor}" />
+      <SolidColorBrush x:Key="SegmentBackgroundBrush" Color="{StaticResource SegmentBackgroundColor}" />
+      <SolidColorBrush x:Key="WindowBackgroundTranslucentBrush" Color="#DEF8F8FA" />
+      <BoxShadows x:Key="WindowShadow">0 14 36 0 #33000000, 0 0 0 1 #14000000</BoxShadows>
+      <BoxShadows x:Key="PopupShadow">0 10 28 0 #2E000000</BoxShadows>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+
+  <!-- The selection outline: none here; the high-contrast theme (HighContrastTheme.cs) makes it a thick highlight border. -->
+  <SolidColorBrush x:Key="SelectionBorderBrush" Color="Transparent" />
+  <Thickness x:Key="SelectionBorderThickness">0</Thickness>
+
+  <FontFamily x:Key="KeynovaFontFamily">fonts:Inter#Inter, $Default</FontFamily>
+  <x:Double x:Key="BaseFontSize">14</x:Double>
+  <x:Double x:Key="SecondaryFontSize">12</x:Double>
+  <x:Double x:Key="SearchFontSize">17</x:Double>
+
+  <Thickness x:Key="LauncherShadowMargin">18</Thickness>
+  <CornerRadius x:Key="WindowCornerRadius">14</CornerRadius>
+  <x:Double x:Key="SearchInputHeight">56</x:Double>
+  <x:Double x:Key="ResultRowHeight">44</x:Double>
+  <x:Double x:Key="ResultIconSize">28</x:Double>
+  <x:Double x:Key="FooterHeight">40</x:Double>
+  <CornerRadius x:Key="SelectionCornerRadius">8</CornerRadius>
+  <CornerRadius x:Key="KeyCapCornerRadius">5</CornerRadius>
+</ResourceDictionary>

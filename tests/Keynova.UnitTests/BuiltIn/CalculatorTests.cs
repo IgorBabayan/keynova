@@ -1,0 +1,102 @@
+using Keynova.Extensions.Abstractions;
+using Keynova.Extensions.BuiltIn;
+using Keynova.Tests.Shared;
+
+namespace Keynova.UnitTests.BuiltIn;
+
+[TestClass]
+public sealed class CalculatorTests
+{
+    [TestMethod]
+    [DataRow("2+2", 4)]
+    [DataRow("2 + 3 * 4", 14)]
+    [DataRow("(2 + 3) * 4", 20)]
+    [DataRow("10 / 4", 2.5)]
+    [DataRow("2^10", 1024)]
+    [DataRow("2^3^2", 512)]
+    [DataRow("-2^2", -4)]
+    [DataRow("2^-1", 0.5)]
+    [DataRow("-(3 - 5)", 2)]
+    [DataRow("3x4", 12)]
+    [DataRow("3 × 4 ÷ 2", 6)]
+    [DataRow("2(3 + 4)", 14)]
+    [DataRow("2pi", 6.283185307179586)]
+    [DataRow("sqrt(16) + abs(-2)", 6)]
+    [DataRow("round(2.6) + floor(2.6) + ceil(2.1)", 8)]
+    [DataRow("log(1000)", 3)]
+    [DataRow("ln(e)", 1)]
+    [DataRow("log2(8)", 3)]
+    [DataRow("sin(0) + cos(0)", 1)]
+    [DataRow("pi", 3.141592653589793)]
+    [DataRow("20% of 50", 10)]
+    [DataRow("80 + 15%", 92)]
+    [DataRow("80 - 25%", 60)]
+    [DataRow("50%", 0.5)]
+    [DataRow("2,5 * 2", 5)]
+    [DataRow(".5 + .25", 0.75)]
+    [DataRow("  1 + 1  ", 2)]
+    public void Calculations_Evaluate(string expression, double expected)
+    {
+        Assert.IsTrue(ExpressionEvaluator.TryEvaluate(expression, out var value), expression);
+        Assert.AreEqual(expected, value, 1e-9, expression);
+    }
+
+    [TestMethod]
+    [DataRow("42", DisplayName = "a plain number is not a calculation")]
+    [DataRow("-5")]
+    [DataRow("7zip")]
+    [DataRow("firefox")]
+    [DataRow("x")]
+    [DataRow("e3")]
+    [DataRow("2 +")]
+    [DataRow("(2 + 3")]
+    [DataRow("1 / 0", DisplayName = "infinity is not an answer")]
+    [DataRow("0 / 0")]
+    [DataRow("sqrt 4")]
+    [DataRow("1.2.3 + 1")]
+    [DataRow("2 of 3")]
+    [DataRow("")]
+    [DataRow("   ")]
+    public void NonCalculations_AreIgnored(string text)
+    {
+        Assert.IsFalse(ExpressionEvaluator.TryEvaluate(text, out _), text);
+    }
+
+    [TestMethod]
+    public void HugeOrDeeplyNestedInput_IsRejectedQuickly()
+    {
+        Assert.IsFalse(ExpressionEvaluator.TryEvaluate(new string('1', 300) + "+1", out _));
+        Assert.IsFalse(ExpressionEvaluator.TryEvaluate(new string('(', 100) + "1" + new string(')', 100), out _));
+    }
+
+    [TestMethod]
+    [DataRow(0.1 + 0.2, "0.3")]
+    [DataRow(4.0, "4")]
+    [DataRow(-2.5, "-2.5")]
+    [DataRow(1.0 / 3, "0.3333333333")]
+    [DataRow(123456789012.0, "123456789012")]
+    [DataRow(1e20, "1E+20")]
+    [DataRow(0.0, "0")]
+    public void Answers_AreFormattedPlainly(double value, string expected)
+    {
+        Assert.AreEqual(expected, ExpressionEvaluator.Format(value));
+    }
+
+    [TestMethod]
+    public async Task Provider_ShowsTheAnswerFirstAndCopiesIt()
+    {
+        var clipboard = new FakeClipboard();
+        var provider = new CalculatorProvider(clipboard);
+
+        var result = provider.GetResults("12 * 4.5").Single();
+
+        Assert.AreEqual(InlinePlacement.Top, result.Placement);
+        Assert.AreEqual("54", result.Item.Title);
+        Assert.AreEqual("= 12 * 4.5", result.Item.Subtitle);
+        await result.Item.Actions[0].Execute(CancellationToken.None);
+        Assert.AreEqual("54", clipboard.Text);
+        await result.Item.Actions[1].Execute(CancellationToken.None);
+        Assert.AreEqual("12 * 4.5 = 54", clipboard.Text);
+        Assert.IsEmpty(provider.GetResults("chrome"));
+    }
+}

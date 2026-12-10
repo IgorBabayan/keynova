@@ -1,0 +1,134 @@
+{
+  // Colour schemes only: nothing runs. Pick them in Settings → Appearance.
+  "schemaVersion": 1,
+  "id": "keynova.themes",
+  "name": "Themes",
+  "version": "1.0.0",
+  "description": "Night Owl and Catppuccin colour schemes for the launcher and Settings.",
+  "author": "Keynova",
+  "license": "MIT",
+  "themes": [
+    {
+      // Night Owl by Sarah Drasner (MIT): https://github.com/sdras/night-owl-vscode-theme
+      "id": "night-owl",
+      "name": "Night Owl",
+      "base": "dark",
+      "colors": {
+        "WindowBackground": "#011627",
+        "SurfaceBackground": "#0B2942",
+        "SelectedBackground": "#1D3B53",
+        "HoverBackground": "#0B2942",
+        "Border": "#122D42",
+        "PrimaryText": "#D6DEEB",
+        "SecondaryText": "#89A4BB",
+        "MutedText": "#6C8AA6",
+        "Accent": "#82AAFF",
+        "Error": "#EF5350",
+        "Success": "#22DA6E",
+        "NoticeBackground": "#0B2942",
+        "SegmentBackground": "#010E1A"
+      }
+    },
+    {
+      "id": "light-owl",
+      "name": "Light Owl",
+      "base": "light",
+      "colors": {
+        "WindowBackground": "#FBFBFB",
+        "SurfaceBackground": "#FFFFFF",
+        "SelectedBackground": "#E0E7EA",
+        "HoverBackground": "#F0F0F0",
+        "Border": "#D9D9D9",
+        "PrimaryText": "#403F53",
+        "SecondaryText": "#5A6378",
+        "MutedText": "#6E7489",
+        "Accent": "#4876D6",
+        "Error": "#DE3D3B",
+        "Success": "#08916A",
+        "NoticeBackground": "#F0F0F0",
+        "SegmentBackground": "#EDEDED"
+      }
+    },
+    {
+      // Catppuccin (MIT): https://github.com/catppuccin/catppuccin
+      "id": "catppuccin-mocha",
+      "name": "Catppuccin Mocha",
+      "base": "dark",
+      "colors": {
+        "WindowBackground": "#1E1E2E",
+        "SurfaceBackground": "#181825",
+        "SelectedBackground": "#313244",
+        "HoverBackground": "#2A2B3C",
+        "Border": "#313244",
+        "PrimaryText": "#CDD6F4",
+        "SecondaryText": "#A6ADC8",
+        "MutedText": "#7F849C",
+        "Accent": "#CBA6F7",
+        "Error": "#F38BA8",
+        "Success": "#A6E3A1",
+        "NoticeBackground": "#181825",
+        "SegmentBackground": "#11111B"
+      }
+    },
+    {
+      "id": "catppuccin-macchiato",
+      "name": "Catppuccin Macchiato",
+      "base": "dark",
+      "colors": {
+        "WindowBackground": "#24273A",
+        "SurfaceBackground": "#1E2030",
+        "SelectedBackground": "#363A4F",
+        "HoverBackground": "#2F3348",
+        "Border": "#363A4F",
+        "PrimaryText": "#CAD3F5",
+        "SecondaryText": "#A5ADCB",
+        "MutedText": "#8087A2",
+        "Accent": "#C6A0F6",
+        "Error": "#ED8796",
+        "Success": "#A6DA95",
+        "NoticeBackground": "#1E2030",
+        "SegmentBackground": "#181926"
+      }
+    },
+    {
+      "id": "catppuccin-frappe",
+      "name": "Catppuccin Frappé",
+      "base": "dark",
+      "colors": {
+        "WindowBackground": "#303446",
+        "SurfaceBackground": "#292C3C",
+        "SelectedBackground": "#414559",
+        "HoverBackground": "#3A3E52",
+        "Border": "#414559",
+        "PrimaryText": "#C6D0F5",
+        "SecondaryText": "#A5ADCE",
+        "MutedText": "#838BA7",
+        "Accent": "#CA9EE6",
+        "Error": "#E78284",
+        "Success": "#A6D189",
+        "NoticeBackground": "#292C3C",
+        "SegmentBackground": "#232634"
+      }
+    },
+    {
+      "id": "catppuccin-latte",
+      "name": "Catppuccin Latte",
+      "base": "light",
+      "colors": {
+        "WindowBackground": "#EFF1F5",
+        "SurfaceBackground": "#E6E9EF",
+        "SelectedBackground": "#CCD0DA",
+        "HoverBackground": "#DCE0E8",
+        "Border": "#BCC0CC",
+        "PrimaryText": "#4C4F69",
+        "SecondaryText": "#5C5F77",
+        "MutedText": "#6C6F85",
+        "Accent": "#8839EF",
+        "Error": "#D20F39",
+        "Success": "#40A02B",
+        "NoticeBackground": "#E6E9EF",
+        "SegmentBackground": "#DCE0E8"
+      }
+    }
+  ]
+}
