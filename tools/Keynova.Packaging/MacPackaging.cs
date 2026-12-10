@@ -4,8 +4,9 @@ using System.Security;
 namespace Keynova.Packaging;
 
 /// <summary>
-/// Builds Keynova.app (Info.plist, icon, the published build in Contents/MacOS) and the folder the disk image is
-/// made from. Signing, the disk image and notarization are done by the workflow with Apple's tools.
+/// Builds Keynova.app (Info.plist, icon, the published build in Contents/MacOS and its bundled extensions in
+/// Contents/Resources) and the folder the disk image is made from. Signing, the disk image and notarization are done
+/// by the workflow with Apple's tools.
 /// </summary>
 public static class MacPackaging
 {
@@ -25,6 +26,16 @@ public static class MacPackaging
         var app = Path.Combine(root, Release.Name + ".app");
         var contents = Path.Combine(app, "Contents");
         Files.CopyDirectory(publishDirectory, Path.Combine(contents, "MacOS"));
+
+        // Contents/MacOS holds code: codesign takes a folder there with a dot in its name (keynova.themes) for a
+        // nested bundle and refuses to sign the app. The extensions are data; Keynova finds them in Resources.
+        var extensions = Path.Combine(contents, "MacOS", "extensions");
+        if (Directory.Exists(extensions))
+        {
+            Directory.CreateDirectory(Path.Combine(contents, "Resources"));
+            Directory.Move(extensions, Path.Combine(contents, "Resources", "extensions"));
+        }
+
         LinuxPackaging.AddNotices(repositoryRoot, Path.Combine(contents, "Resources"));
         Files.MarkExecutable(Path.Combine(contents, "MacOS", Release.Executable));
         Files.Write(Path.Combine(contents, "Info.plist"), InfoPlist(release));
