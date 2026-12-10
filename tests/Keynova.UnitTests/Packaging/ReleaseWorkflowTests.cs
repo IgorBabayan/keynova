@@ -69,6 +69,36 @@ public sealed partial class ReleaseWorkflowTests
     }
 
     // A Windows checkout may turn the line endings into CRLF.
+    [TestMethod]
+    public void Actions_RunOnNode24()
+    {
+        // GitHub forces Node 20 actions onto Node 24 with a deprecation warning on every run; these majors are the first on Node 24.
+        var minimum = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["actions/checkout"] = 5,
+            ["actions/setup-dotnet"] = 5,
+            ["actions/upload-artifact"] = 6,
+            ["actions/download-artifact"] = 7,
+        };
+
+        var seen = 0;
+        foreach (var file in Directory.EnumerateFiles(Workflows, "*.yml"))
+        {
+            foreach (Match use in ActionUse().Matches(File.ReadAllText(file)))
+            {
+                var action = use.Groups["action"].Value;
+                Assert.IsTrue(minimum.TryGetValue(action, out var major), $"{Path.GetFileName(file)}: {action} is not checked for its Node version");
+                Assert.IsGreaterThanOrEqualTo(major, int.Parse(use.Groups["major"].Value, System.Globalization.CultureInfo.InvariantCulture), $"{Path.GetFileName(file)}: {action}@v{use.Groups["major"].Value} runs on Node 20");
+                seen++;
+            }
+        }
+
+        Assert.IsGreaterThan(0, seen);
+    }
+
+    [GeneratedRegex(@"uses:\s*(?<action>actions/[\w.-]+)@v(?<major>\d+)")]
+    private static partial Regex ActionUse();
+
     private static string Read(string workflow) => File.ReadAllText(Path.Combine(Workflows, workflow)).ReplaceLineEndings("\n");
 
     private static Dictionary<string, string> Jobs(string workflow)

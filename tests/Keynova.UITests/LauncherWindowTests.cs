@@ -176,23 +176,17 @@ public sealed class LauncherWindowTests
         Assert.IsTrue(fill.Transitions!.OfType<Avalonia.Animation.DoubleTransition>().Any(t => t.Property == Visual.OpacityProperty));
 
         ui.Window.MouseMove(row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), ui.Window)!.Value);
-        for (var i = 0; i < 30 && fill.Opacity < 1; i++)
+        // Transitions follow the wall clock, so wait for the fade to finish rather than for a number of frames.
+        Assert.IsTrue(PumpUntil(() =>
         {
-            LauncherUi.Pump();
             // Fading the background from Transparent (#00FFFFFF) flashed light grey over dark themes.
             Assert.AreEqual(Brushes.Transparent, row.Background, "the row's own background never animates");
-        }
-
-        Assert.AreEqual(1, fill.Opacity, "the hover colour fades in fully");
+            return fill.Opacity >= 1;
+        }), $"the hover colour fades in fully (opacity {fill.Opacity})");
         Assert.AreEqual(0, HoverFill(Row(ui, selected)).Opacity, "the selection is never covered by hover");
 
         ui.Window.MouseMove(new Point(1, 1));
-        for (var i = 0; i < 30 && fill.Opacity > 0; i++)
-        {
-            LauncherUi.Pump();
-        }
-
-        Assert.AreEqual(0, fill.Opacity, "and fades out when the pointer leaves");
+        Assert.IsTrue(PumpUntil(() => fill.Opacity <= 0), $"and fades out when the pointer leaves (opacity {fill.Opacity})");
     });
 
     [TestMethod]
@@ -203,14 +197,30 @@ public sealed class LauncherWindowTests
         var row = Row(ui, ui.ViewModel.SelectedRow!.RowIndex);
 
         ui.Window.MouseMove(row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), ui.Window)!.Value);
-        for (var i = 0; i < 20; i++)
-        {
-            LauncherUi.Pump();
-        }
+        // Longer than the fade would take: it must still be clear.
+        Assert.IsFalse(PumpUntil(() => HoverFill(row).Opacity > 0, TimeSpan.FromMilliseconds(400)));
 
         Assert.AreEqual(0, HoverFill(row).Opacity);
         Assert.IsTrue(ui.Window.FindControl<Border>("ResultsHighlight")!.IsVisible, "the gliding highlight shows the selection");
     });
+
+    /// <summary>Pumps frames until <paramref name="done"/> holds or the time is up (default 2 s); false on timeout.</summary>
+    private static bool PumpUntil(Func<bool> done, TimeSpan? timeout = null)
+    {
+        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(2));
+        while (!done())
+        {
+            if (DateTime.UtcNow >= deadline)
+            {
+                return false;
+            }
+
+            LauncherUi.Pump();
+            Thread.Sleep(5);
+        }
+
+        return true;
+    }
 
     private static Border HoverFill(Border row) =>
         row.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("hover-fill"));
