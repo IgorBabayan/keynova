@@ -134,7 +134,7 @@ public static class AppBundles
         var contents = Path.Combine(bundle, "Contents");
         var info = BundleInfo.From(PropertyList.Load(Path.Combine(contents, "Info.plist")), contents)
             ?? BundleInfo.From(PropertyList.Load(Path.Combine(bundle, "WrappedBundle", "Info.plist")), Path.Combine(bundle, "WrappedBundle"));
-        if (info is null || info.BackgroundOnly || (info.PackageType is { } type && type != "APPL"))
+        if (info is null || info.BackgroundOnly || (info.PackageType is { } type && NotApps.Contains(type)))
         {
             return null;
         }
@@ -161,6 +161,12 @@ public static class AppBundles
             Source = ApplicationSource.Bundle,
         };
     }
+
+    /// <summary>
+    /// Package types that are never apps even inside a folder named .app. Apps aren't always "APPL":
+    /// Finder, for one, is "FNDR".
+    /// </summary>
+    private static readonly HashSet<string> NotApps = new(StringComparer.Ordinal) { "BNDL", "FMWK", "XPC!", "KEXT" };
 
     public static string? BundleIdentifier(AppEntry entry) =>
         entry.Id.StartsWith(IdPrefix, StringComparison.Ordinal) && !entry.Id.AsSpan(IdPrefix.Length).StartsWith("path:") && !entry.Id.AsSpan(IdPrefix.Length).StartsWith("file:")

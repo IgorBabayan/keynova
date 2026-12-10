@@ -216,7 +216,7 @@ public sealed class MacServiceLogicTests
             service.SetEnabled(true);
 
             Assert.IsTrue(service.IsEnabled());
-            StringAssert.EndsWith(service.FilePath, "Library/LaunchAgents/io.github.igorbabayan.keynova.plist");
+            Assert.AreEqual(Path.Combine(home.FullName, "Library", "LaunchAgents", "io.github.igorbabayan.keynova.plist"), service.FilePath);
             var agent = (IReadOnlyDictionary<string, object?>)PropertyList.Load(service.FilePath)!;
             Assert.AreEqual(MacAutoStartService.Label, agent.GetString("Label"));
             Assert.AreEqual("Aqua", agent.GetString("LimitLoadToSessionType"), "only in a logged-in desktop session");

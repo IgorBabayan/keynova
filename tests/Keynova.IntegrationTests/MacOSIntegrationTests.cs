@@ -20,7 +20,7 @@ public sealed class MacBundleTests
     internal static string Bundle(TempDirectory temp, string relative, params (string Key, string Value)[] info)
     {
         temp.WriteFile(Path.Combine(relative, "Contents", "Info.plist"), Encoding.UTF8.GetBytes(Plist(info)));
-        return temp.Combine(relative);
+        return temp.Combine(relative.Split('/'));
     }
 
     private static readonly string[] English = ["en.lproj"];
@@ -37,11 +37,12 @@ public sealed class MacBundleTests
         Bundle(temp, "Applications/Library.framework/Inner.app", ("CFBundleIdentifier", "com.example.inner"));
         Bundle(temp, "Applications/Plugin.app", ("CFBundleIdentifier", "com.example.plugin"), ("CFBundlePackageType", "BNDL"));
         Bundle(temp, "Applications/Broken.app");
+        Bundle(temp, "Applications/Finder.app", ("CFBundleIdentifier", "com.apple.finder"), ("CFBundlePackageType", "FNDR"));
         temp.WriteFile("Applications/NoPlist.app/Contents/MacOS/x", [0]);
 
         var apps = AppBundles.Scan([temp.Combine("Applications")], [], English, CancellationToken.None);
 
-        CollectionAssert.AreEquivalent(new[] { "Notes", "Visual Studio Code", "Photoshop", "Broken" }, apps.Select(a => a.DisplayName).ToArray(), "Finder's names; helpers, frameworks and plug-ins aren't apps");
+        CollectionAssert.AreEquivalent(new[] { "Notes", "Visual Studio Code", "Photoshop", "Broken", "Finder" }, apps.Select(a => a.DisplayName).ToArray(), "Finder's names (Finder itself is package type FNDR); helpers, frameworks and plug-ins aren't apps");
         var app = apps.Single(a => a.DisplayName == "Notes");
         Assert.AreEqual("mac:com.apple.Notes", app.Id);
         Assert.AreEqual(notes, app.LaunchTarget);
