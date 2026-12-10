@@ -159,6 +159,29 @@ public sealed class PackagingTests
     }
 
     [TestMethod]
+    public void GeneratedFiles_UseUnixLineEndingsOnEveryCheckout()
+    {
+        var linux = new Release("1.0.0", "linux-x64");
+        string[] generated =
+        [
+            LinuxPackaging.AppRun(),
+            LinuxPackaging.DesktopEntry(),
+            LinuxPackaging.DebianControl(linux, "Igor <i@example.org>", 1),
+            LinuxPackaging.RpmSpec(linux, "/tmp/root"),
+            MacPackaging.InfoPlist(new Release("1.0.0", "osx-arm64")),
+            MacPackaging.Entitlements(),
+            WindowsPackaging.SetupScript(new Release("1.0.0", "win-x64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico"),
+        ];
+
+        foreach (var text in generated)
+        {
+            Assert.IsFalse(text.Contains('\r'), text);
+        }
+
+        Assert.AreEqual("a\nb\nc\n", LinuxPackaging.Lf("a\r\nb\rc\n"));
+    }
+
+    [TestMethod]
     public void DebianControl_RefusesAMaintainerThatWouldAddFields() =>
         Assert.ThrowsExactly<ArgumentException>(() => LinuxPackaging.DebianControl(new Release("1.0.0", "linux-x64"), "Igor <i@example.org>\nDepends: evil", 1));
 

@@ -62,16 +62,16 @@ public static class LinuxPackaging
         return new Layout(appDir, debRoot, rpmRoot, spec);
     }
 
-    public static string AppRun() =>
+    public static string AppRun() => Lf(
         """
         #!/bin/sh
         # Starts Keynova from inside the AppImage; arguments are passed through unchanged.
         HERE="$(dirname "$(readlink -f "$0")")"
         exec "$HERE/usr/lib/keynova/keynova" "$@"
 
-        """;
+        """);
 
-    public static string DesktopEntry() =>
+    public static string DesktopEntry() => Lf(
         $"""
         [Desktop Entry]
         Type=Application
@@ -85,7 +85,7 @@ public static class LinuxPackaging
         Keywords=launcher;search;run;
         StartupNotify=false
 
-        """;
+        """);
 
     public static string DebianControl(Release release, string maintainer, long installedKilobytes)
     {
@@ -94,7 +94,7 @@ public static class LinuxPackaging
             throw new ArgumentException("The maintainer must be one line, like 'Name <email>'.", nameof(maintainer));
         }
 
-        return $"""
+        return Lf($"""
             Package: {Release.PackageName}
             Version: {release.Version}
             Architecture: {release.DebianArchitecture}
@@ -108,10 +108,10 @@ public static class LinuxPackaging
              Keynova opens applications, runs commands and finds files from one
              keyboard shortcut. It runs locally and sends no telemetry.
 
-            """;
+            """);
     }
 
-    public static string RpmSpec(Release release, string root) =>
+    public static string RpmSpec(Release release, string root) => Lf(
         $$"""
         # The tree is already laid out (and the .NET binaries must not be stripped or scanned for dependencies).
         %global debug_package %{nil}
@@ -142,7 +142,7 @@ public static class LinuxPackaging
         /usr/share/applications/keynova.desktop
         /usr/share/icons/hicolor/512x512/apps/keynova.png
 
-        """;
+        """);
 
     /// <summary>The spec's install step is a shell script; a path that would need quoting tricks is refused instead.</summary>
     internal static string ShellSafe(string path) =>
@@ -168,6 +168,9 @@ public static class LinuxPackaging
         Directory.CreateDirectory(directory);
         File.Copy(icon, Path.Combine(directory, "keynova.png"), overwrite: true);
     }
+
+    /// <summary>Raw string literals take the line endings of the checkout (CRLF on Windows); packages need LF.</summary>
+    internal static string Lf(string text) => text.ReplaceLineEndings("\n");
 
     internal static void AddNotices(string repositoryRoot, string destination)
     {

@@ -27,6 +27,7 @@ public sealed class SlidingSelection
     private readonly Func<bool> _enabled;
     private readonly Transitions _transitions;
     private Rect _target;
+    private object? _item;
 
     public SlidingSelection(ItemsControl list, Border highlight, string rowClass, Func<int> selectedIndex, Func<bool> enabled)
     {
@@ -62,6 +63,7 @@ public sealed class SlidingSelection
                 _highlight.IsVisible = false;
             }
 
+            _item = null;
             return;
         }
 
@@ -71,10 +73,12 @@ public sealed class SlidingSelection
             return;
         }
 
+        // It glides only when the selection moves to another item of the same list. Appearing, new results (typing)
+        // or the same item laid out elsewhere (resizing) put it straight on the row: nothing moved there.
+        var item = row.DataContext;
+        var glide = animate && _highlight.IsVisible && !ReferenceEquals(item, _item) && _item is not null && _list.Items.Contains(_item);
         _target = target;
-
-        // Appearing (or with nothing to animate from), it goes straight to the row.
-        var glide = animate && _highlight.IsVisible;
+        _item = item;
         _highlight.Transitions = glide ? _transitions : null;
         _highlight.Width = target.Width;
         _highlight.Height = target.Height;

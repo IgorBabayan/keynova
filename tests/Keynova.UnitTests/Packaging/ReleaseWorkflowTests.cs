@@ -14,7 +14,7 @@ public sealed partial class ReleaseWorkflowTests
     [TestMethod]
     public void Releases_StartFromPullRequestsIntoRelease()
     {
-        var release = File.ReadAllText(Path.Combine(Workflows, "release.yml"));
+        var release = Read("release.yml");
 
         var trigger = release[release.IndexOf("\non:", StringComparison.Ordinal)..release.IndexOf("\npermissions:", StringComparison.Ordinal)];
         StringAssert.Contains(trigger, "pull_request:");
@@ -29,7 +29,7 @@ public sealed partial class ReleaseWorkflowTests
     [TestMethod]
     public void Packages_AreBuiltOnlyAfterTheTestsPass()
     {
-        var jobs = Jobs(File.ReadAllText(Path.Combine(Workflows, "release.yml")));
+        var jobs = Jobs(Read("release.yml"));
 
         StringAssert.Contains(jobs["test"], "uses: ./.github/workflows/ci.yml");
         var packaging = jobs.Where(j => j.Key.StartsWith("package-", StringComparison.Ordinal)).ToList();
@@ -46,7 +46,7 @@ public sealed partial class ReleaseWorkflowTests
     [TestMethod]
     public void OnlyMergingPublishes()
     {
-        var jobs = Jobs(File.ReadAllText(Path.Combine(Workflows, "release.yml")));
+        var jobs = Jobs(Read("release.yml"));
 
         foreach (var (name, body) in jobs.Where(j => j.Key != "publish"))
         {
@@ -61,12 +61,15 @@ public sealed partial class ReleaseWorkflowTests
     [TestMethod]
     public void TheTestWorkflowCanBeCalled()
     {
-        var ci = File.ReadAllText(Path.Combine(Workflows, "ci.yml"));
+        var ci = Read("ci.yml");
 
         StringAssert.Contains(ci, "\n  workflow_call:\n");
         StringAssert.Contains(ci, "branches-ignore: [release]", "release pull requests are tested once, by the release workflow");
         Assert.IsFalse(Jobs(ci).Keys.Any(k => k.StartsWith("publish", StringComparison.Ordinal)), "packaging belongs to the release workflow");
     }
+
+    // A Windows checkout may turn the line endings into CRLF.
+    private static string Read(string workflow) => File.ReadAllText(Path.Combine(Workflows, workflow)).ReplaceLineEndings("\n");
 
     private static Dictionary<string, string> Jobs(string workflow)
     {

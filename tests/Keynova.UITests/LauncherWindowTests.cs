@@ -73,6 +73,23 @@ public sealed class LauncherWindowTests
     });
 
     [TestMethod]
+    public void SelectionHighlight_JumpsWhenTheResultsChange() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi();
+        var highlight = ui.Window.FindControl<Border>("ResultsHighlight")!;
+        ui.Press(PhysicalKey.ArrowDown);
+        LauncherUi.Pump();
+        Assert.IsNotNull(highlight.Transitions);
+
+        // Typing replaces the results: nothing moved, so the highlight is simply on the new first match.
+        ui.Type("rid");
+        LauncherUi.Pump();
+
+        Assert.IsNull(highlight.Transitions);
+        Assert.AreEqual(RowBounds(ui, ui.ViewModel.SelectedRow!.RowIndex), ui.Window.ResultsSelection!.Target);
+    });
+
+    [TestMethod]
     public void SelectionHighlight_StepsAsideWhenMotionIsOff() => HeadlessSetup.Run(() =>
     {
         using var ui = new LauncherUi();
