@@ -207,6 +207,18 @@ public sealed class PackagingTests
         Assert.IsTrue(File.Exists(Path.Combine(layout.AppBundle, "Contents", "MacOS", "keynova")));
         Assert.IsTrue(File.Exists(Path.Combine(layout.AppBundle, "Contents", "Resources", "keynova.icns")));
         Assert.IsTrue(File.Exists(Path.Combine(layout.AppBundle, "Contents", "Resources", "LICENSE")));
+
+        // codesign takes a folder with a dot in its name in Contents/MacOS for a nested bundle and refuses the app.
+        var program = Path.Combine(layout.AppBundle, "Contents", "MacOS");
+        foreach (var folder in Directory.EnumerateDirectories(program, "*", SearchOption.AllDirectories))
+        {
+            Assert.DoesNotContain('.', Path.GetFileName(folder), $"{Path.GetRelativePath(program, folder)} would break signing");
+        }
+
+        Assert.IsFalse(Directory.Exists(Path.Combine(program, "extensions")));
+        var bundled = Path.Combine(layout.AppBundle, "Contents", "Resources", "extensions");
+        Assert.IsTrue(File.Exists(Path.Combine(bundled, "keynova.themes", "extension.json")), "the extensions are data");
+        Assert.AreEqual(bundled, Keynova.Extensions.Hosting.ExtensionDirectories.BundledDirectory(program), "and Keynova finds them there");
         Assert.AreEqual("/Applications", new FileInfo(Path.Combine(layout.DiskImageRoot, "Applications")).LinkTarget);
 
         var plist = Plist(File.ReadAllText(Path.Combine(layout.AppBundle, "Contents", "Info.plist")));
@@ -304,6 +316,8 @@ public sealed class PackagingTests
         File.WriteAllText(Path.Combine(publish, executable), "app");
         File.WriteAllText(Path.Combine(publish, "Keynova.dll"), "assembly");
         File.WriteAllText(Path.Combine(publish, "runtimes", "lib.so"), "native");
+        Directory.CreateDirectory(Path.Combine(publish, "extensions", "keynova.themes"));
+        File.WriteAllText(Path.Combine(publish, "extensions", "keynova.themes", "extension.json"), "{}");
         if (!OperatingSystem.IsWindows())
         {
             File.SetUnixFileMode(Path.Combine(publish, executable), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);

@@ -319,3 +319,31 @@ public sealed class ColorSchemeTests
         Assert.AreEqual("keynova.themes/catppuccin-latte", appearance.LightScheme);
     }
 }
+
+[TestClass]
+public sealed class ExtensionDirectoriesTests
+{
+    [TestMethod]
+    public void BundledExtensions_AreFoundBesideTheProgramOrInTheAppBundle()
+    {
+        var root = Directory.CreateTempSubdirectory("keynova-bundled-");
+        try
+        {
+            var program = Path.Combine(root.FullName, "Keynova.app", "Contents", "MacOS");
+            Directory.CreateDirectory(program);
+            var beside = Path.Combine(program, "extensions");
+            Assert.AreEqual(beside, ExtensionDirectories.BundledDirectory(program), "nothing shipped: the usual place, empty");
+
+            var resources = Path.Combine(root.FullName, "Keynova.app", "Contents", "Resources", "extensions");
+            Directory.CreateDirectory(resources);
+            Assert.AreEqual(resources, ExtensionDirectories.BundledDirectory(program), "Keynova.app keeps them in Contents/Resources");
+
+            Directory.CreateDirectory(beside);
+            Assert.AreEqual(beside, ExtensionDirectories.BundledDirectory(program), "Windows and Linux keep them beside the program");
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+}
