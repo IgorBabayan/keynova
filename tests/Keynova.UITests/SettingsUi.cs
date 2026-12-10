@@ -34,9 +34,10 @@ internal sealed class SettingsUi : IDisposable
 
     private sealed class Directories : IAppDirectories
     {
-        public string SettingsFile => OperatingSystem.IsWindows() ? @"C:\Users\igor\AppData\Roaming\Keynova\settings.json" : "/home/igor/.config/keynova/settings.json";
+        // Fixed on every OS so screenshots are identical everywhere; nothing opens these paths in UI tests.
+        public string SettingsFile => "/home/igor/.config/keynova/settings.json";
 
-        public string LogDirectory => OperatingSystem.IsWindows() ? @"C:\Users\igor\AppData\Local\Keynova\logs" : "/home/igor/.local/state/keynova/logs";
+        public string LogDirectory => "/home/igor/.local/state/keynova/logs";
     }
 
     private sealed class SupportedAutoStart : IAutoStartService

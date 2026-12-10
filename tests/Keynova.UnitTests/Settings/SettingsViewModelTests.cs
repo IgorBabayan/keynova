@@ -9,6 +9,10 @@ namespace Keynova.UnitTests.Settings;
 [TestClass]
 public sealed class SettingsViewModelTests
 {
+    /// <summary>"Alt", "Space" — or "⌥", "Space" on macOS.</summary>
+    private static string[] DefaultLauncherKeys =>
+        Keynova.Presentation.ViewModels.KeyCaps.From(Shortcut.Parse("Alt+Space").ToDisplayParts(Shortcut.CurrentPlatform)).ToArray();
+
     [TestMethod]
     public void Navigation_ShowsOneSectionAtATime()
     {
@@ -220,7 +224,7 @@ public sealed class SettingsViewModelTests
 
         Assert.AreEqual("Alt+Space", f.Settings.Current.Shortcuts.LauncherShortcut);
         Assert.IsTrue(editor.HasError);
-        CollectionAssert.AreEqual(new[] { "Alt", "Space" }, editor.Keys.ToArray());
+        CollectionAssert.AreEqual(DefaultLauncherKeys, editor.Keys.ToArray());
     }
 
     [TestMethod]
@@ -241,7 +245,7 @@ public sealed class SettingsViewModelTests
         editor.Cancel();
         Assert.IsFalse(editor.IsRecording);
         Assert.AreEqual(1, f.RecordingEnds);
-        CollectionAssert.AreEqual(new[] { "Alt", "Space" }, editor.Keys.ToArray());
+        CollectionAssert.AreEqual(DefaultLauncherKeys, editor.Keys.ToArray());
     }
 
     [TestMethod]

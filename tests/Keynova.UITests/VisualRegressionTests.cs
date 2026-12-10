@@ -94,8 +94,11 @@ internal static class VisualRegression
         frame.Save(actualPath, PngBitmapEncoderOptions.Default);
         testContext.AddResultFile(actualPath);
 
+        // Linux and Windows render the bundled Inter font identically within tolerance, so they share one
+        // baseline. macOS rasterises text differently and needs its own "<name>.macos.png" baseline.
+        var fileName = name + (OperatingSystem.IsMacOS() ? ".macos" : string.Empty) + ".png";
         var baselineDirectory = Path.Combine(Path.GetDirectoryName(sourceFile)!, "Baselines");
-        var baselinePath = Path.Combine(baselineDirectory, name + ".png");
+        var baselinePath = Path.Combine(baselineDirectory, fileName);
         if (Environment.GetEnvironmentVariable("KEYNOVA_UPDATE_BASELINES") == "1")
         {
             Directory.CreateDirectory(baselineDirectory);
@@ -103,9 +106,14 @@ internal static class VisualRegression
             return;
         }
 
-        var shipped = Path.Combine(AppContext.BaseDirectory, "Baselines", name + ".png");
+        var shipped = Path.Combine(AppContext.BaseDirectory, "Baselines", fileName);
         if (!File.Exists(shipped))
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                Assert.Inconclusive($"No macOS baseline for {name}. Run the UI tests on a Mac with KEYNOVA_UPDATE_BASELINES=1, review {baselinePath} and commit it. Rendered frame: {actualPath}");
+            }
+
             Assert.Fail($"No baseline for {name}. Run with KEYNOVA_UPDATE_BASELINES=1 and review {baselinePath}.");
         }
 
