@@ -93,6 +93,15 @@ public interface IWindowActivationService
     void ReturnFocus()
     {
     }
+
+    /// <summary>
+    /// Called after the launcher is shown, with its native window handle. Where the window manager's focus-stealing
+    /// prevention can refuse the app's own activation request (X11), asks again as the user's action so typing
+    /// goes straight to the search box; elsewhere the system already focused it.
+    /// </summary>
+    void FocusLauncher(nint window)
+    {
+    }
 }
 
 /// <summary>Starts Keynova when the user signs in. The OS registration is the source of truth.</summary>

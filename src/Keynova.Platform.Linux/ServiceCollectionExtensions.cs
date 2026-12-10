@@ -53,10 +53,11 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<IProcessRunner>(), sp.GetRequiredService<IShellService>(), sp.GetService<Microsoft.Extensions.Logging.ILogger<LinuxApplicationLauncher>>()));
         services.AddSingleton<IApplicationIconProvider>(sp => new LinuxIconProvider(
             sp.GetRequiredService<IProcessRunner>(), sp.GetService<Microsoft.Extensions.Logging.ILogger<LinuxIconProvider>>()));
+        services.AddSingleton<X11UserTime>();
         services.AddSingleton<IGlobalHotkeyService>(sp => new X11HotkeyService(
-            sp.GetService<Microsoft.Extensions.Logging.ILogger<X11HotkeyService>>(), sp.GetRequiredService<LinuxSession>()));
+            sp.GetService<Microsoft.Extensions.Logging.ILogger<X11HotkeyService>>(), sp.GetRequiredService<LinuxSession>(), userTime: sp.GetRequiredService<X11UserTime>()));
         services.AddSingleton<IWindowPlacementService>(sp => new X11WindowPlacementService(sp.GetRequiredService<LinuxSession>()));
-        services.AddSingleton<IWindowActivationService>(sp => new X11WindowActivationService(sp.GetRequiredService<LinuxSession>()));
+        services.AddSingleton<IWindowActivationService>(sp => new X11WindowActivationService(sp.GetRequiredService<LinuxSession>(), sp.GetRequiredService<X11UserTime>()));
         services.AddSingleton<IAutoStartService>(_ => new LinuxAutoStartService(
             LinuxAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
         services.AddSingleton<ISystemPowerService>(sp => new LinuxPowerService(

@@ -271,7 +271,6 @@
   <Style Selector="Border.result-row">
     <Setter Property="Height" Value="{StaticResource ResultRowHeight}" />
     <Setter Property="Margin" Value="8,0" />
-    <Setter Property="Padding" Value="10,0" />
     <Setter Property="CornerRadius" Value="{StaticResource SelectionCornerRadius}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Cursor" Value="Hand" />
@@ -291,8 +290,8 @@
     <Setter Property="Width" Value="24" />
     <Setter Property="Height" Value="24" />
   </Style>
-  <Style Selector="Border.result-row:pointerover">
-    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+  <Style Selector="Border.result-row > Panel > Grid.row-content">
+    <Setter Property="Margin" Value="10,0" />
   </Style>
   <Style Selector="Border.result-row.selected">
     <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
@@ -314,10 +313,28 @@
   <Style Selector=":is(Control).animated Border.result-row.selected, :is(Control).animated Border.action-row.selected">
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector=":is(Control).animated Border.result-row">
+  <!-- Hover: a fill in the hover colour whose opacity fades. Fading the row's background instead interpolates from
+       Transparent (#00FFFFFF), which flashes a light grey over dark themes; opacity also costs no brush per frame. -->
+  <Style Selector="Border.hover-fill">
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+    <Setter Property="CornerRadius" Value="{StaticResource SelectionCornerRadius}" />
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="Border.action-row > Panel > Border.hover-fill">
+    <Setter Property="CornerRadius" Value="7" />
+  </Style>
+  <Style Selector="Border.result-row:pointerover > Panel > Border.hover-fill, Border.action-row:pointerover > Panel > Border.hover-fill">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <!-- The selection (row background or gliding highlight) is never covered by the hover. -->
+  <Style Selector="Border.result-row.selected > Panel > Border.hover-fill, Border.action-row.selected > Panel > Border.hover-fill">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector=":is(Control).animated Border.hover-fill">
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.12" />
+        <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="CubicEaseOut" />
       </Transitions>
     </Setter>
   </Style>
@@ -466,13 +483,12 @@
   <Style Selector="Border.action-row">
     <Setter Property="Height" Value="36" />
     <Setter Property="Margin" Value="6,0" />
-    <Setter Property="Padding" Value="8,0" />
     <Setter Property="CornerRadius" Value="7" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
-  <Style Selector="Border.action-row:pointerover">
-    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+  <Style Selector="Border.action-row > Panel > Grid.row-content">
+    <Setter Property="Margin" Value="8,0" />
   </Style>
   <Style Selector="Border.action-row.selected">
     <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />

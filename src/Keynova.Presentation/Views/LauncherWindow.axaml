@@ -80,7 +80,10 @@
                 </DataTemplate>
                 <DataTemplate DataType="vm:ResultRow">
                   <Border Classes="result-row" Classes.selected="{Binding IsSelected}">
-                    <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Panel>
+                    <!-- Hover fades this layer's opacity: fading the row's own background from Transparent flashes. -->
+                    <Border Classes="hover-fill" />
+                    <Grid Classes="row-content" ColumnDefinitions="Auto,*,Auto">
                       <Panel Classes="result-icon" AutomationProperties.AccessibilityView="Raw">
                         <Image Source="{Binding Icon}" IsVisible="{Binding HasIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
                         <Border Classes="glyph-tile" IsVisible="{Binding !HasIcon}">
@@ -96,6 +99,7 @@
                         <TextBlock Text="{Binding Accessory}" />
                       </Border>
                     </Grid>
+                    </Panel>
                   </Border>
                 </DataTemplate>
               </ItemsControl.DataTemplates>
@@ -201,7 +205,9 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="vm:ActionRow">
                   <Border Classes="action-row" Classes.selected="{Binding IsSelected}">
-                    <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Panel>
+                    <Border Classes="hover-fill" />
+                    <Grid Classes="row-content" ColumnDefinitions="Auto,*,Auto">
                       <c:IconPath Classes="icon" Width="15" Height="15" Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
                       <c:HighlightedTextBlock Grid.Column="1" Classes="title" Margin="10,0" SourceText="{Binding Title}" Highlights="{Binding Highlights}" />
                       <ItemsControl Grid.Column="2" ItemsSource="{Binding ShortcutKeys}" VerticalAlignment="Center">
@@ -217,6 +223,7 @@
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
                     </Grid>
+                    </Panel>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

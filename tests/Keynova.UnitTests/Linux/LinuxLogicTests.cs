@@ -470,3 +470,29 @@ public sealed class LinuxServiceTests
         Assert.AreEqual("hicolor", LinuxIconProvider.CurrentThemeName(new Runner(), key => key switch { "PATH" => "/nonexistent", "HOME" => "/nonexistent", _ => null }));
     }
 }
+
+[TestClass]
+public sealed class X11UserTimeTests
+{
+    [TestMethod]
+    public void KeepsTheLatestKnownTime()
+    {
+        var time = new X11UserTime();
+        Assert.AreEqual(0u, time.Last, "CurrentTime until the user does something");
+
+        time.Record(100);
+        time.Record(0);
+
+        Assert.AreEqual(100u, time.Last, "an unknown time never replaces a known one");
+    }
+
+    [TestMethod]
+    public void FocusingTheLauncher_IsANoOpWithoutX()
+    {
+        using var activation = new X11WindowActivationService(new LinuxSession(true, false, []), new X11UserTime());
+
+        Assert.IsFalse(activation.IsSupported);
+        activation.FocusLauncher(42);
+        activation.FocusLauncher(0);
+    }
+}

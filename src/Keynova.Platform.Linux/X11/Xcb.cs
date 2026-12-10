@@ -115,6 +115,12 @@ internal static unsafe partial class XcbNative
     public static partial byte* xcb_translate_coordinates_reply(nint c, uint cookie, byte** error);
 
     [LibraryImport(Lib)]
+    public static partial uint xcb_get_window_attributes(nint c, uint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte* xcb_get_window_attributes_reply(nint c, uint cookie, byte** error);
+
+    [LibraryImport(Lib)]
     public static partial uint xcb_send_event(nint c, byte propagate, uint destination, uint eventMask, byte* evt);
 
     [LibraryImport(Lib)]
@@ -321,6 +327,21 @@ internal sealed unsafe class XcbConnection : IDisposable
         }
 
         return result;
+    }
+
+    /// <summary>True once the window and all its ancestors are mapped, i.e. the window manager has taken it on.</summary>
+    public bool IsViewable(uint window)
+    {
+        var reply = XcbNative.xcb_get_window_attributes_reply(_connection, XcbNative.xcb_get_window_attributes(_connection, window), null);
+        if (reply == null)
+        {
+            return false;
+        }
+
+        // map_state: 0 unmapped, 1 unviewable, 2 viewable.
+        var viewable = reply[26] == 2;
+        XcbNative.free(reply);
+        return viewable;
     }
 
     /// <summary>Window position and size in root coordinates.</summary>

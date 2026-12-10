@@ -90,6 +90,21 @@ public partial class LauncherWindow : Window
         ResultsList.AddHandler(PointerReleasedEvent, OnResultPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         ActionList.AddHandler(PointerReleasedEvent, OnActionPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         Deactivated += (_, _) => (DataContext as LauncherViewModel)?.OnDeactivated();
+        Activated += (_, _) => OnActivatedFocus();
+    }
+
+    /// <summary>
+    /// The window can become active after the launcher was shown (the window manager grants focus late), with
+    /// nothing inside focused; typing must still reach the search box without a click. Focus the user moved
+    /// elsewhere in the window is kept.
+    /// </summary>
+    private void OnActivatedFocus()
+    {
+        var focused = FocusManager?.GetFocusedElement();
+        if (focused is null || ReferenceEquals(focused, this) || focused is Visual visual && !this.IsVisualAncestorOf(visual))
+        {
+            FocusActiveInput();
+        }
     }
 
     private LauncherViewModel? ViewModel => DataContext as LauncherViewModel;

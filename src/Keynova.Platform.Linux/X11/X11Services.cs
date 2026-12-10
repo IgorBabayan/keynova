@@ -103,15 +103,115 @@ public sealed class X11WindowPlacementService : IWindowPlacementService, IDispos
     public void Dispose() => _desktop.Dispose();
 }
 
+/// <summary>
+/// The X server time of the user's last action that Keynova saw (the global shortcut's key press). Window managers
+/// compare activation requests against it, so a request carrying it is treated as the user's own action.
+/// </summary>
+public sealed class X11UserTime
+{
+    private uint _last;
+
+    /// <summary>The server time of the last recorded action; 0 (CurrentTime) when there was none.</summary>
+    public uint Last => Volatile.Read(ref _last);
+
+    public void Record(uint serverTime)
+    {
+        if (serverTime != 0)
+        {
+            Volatile.Write(ref _last, serverTime);
+        }
+    }
+}
+
+/// <summary>Waits (off the UI thread) for the window manager to map a window, then runs a request against it.</summary>
+[SupportedOSPlatform("linux")]
+internal static class X11FocusRequest
+{
+    /// <param name="connection">The connection to use; null once the request is superseded or the connection is gone.</param>
+    public static Task WhenMappedAsync(Func<XcbConnection?> connection, uint window, Action<XcbConnection> request, TimeSpan timeout, TimeSpan poll) =>
+        Task.Run(async () =>
+        {
+            try
+            {
+                var deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
+                while (connection() is { } x)
+                {
+                    if (x.IsViewable(window))
+                    {
+                        request(x);
+                        return;
+                    }
+
+                    if (Environment.TickCount64 >= deadline)
+                    {
+                        return;
+                    }
+
+                    await Task.Delay(poll).ConfigureAwait(false);
+                }
+            }
+            catch (Exception)
+            {
+                // Best effort: the window may be gone, or the X connection closed on shutdown.
+            }
+        });
+}
+
 /// <summary>Brings an application's window forward through the window manager (_NET_ACTIVE_WINDOW), on X11.</summary>
 [SupportedOSPlatform("linux")]
 public sealed unsafe class X11WindowActivationService : IWindowActivationService, IDisposable
 {
-    private readonly X11Desktop _desktop;
+    /// <summary>How long to wait for the window manager to map a just-shown launcher before asking to focus it.</summary>
+    internal static readonly TimeSpan MapTimeout = TimeSpan.FromMilliseconds(300);
 
-    public X11WindowActivationService(LinuxSession? session = null) => _desktop = new X11Desktop(session ?? LinuxSession.Current);
+    private static readonly TimeSpan MapPoll = TimeSpan.FromMilliseconds(4);
+
+    private readonly X11Desktop _desktop;
+    private readonly X11UserTime _userTime;
+    private int _focusGeneration;
+
+    public X11WindowActivationService(LinuxSession? session = null, X11UserTime? userTime = null)
+    {
+        _desktop = new X11Desktop(session ?? LinuxSession.Current);
+        _userTime = userTime ?? new X11UserTime();
+    }
 
     public bool IsSupported => _desktop.Connection is not null;
+
+    /// <summary>
+    /// Avalonia asks for activation as an application (source 1) with the time of the last click in its own window,
+    /// which focus-stealing prevention (KWin, Mutter, Xfwm, …) refuses: the launcher appears without keyboard focus.
+    /// Once the window manager has mapped it, ask again as a user action (source 2) carrying the shortcut's key press time.
+    /// Runs off the UI thread; a newer call supersedes one still waiting.
+    /// </summary>
+    public void FocusLauncher(nint window)
+    {
+        if (window == 0 || _desktop.Connection is null)
+        {
+            return;
+        }
+
+        var generation = Interlocked.Increment(ref _focusGeneration);
+        var handle = (uint)window;
+        _ = X11FocusRequest.WhenMappedAsync(
+            () => Volatile.Read(ref _focusGeneration) == generation ? _desktop.Connection : null,
+            handle,
+            x => RequestFocus(x, handle, _userTime.Last),
+            MapTimeout,
+            MapPoll);
+    }
+
+    /// <summary>Records the user time on the window (or its user-time window) and asks the window manager to activate it.</summary>
+    internal static void RequestFocus(XcbConnection x, uint window, uint userTime)
+    {
+        if (userTime != 0)
+        {
+            var target = x.GetWindow(window, "_NET_WM_USER_TIME_WINDOW") is { } timeWindow and not 0 ? timeWindow : window;
+            XcbNative.xcb_change_property(x.Handle, 0, target, x.Atom("_NET_WM_USER_TIME"), XcbConnection.AtomCardinal, 32, 1, &userTime);
+        }
+
+        Activate(x, window, userTime);
+    }
 
     public bool TryActivate(AppEntry entry)
     {
@@ -147,9 +247,10 @@ public sealed unsafe class X11WindowActivationService : IWindowActivationService
 
     public void Dispose() => _desktop.Dispose();
 
-    internal static void Activate(XcbConnection x, uint window)
+    internal static void Activate(XcbConnection x, uint window, uint userTime = 0)
     {
-        // ClientMessage: type 33, format 32, window, message type, then data[0] = 2 ("pager": a user action).
+        // ClientMessage: type 33, format 32, window, message type, then data[0] = 2 ("pager": a user action),
+        // data[1] = the time of that action (0 = CurrentTime).
         var message = stackalloc byte[32];
         new Span<byte>(message, 32).Clear();
         message[0] = 33;
@@ -157,6 +258,7 @@ public sealed unsafe class X11WindowActivationService : IWindowActivationService
         *(uint*)(message + 4) = window;
         *(uint*)(message + 8) = x.Atom("_NET_ACTIVE_WINDOW");
         *(uint*)(message + 12) = 2;
+        *(uint*)(message + 16) = userTime;
         const uint substructure = (1 << 19) | (1 << 20);
         XcbNative.xcb_send_event(x.Handle, 0, x.Root, substructure, message);
         x.Flush();
@@ -187,6 +289,7 @@ public sealed unsafe class X11HotkeyService : IGlobalHotkeyService
     private static readonly TimeSpan RepeatGuard = TimeSpan.FromMilliseconds(350);
 
     private readonly ILogger _logger;
+    private readonly X11UserTime? _userTime;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Grab> _grabs = new(StringComparer.Ordinal);
     private readonly XcbConnection? _x;
@@ -194,9 +297,10 @@ public sealed unsafe class X11HotkeyService : IGlobalHotkeyService
     private readonly bool _isX11;
     private volatile bool _stopping;
 
-    public X11HotkeyService(ILogger<X11HotkeyService>? logger = null, LinuxSession? session = null, string? display = null)
+    public X11HotkeyService(ILogger<X11HotkeyService>? logger = null, LinuxSession? session = null, string? display = null, X11UserTime? userTime = null)
     {
         _logger = logger ?? NullLogger<X11HotkeyService>.Instance;
+        _userTime = userTime;
         _isX11 = (session ?? LinuxSession.Current).IsX11 || display is not null;
         if (_isX11)
         {
@@ -328,6 +432,7 @@ public sealed unsafe class X11HotkeyService : IGlobalHotkeyService
         }
 
         var keycode = bytes[1];
+        var time = *(uint*)(bytes + 4);
         var state = (ushort)(*(ushort*)(bytes + 28) & X11Keys.RelevantMask);
         Action? callback = null;
         lock (_gate)
@@ -338,6 +443,8 @@ public sealed unsafe class X11HotkeyService : IGlobalHotkeyService
                 {
                     grab.LastFired = Environment.TickCount64;
                     callback = grab.Callback;
+                    // Before the callback, so the launcher it shows can claim focus as this key press.
+                    _userTime?.Record(time);
                     break;
                 }
             }

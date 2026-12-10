@@ -124,6 +124,8 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
         _window.UpdateShellMode();
         _window.Activate();
         _window.FocusActiveInput();
+        // The window manager may refuse Activate() as focus stealing; ask again as the user's shortcut press.
+        _activation?.FocusLauncher(_window.TryGetPlatformHandle()?.Handle ?? 0);
     }
 
     private void HideCore()

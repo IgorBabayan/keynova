@@ -133,6 +133,88 @@ public sealed class LauncherWindowTests
         Assert.AreEqual(new Rect(row.TranslatePoint(default, highlight.GetVisualParent()!)!.Value, row.Bounds.Size), ui.Window.ActionsSelection!.Target);
     });
 
+    [TestMethod]
+    public void Activating_WithNothingFocused_FocusesTheSearchBox() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi();
+        // What a late activation by the window manager looks like: the window was shown, nothing inside has focus.
+        ui.Window.Focusable = true;
+        ui.Window.Focus();
+        LauncherUi.Pump();
+        Assert.AreNotSame(ui.Window.SearchBox, ui.Focused);
+
+        ui.Window.Activate();
+        LauncherUi.Pump();
+
+        Assert.AreSame(ui.Window.SearchBox, ui.Focused, "typing goes to the search box without clicking it first");
+    });
+
+    [TestMethod]
+    public void Activating_KeepsFocusAlreadyInTheWindow() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi();
+        ui.Type("rider");
+        ui.Press(PhysicalKey.K, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        Assert.AreSame(ui.Window.ActionFilterBox, ui.Focused);
+
+        ui.Window.Activate();
+        LauncherUi.Pump();
+
+        Assert.AreSame(ui.Window.ActionFilterBox, ui.Focused);
+    });
+
+    [TestMethod]
+    public void Hover_FadesALayerInsteadOfTheRowBackground() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi();
+        LauncherUi.Pump();
+        var selected = ui.ViewModel.SelectedRow!.RowIndex;
+        var index = ui.ViewModel.Rows.Select((row, i) => (row, i)).First(p => p.row is ResultRow && p.i != selected).i;
+        var row = Row(ui, index);
+        var fill = HoverFill(row);
+        Assert.AreEqual(0, fill.Opacity);
+        Assert.IsTrue(fill.Transitions!.OfType<Avalonia.Animation.DoubleTransition>().Any(t => t.Property == Visual.OpacityProperty));
+
+        ui.Window.MouseMove(row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), ui.Window)!.Value);
+        for (var i = 0; i < 30 && fill.Opacity < 1; i++)
+        {
+            LauncherUi.Pump();
+            // Fading the background from Transparent (#00FFFFFF) flashed light grey over dark themes.
+            Assert.AreEqual(Brushes.Transparent, row.Background, "the row's own background never animates");
+        }
+
+        Assert.AreEqual(1, fill.Opacity, "the hover colour fades in fully");
+        Assert.AreEqual(0, HoverFill(Row(ui, selected)).Opacity, "the selection is never covered by hover");
+
+        ui.Window.MouseMove(new Point(1, 1));
+        for (var i = 0; i < 30 && fill.Opacity > 0; i++)
+        {
+            LauncherUi.Pump();
+        }
+
+        Assert.AreEqual(0, fill.Opacity, "and fades out when the pointer leaves");
+    });
+
+    [TestMethod]
+    public void Hover_DoesNotCoverTheSelectedRow() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi();
+        LauncherUi.Pump();
+        var row = Row(ui, ui.ViewModel.SelectedRow!.RowIndex);
+
+        ui.Window.MouseMove(row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), ui.Window)!.Value);
+        for (var i = 0; i < 20; i++)
+        {
+            LauncherUi.Pump();
+        }
+
+        Assert.AreEqual(0, HoverFill(row).Opacity);
+        Assert.IsTrue(ui.Window.FindControl<Border>("ResultsHighlight")!.IsVisible, "the gliding highlight shows the selection");
+    });
+
+    private static Border HoverFill(Border row) =>
+        row.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("hover-fill"));
+
     private static Border Row(LauncherUi ui, int index) =>
         ui.Window.ResultsList.ContainerFromIndex(index)!.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("result-row"));
 

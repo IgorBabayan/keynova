@@ -347,6 +347,62 @@ public sealed partial class X11IntegrationTests
         Assert.IsFalse(activation.TryActivate(new AppEntry { Id = "x", DisplayName = "x", LaunchTarget = "/x", ExecutablePath = "/usr/bin/true" }));
     }
 
+    [TestMethod]
+    public void GlobalShortcuts_RecordTheKeyPressTime()
+    {
+        var userTime = new X11UserTime();
+        using var hotkeys = new X11HotkeyService(session: X11, userTime: userTime);
+        uint seen = 0;
+        using var fired = new SemaphoreSlim(0);
+        var registration = hotkeys.Register("test", Shortcut.Parse("Ctrl+Alt+U"), () =>
+        {
+            seen = userTime.Last;
+            fired.Release();
+        });
+        Assert.AreEqual(HotkeyRegistrationStatus.Registered, registration.Status, registration.Error);
+
+        Assert.IsTrue(PressUntil(() => fired.Wait(TimeSpan.FromSeconds(1)), 0xffe3, 0xffe9, 0x75)); // Control_L, Alt_L, u
+
+        Assert.AreNotEqual(0u, seen, "the time is known before the launcher is shown, so it can claim focus as that key press");
+    }
+
+    [TestMethod]
+    public void FocusingTheLauncher_WaitsForTheMapThenActsAsTheUser()
+    {
+        using var x = XcbConnection.Open()!;
+        var window = CreateWindow(x);
+        var userTime = new X11UserTime();
+        userTime.Record(4242);
+        using var activation = new X11WindowActivationService(X11, userTime);
+
+        activation.FocusLauncher((nint)window);
+        Thread.Sleep(X11WindowActivationService.MapTimeout + TimeSpan.FromMilliseconds(150));
+        Assert.IsNull(x.GetCardinal(window, "_NET_WM_USER_TIME"), "an unmapped window isn't managed yet; the request would be dropped");
+
+        activation.FocusLauncher((nint)window);
+        xcb_map_window(x.Handle, window);
+        x.Flush();
+
+        Assert.IsTrue(SpinWait.SpinUntil(() => x.GetCardinal(window, "_NET_WM_USER_TIME") == 4242u, TimeSpan.FromSeconds(3)),
+            "once mapped, the window carries the shortcut's time so focus-stealing prevention lets it through");
+        xcb_destroy_window(x.Handle, window);
+        x.Flush();
+    }
+
+    private static unsafe uint CreateWindow(XcbConnection x)
+    {
+        var window = XcbNative.xcb_generate_id(x.Handle);
+        XcbNative.xcb_create_window(x.Handle, 0, window, x.Root, 0, 0, 10, 10, 0, 1, 0, 0, null);
+        x.Flush();
+        return window;
+    }
+
+    [LibraryImport("libxcb.so.1")]
+    private static partial uint xcb_map_window(nint c, uint window);
+
+    [LibraryImport("libxcb.so.1")]
+    private static partial uint xcb_destroy_window(nint c, uint window);
+
     /// <summary>Presses keys, pressing again if another X client's keymap change swallowed the burst.</summary>
     private static bool PressUntil(Func<bool> received, params uint[] keysyms)
     {
