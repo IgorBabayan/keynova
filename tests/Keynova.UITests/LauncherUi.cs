@@ -73,7 +73,7 @@ internal sealed class SyntheticIconCache : IIconCache
 internal sealed class LauncherUi : IDisposable
 {
     /// <param name="builtIns">Adds a list command, Restart (with confirmation) and the inline providers.</param>
-    public LauncherUi(bool index = true, bool icons = true, bool builtIns = false)
+    public LauncherUi(bool index = true, bool icons = true, bool builtIns = false, Keynova.Application.Updates.UpdateService? updates = null)
     {
         Command = new FakeCommand("keynova.reindex", "Rebuild Application Index", "refresh", hidesLauncher: false);
         IReadOnlyList<Keynova.Extensions.Abstractions.IKeynovaCommand> commands = builtIns
@@ -106,7 +106,8 @@ internal sealed class LauncherUi : IDisposable
                     new Keynova.Extensions.BuiltIn.CalculatorProvider(Clipboard),
                     new Keynova.Extensions.BuiltIn.WebSearchProvider(Shell, Settings),
                 ], Settings)
-                : null);
+                : null,
+            updates: updates);
         ViewModel.HideRequested += (_, _) => HideRequests++;
         Window = new LauncherWindow(ViewModel);
         ViewModel.OnOpening();

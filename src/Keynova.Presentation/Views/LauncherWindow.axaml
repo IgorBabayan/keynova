@@ -14,6 +14,8 @@
         WindowStartupLocation="Manual"
         Width="796"
         Height="556">
+  <!-- Scales the whole launcher for Settings → Appearance → Size; vector text stays sharp. -->
+  <LayoutTransformControl x:Name="Scaler">
   <Border x:Name="Shell"
           Classes="launcher-shell"
           Classes.animated="{Binding AnimationsEnabled}">
@@ -73,7 +75,7 @@
                 <DataTemplate DataType="vm:ResultRow">
                   <Border Classes="result-row" Classes.selected="{Binding IsSelected}">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                      <Panel Width="{StaticResource ResultIconSize}" Height="{StaticResource ResultIconSize}">
+                      <Panel Classes="result-icon">
                         <Image Source="{Binding Icon}" IsVisible="{Binding HasIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
                         <Border Classes="glyph-tile" IsVisible="{Binding !HasIcon}">
                           <c:IconPath Classes="icon" Classes.accent="{Binding IsCommand}" Width="15" Height="15"
@@ -266,4 +268,5 @@
       </Grid>
     </Grid>
   </Border>
+  </LayoutTransformControl>
 </Window>

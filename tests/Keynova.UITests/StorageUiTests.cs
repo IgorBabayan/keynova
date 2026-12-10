@@ -140,3 +140,29 @@ public sealed class StorageVisualTests
         VisualRegression.Verify(TestContext, ui.Window, "settings-dark-applications");
     });
 }
+
+[TestClass]
+public sealed class DropdownVisualTests
+{
+    public TestContext TestContext { get; set; } = null!;
+
+    [TestCleanup]
+    public void ResetTheme() => HeadlessSetup.Run(() => LauncherUi.UseTheme(ThemeVariant.Dark));
+
+    [TestMethod]
+    public void Settings_Dark_OpenDropdown() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new SettingsUi();
+        LauncherUi.UseTheme(ThemeVariant.Dark);
+        ui.Show(SettingsSection.Appearance);
+        ui.Window.MonitorBox.IsDropDownOpen = true;
+        LauncherUi.Pump();
+
+        var popup = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(ui.Window.MonitorBox)
+            .OfType<Avalonia.Controls.Primitives.Popup>().Single();
+        Assert.IsTrue(popup.IsOpen);
+        var host = Avalonia.Controls.TopLevel.GetTopLevel(popup.Child) ?? throw new AssertFailedException("The dropdown has no popup window.");
+        // Headless rendering draws popups in the window's overlay layer, so the window frame shows the open list.
+        VisualRegression.Verify(TestContext, host, "settings-dark-dropdown-open");
+    });
+}

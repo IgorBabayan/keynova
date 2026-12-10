@@ -128,12 +128,15 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
         _viewModel.OnHidden();
     }
 
-    private static void ApplyAppearance(LauncherWindow window, AppearanceSettings appearance)
+    public static void ApplyAppearance(LauncherWindow window, AppearanceSettings appearance)
     {
         var margin = window.TryFindResource("LauncherShadowMargin", out var value) && value is Thickness t ? t.Left : 18;
-        window.Width = appearance.WindowWidth + margin * 2;
-        window.Height = appearance.MaxWindowHeight + margin * 2;
+        var scale = appearance.Scale;
+        window.ApplyLayout(scale, appearance.Density == ResultDensity.Compact);
+        window.Width = (appearance.WindowWidth + margin * 2) * scale;
+        window.Height = (appearance.MaxWindowHeight + margin * 2) * scale;
         window.Topmost = appearance.AlwaysOnTop;
+        window.ShowInTaskbar = appearance.ShowInTaskbar;
         window.Opacity = appearance.Opacity;
         window.TransparencyLevelHint = appearance.EnableBlur
             ? [WindowTransparencyLevel.Mica, WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Transparent]
@@ -143,8 +146,11 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
     private void Position(LauncherWindow window, AppearanceSettings appearance)
     {
         var screens = window.Screens;
-        var cursor = _placement.GetCursorPosition();
-        var screen = (cursor is { } point ? screens.ScreenFromPoint(new PixelPoint(point.X, point.Y)) : null)
+        var target = LauncherPlacement.ChoosePoint(
+            appearance.Monitor,
+            _placement.GetCursorPosition(),
+            appearance.Monitor == LauncherMonitor.ActiveWindow ? _placement.GetActiveWindowCenter() : null);
+        var screen = (target is { } point ? screens.ScreenFromPoint(new PixelPoint(point.X, point.Y)) : screens.Primary)
             ?? screens.ScreenFromWindow(window)
             ?? screens.Primary;
         if (screen is null)
@@ -157,7 +163,7 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
             screen.WorkingArea,
             screen.Scaling,
             new Size(window.Width, window.Height),
-            appearance.MaxWindowHeight,
+            appearance.MaxWindowHeight * appearance.Scale,
             appearance.Position,
             appearance.VerticalOffset);
     }

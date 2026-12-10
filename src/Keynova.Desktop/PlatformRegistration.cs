@@ -23,6 +23,7 @@ internal static class PlatformRegistration
         services.AddSingleton<IApplicationIconProvider, FallbackIconProvider>();
         services.AddSingleton<IGlobalHotkeyService, FallbackHotkeyService>();
         services.AddSingleton<IWindowPlacementService, FallbackWindowPlacementService>();
+        services.AddSingleton<ISystemPreferences, NoSystemPreferences>();
         services.AddSingleton<IWindowActivationService, FallbackWindowActivationService>();
         services.AddSingleton<IAutoStartService, FallbackAutoStartService>();
         services.AddSingleton<IShellService, ShellService>();

@@ -183,3 +183,26 @@ internal static unsafe partial class InputNative
         u = new InputUnion { ki = new KEYBDINPUT { wVk = virtualKey, dwFlags = up ? KEYEVENTF_KEYUP : 0 } },
     };
 }
+
+[SupportedOSPlatform("windows")]
+internal static unsafe partial class WindowNative
+{
+    public const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetWindowRect(nint hWnd, out RECT lpRect);
+
+    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SystemParametersInfo(uint uiAction, uint uiParam, void* pvParam, uint fWinIni);
+}

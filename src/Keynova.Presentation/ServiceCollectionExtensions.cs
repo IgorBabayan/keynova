@@ -27,7 +27,9 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LauncherViewModel>>(),
             sp.GetService<Keynova.Application.Storage.IUsageStore>(),
             sp.GetService<Keynova.Application.Storage.IAliasStore>(),
-            sp.GetService<Keynova.Application.Search.InlineResultService>()));
+            sp.GetService<Keynova.Application.Search.InlineResultService>(),
+            sp.GetService<ISystemPreferences>(),
+            sp.GetService<Keynova.Application.Updates.UpdateService>()));
         services.AddSingleton<LauncherController>();
         services.AddSingleton<TrayController>();
         services.AddTransient(sp => new ViewModels.Settings.SettingsViewModel(
@@ -44,7 +46,8 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<Keynova.Application.Commands.ICommandRegistry>(),
             sp.GetService<Keynova.Application.Storage.IUsageStore>(),
             sp.GetService<Keynova.Application.Storage.IAliasStore>(),
-            sp.GetService<Keynova.Application.Search.InlineResultService>()));
+            sp.GetService<Keynova.Application.Search.InlineResultService>(),
+            sp.GetService<Keynova.Application.Updates.UpdateService>()));
         services.AddSingleton<SettingsWindowController>();
         services.AddSingleton<ISettingsWindow>(sp => sp.GetRequiredService<SettingsWindowController>());
         services.AddSingleton<ILauncherController>(sp => sp.GetRequiredService<LauncherController>());

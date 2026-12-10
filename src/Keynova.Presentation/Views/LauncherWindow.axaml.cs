@@ -103,6 +103,15 @@ public partial class LauncherWindow : Window
         }
     }
 
+    /// <summary>Applies Settings → Appearance → Size and Density.</summary>
+    public void ApplyLayout(double scale, bool compact)
+    {
+        Scaler.LayoutTransform = Math.Abs(scale - 1) < 0.001 ? null : new Avalonia.Media.ScaleTransform(scale, scale);
+        Shell.Classes.Set("compact", compact);
+    }
+
+    public double LayoutScale => Scaler.LayoutTransform is Avalonia.Media.ScaleTransform transform ? transform.ScaleX : 1;
+
     /// <summary>Puts keyboard focus where typing should go: the action filter or the search box.</summary>
     public void FocusActiveInput()
     {

@@ -1,3 +1,4 @@
+using Keynova.Application.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Keynova.Platform.Abstractions;
 
@@ -16,10 +17,27 @@ public enum SettingsSection
 
 public sealed record SettingsNavItem(SettingsSection Section, string Title, string IconKey);
 
-/// <summary>A value with its user-facing label, for combo boxes.</summary>
-public sealed record Choice<T>(T Value, string Label)
+/// <summary>An option in a dropdown or segmented control: a label with an icon.</summary>
+public interface IChoice
+{
+    string Label { get; }
+
+    string IconKey { get; }
+}
+
+/// <summary>A value with its user-facing label and icon, for dropdowns and segmented controls.</summary>
+public sealed record Choice<T>(T Value, string Label, string IconKey = "dot") : IChoice
 {
     public override string ToString() => Label;
+}
+
+/// <summary>An accent colour swatch; <see cref="Brush"/> shows the shade for the current theme.</summary>
+public sealed record AccentSwatch(AccentColor Value, string Name, Avalonia.Media.IBrush Brush, bool IsSystem)
+{
+    // Swatches are rebuilt when the theme changes; the same colour choice must still match the selection.
+    public bool Equals(AccentSwatch? other) => other is not null && other.Value == Value;
+
+    public override int GetHashCode() => Value.GetHashCode();
 }
 
 public sealed record FavoriteRow(string Id, string Title);
@@ -91,8 +109,12 @@ public sealed partial class ApplicationShortcutRow : ObservableObject
     public bool HasProblem => IsSaved && Enabled && !IsRegistered;
 }
 
-public sealed record ApplicationChoice(string Id, string Name)
+public sealed record ApplicationChoice(string Id, string Name) : IChoice
 {
+    public string Label => Name;
+
+    public string IconKey => "app";
+
     public override string ToString() => Name;
 }
 

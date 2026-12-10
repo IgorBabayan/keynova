@@ -10,6 +10,35 @@ public sealed class WindowsWindowPlacementService : IWindowPlacementService
 {
     public ScreenPoint? GetCursorPosition() =>
         NativeMethods.GetCursorPos(out var point) ? new ScreenPoint(point.X, point.Y) : null;
+
+    /// <summary>The window in front, unless it is Keynova's own.</summary>
+    public ScreenPoint? GetActiveWindowCenter()
+    {
+        var window = InputNative.GetForegroundWindow();
+        if (window == 0
+            || NativeMethods.GetWindowThreadProcessId(window, out var process) == 0
+            || process == (uint)Environment.ProcessId
+            || !WindowNative.GetWindowRect(window, out var rect))
+        {
+            return null;
+        }
+
+        return new ScreenPoint(rect.Left + ((rect.Right - rect.Left) / 2), rect.Top + ((rect.Bottom - rect.Top) / 2));
+    }
+}
+
+[SupportedOSPlatform("windows")]
+public sealed unsafe class WindowsSystemPreferences : ISystemPreferences
+{
+    /// <summary>"Animation effects" in Settings → Accessibility → Visual effects; read each time so changes apply at once.</summary>
+    public bool PrefersReducedMotion
+    {
+        get
+        {
+            int enabled = 1;
+            return WindowNative.SystemParametersInfo(WindowNative.SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0) && enabled == 0;
+        }
+    }
 }
 
 [SupportedOSPlatform("windows")]
@@ -45,6 +74,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IApplicationIconProvider, WindowsIconProvider>();
         services.AddSingleton<IGlobalHotkeyService, WindowsGlobalHotkeyService>();
         services.AddSingleton<IWindowPlacementService, WindowsWindowPlacementService>();
+        services.AddSingleton<ISystemPreferences, WindowsSystemPreferences>();
         services.AddSingleton<IWindowActivationService, WindowsWindowActivationService>();
         services.AddSingleton<IStartupRegistry, WindowsStartupRegistry>();
         services.AddSingleton<IAutoStartService>(sp => new WindowsAutoStartService(

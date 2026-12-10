@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using System.Collections.Concurrent;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -166,6 +167,54 @@ public sealed class ThemeController(ISettingsService settings, IUiDispatcher ui)
     public void Attach(Avalonia.Application application)
     {
         application.RequestedThemeVariant = ToVariant(settings.Current.Appearance.Theme);
-        settings.Changed += (_, updated) => ui.Post(() => application.RequestedThemeVariant = ToVariant(updated.Appearance.Theme));
+        ApplyAccent(application, settings.Current.Appearance.Accent);
+        settings.Changed += (_, updated) => ui.Post(() =>
+        {
+            application.RequestedThemeVariant = ToVariant(updated.Appearance.Theme);
+            ApplyAccent(application, updated.Appearance.Accent);
+        });
+
+        // "System accent colour" follows the OS when the user changes it there.
+        if (application.PlatformSettings is { } platform)
+        {
+            platform.ColorValuesChanged += (_, _) => ui.Post(() =>
+            {
+                if (settings.Current.Appearance.Accent == AccentColor.System)
+                {
+                    ApplyAccent(application, AccentColor.System);
+                }
+            });
+        }
+    }
+
+    /// <summary>
+    /// Sets Keynova's accent tokens and Fluent's accent (toggles, sliders, focus) for both themes. Entries in the
+    /// application's own theme dictionaries take precedence over the defaults in Tokens.axaml.
+    /// </summary>
+    public static void ApplyAccent(Avalonia.Application application, AccentColor accent)
+    {
+        var system = application.PlatformSettings?.GetColorValues().AccentColor1 is { A: > 0 } systemColor ? systemColor : (Color?)null;
+        foreach (var (variant, dark) in new[] { (ThemeVariant.Dark, true), (ThemeVariant.Light, false) })
+        {
+            var color = AccentPalette.For(accent, dark, system);
+            if (!application.Resources.ThemeDictionaries.TryGetValue(variant, out var provider) || provider is not ResourceDictionary dictionary)
+            {
+                dictionary = new ResourceDictionary();
+                application.Resources.ThemeDictionaries[variant] = dictionary;
+            }
+
+            if (dictionary.TryGetValue("AccentColor", out var current) && current is Color existing && existing == color)
+            {
+                continue;
+            }
+
+            dictionary["AccentColor"] = color;
+            dictionary["AccentBrush"] = new SolidColorBrush(color);
+            if (application.Styles.OfType<Avalonia.Themes.Fluent.FluentTheme>().FirstOrDefault() is { } fluent
+                && fluent.Palettes.TryGetValue(variant, out var palette))
+            {
+                palette.Accent = color;
+            }
+        }
     }
 }

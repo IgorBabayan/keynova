@@ -31,9 +31,9 @@ public sealed class CommandSettingsTests
     public async Task SearchEngine_CanBeChanged()
     {
         var vm = Create();
-        Assert.AreEqual(WebSearchEngine.Google, vm.SelectedEngine.Engine);
+        Assert.AreEqual(WebSearchEngine.Google, vm.SelectedEngine.Value);
 
-        vm.SelectedEngine = vm.Engines.Single(e => e.Engine == WebSearchEngine.Brave);
+        vm.SelectedEngine = vm.Engines.Single(e => e.Value == WebSearchEngine.Brave);
         await Settle();
 
         Assert.AreEqual(WebSearchEngine.Brave, _settings.Current.WebSearch.Engine);
@@ -43,7 +43,7 @@ public sealed class CommandSettingsTests
     public async Task CustomSearch_NeedsAValidUrlWithThePlaceholder()
     {
         var vm = Create();
-        vm.SelectedEngine = vm.Engines.Single(e => e.Engine == WebSearchEngine.Custom);
+        vm.SelectedEngine = vm.Engines.Single(e => e.Value == WebSearchEngine.Custom);
         Assert.IsTrue(vm.IsCustomEngine);
         Assert.AreEqual(WebSearchEngine.Google, _settings.Current.WebSearch.Engine, "nothing changes until a URL is saved");
 

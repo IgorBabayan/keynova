@@ -104,6 +104,21 @@ public interface IWindowPlacementService
 {
     /// <summary>The mouse cursor position in physical screen pixels, when the platform exposes it.</summary>
     ScreenPoint? GetCursorPosition();
+
+    /// <summary>The centre of another application's window that is in front, in physical pixels; null when unknown.</summary>
+    ScreenPoint? GetActiveWindowCenter() => null;
+}
+
+/// <summary>User preferences the operating system exposes to applications.</summary>
+public interface ISystemPreferences
+{
+    /// <summary>True when the user turned animations off system-wide (Windows: "Animation effects").</summary>
+    bool PrefersReducedMotion { get; }
+}
+
+public sealed class NoSystemPreferences : ISystemPreferences
+{
+    public bool PrefersReducedMotion => false;
 }
 
 public interface IClipboardService

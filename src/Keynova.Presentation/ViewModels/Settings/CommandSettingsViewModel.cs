@@ -5,8 +5,6 @@ using Keynova.Application.Settings;
 
 namespace Keynova.Presentation.ViewModels.Settings;
 
-public sealed record EngineChoice(WebSearchEngine Engine, string Name);
-
 public sealed record QuickLinkRow(string Id, string Name, string Url, string? Keyword)
 {
     public bool HasKeyword => Keyword is not null;
@@ -37,18 +35,18 @@ public sealed partial class CommandSettingsViewModel : ObservableObject
 
     // ── Web search ────────────────────────────────────────────────────────────
 
-    public IReadOnlyList<EngineChoice> Engines { get; } =
+    public IReadOnlyList<Choice<WebSearchEngine>> Engines { get; } =
     [
-        new(WebSearchEngine.Google, "Google"),
-        new(WebSearchEngine.DuckDuckGo, "DuckDuckGo"),
-        new(WebSearchEngine.Bing, "Bing"),
-        new(WebSearchEngine.Brave, "Brave Search"),
-        new(WebSearchEngine.Custom, "Custom URL"),
+        new(WebSearchEngine.Google, "Google", "search"),
+        new(WebSearchEngine.DuckDuckGo, "DuckDuckGo", "search"),
+        new(WebSearchEngine.Bing, "Bing", "search"),
+        new(WebSearchEngine.Brave, "Brave Search", "search"),
+        new(WebSearchEngine.Custom, "Custom URL", "link"),
     ];
 
-    public EngineChoice SelectedEngine
+    public Choice<WebSearchEngine> SelectedEngine
     {
-        get => Engines.First(e => e.Engine == (IsCustomEngine ? WebSearchEngine.Custom : _settings.Current.WebSearch.Engine));
+        get => Engines.First(e => e.Value == (IsCustomEngine ? WebSearchEngine.Custom : _settings.Current.WebSearch.Engine));
         set
         {
             if (value is null)
@@ -56,7 +54,7 @@ public sealed partial class CommandSettingsViewModel : ObservableObject
                 return;
             }
 
-            if (value.Engine == WebSearchEngine.Custom)
+            if (value.Value == WebSearchEngine.Custom)
             {
                 // Takes effect once a valid URL is saved.
                 IsCustomEngine = true;
@@ -65,7 +63,7 @@ public sealed partial class CommandSettingsViewModel : ObservableObject
 
             IsCustomEngine = false;
             CustomSearchError = null;
-            Save(s => s with { WebSearch = s.WebSearch with { Engine = value.Engine } });
+            Save(s => s with { WebSearch = s.WebSearch with { Engine = value.Value } });
         }
     }
 

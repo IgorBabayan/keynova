@@ -204,7 +204,7 @@
                 <TextBlock Text="When an application is already open" />
                 <TextBlock Classes="detail" Text="What Open Application does. Open New Instance is always in the action panel." />
               </StackPanel>
-              <ComboBox Grid.Column="1" Width="230" ItemsSource="{Binding ActivationModes}" SelectedItem="{Binding SelectedActivationMode}" />
+              <ComboBox Grid.Column="1" Width="270" ItemsSource="{Binding ActivationModes}" SelectedItem="{Binding SelectedActivationMode}" />
             </Grid>
           </StackPanel>
 
@@ -215,15 +215,40 @@
 
             <Grid Classes="setting" ColumnDefinitions="*,Auto">
               <StackPanel Classes="label"><TextBlock Text="Theme" /></StackPanel>
-              <ComboBox Grid.Column="1" x:Name="ThemeBox" Width="230" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" />
+              <ListBox x:Name="ThemeBox" Grid.Column="1" Classes="segmented" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
+                       AutomationProperties.Name="Theme" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Accent colour" />
+                <TextBlock Classes="detail" Text="{Binding AccentName}" />
+              </StackPanel>
+              <ListBox x:Name="AccentBox" Grid.Column="1" Classes="swatches" ItemsSource="{Binding Accents}" SelectedItem="{Binding SelectedAccent}"
+                       AutomationProperties.Name="Accent colour">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="s:AccentSwatch">
+                    <Panel Width="20" Height="20" ToolTip.Tip="{Binding Name}">
+                      <Ellipse Fill="{Binding Brush}" />
+                      <c:IconPath Classes="icon" Width="10" Height="10" Stroke="White" Data="{StaticResource Icon.monitor}" IsVisible="{Binding IsSystem}" />
+                    </Panel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
             </Grid>
             <Border Classes="row-divider" />
             <Grid Classes="setting" ColumnDefinitions="*,Auto">
               <StackPanel Classes="label">
                 <TextBlock Text="Position" />
-                <TextBlock Classes="detail" Text="Opens on the monitor with the mouse cursor." />
+                <TextBlock Classes="detail" Text="Launcher placement on screen." />
               </StackPanel>
-              <ComboBox Grid.Column="1" Width="230" ItemsSource="{Binding Positions}" SelectedItem="{Binding SelectedPosition}" />
+              <ListBox x:Name="PositionBox" Grid.Column="1" Classes="segmented" ItemsSource="{Binding Positions}" SelectedItem="{Binding SelectedPosition}"
+                       AutomationProperties.Name="Position" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label"><TextBlock Text="Open on" /></StackPanel>
+              <ComboBox x:Name="MonitorBox" Grid.Column="1" Width="290" ItemsSource="{Binding Monitors}" SelectedItem="{Binding SelectedMonitor}" />
             </Grid>
             <Border Classes="row-divider" />
             <Grid Classes="setting" ColumnDefinitions="*,Auto,Auto" IsEnabled="{Binding IsTopCenter}">
@@ -242,6 +267,24 @@
               <StackPanel Classes="label"><TextBlock Text="Window height" /></StackPanel>
               <Slider Grid.Column="1" Width="200" Minimum="{Binding MinWindowHeight}" Maximum="{Binding MaxWindowHeightLimit}" Value="{Binding MaxWindowHeight}" />
               <TextBlock Grid.Column="2" Classes="detail" Width="52" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding MaxWindowHeight, StringFormat={}{0:0} px}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Size" />
+                <TextBlock Classes="detail" Text="Text and icons in the launcher." />
+              </StackPanel>
+              <ListBox x:Name="SizeBox" Grid.Column="1" Classes="segmented" ItemsSource="{Binding Sizes}" SelectedItem="{Binding SelectedSize}"
+                       AutomationProperties.Name="Size" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Density" />
+                <TextBlock Classes="detail" Text="Compact fits more results on screen." />
+              </StackPanel>
+              <ListBox x:Name="DensityBox" Grid.Column="1" Classes="segmented" ItemsSource="{Binding Densities}" SelectedItem="{Binding SelectedDensity}"
+                       AutomationProperties.Name="Density" />
             </Grid>
             <Border Classes="row-divider" />
             <Grid Classes="setting" ColumnDefinitions="*,Auto,Auto">
@@ -264,6 +307,22 @@
                 <TextBlock Classes="detail" Text="Subtle selection transitions. They never delay typing." />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnableAnimations}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto" IsEnabled="{Binding EnableAnimations}">
+              <StackPanel Classes="label">
+                <TextBlock Text="Follow the system's reduced motion" />
+                <TextBlock Classes="detail" Text="No animations while animation effects are turned off in the system settings." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding FollowSystemMotion}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Show in taskbar" />
+                <TextBlock Classes="detail" Text="While the launcher is open, so Alt+Tab can find it." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowInTaskbar}" />
             </Grid>
             <Border Classes="row-divider" />
             <Grid Classes="setting" ColumnDefinitions="*,Auto">
@@ -462,13 +521,7 @@
                 <TextBlock Text="Search engine" />
                 <TextBlock Classes="detail" Text="Offered at the bottom of every search." />
               </StackPanel>
-              <ComboBox x:Name="EngineBox" Grid.Column="1" Width="230" ItemsSource="{Binding CommandSettings.Engines}" SelectedItem="{Binding CommandSettings.SelectedEngine}">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate x:DataType="s:EngineChoice">
-                    <TextBlock Text="{Binding Name}" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
+              <ComboBox x:Name="EngineBox" Grid.Column="1" Width="230" ItemsSource="{Binding CommandSettings.Engines}" SelectedItem="{Binding CommandSettings.SelectedEngine}" />
             </Grid>
             <StackPanel IsVisible="{Binding CommandSettings.IsCustomEngine}" Spacing="6" Margin="0,0,0,10">
               <Grid ColumnDefinitions="*,Auto">
@@ -610,6 +663,14 @@
               <Button Grid.Column="1" Content="Open Log Folder" Command="{Binding OpenLogFolderCommand}" />
             </Grid>
             <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Logging" />
+                <TextBlock Classes="detail" Text="Detailed logs help with bug reports; they never contain clipboard text." />
+              </StackPanel>
+              <ComboBox x:Name="LogLevelBox" Grid.Column="1" Width="260" ItemsSource="{Binding LogLevels}" SelectedItem="{Binding SelectedLogLevel}" />
+            </Grid>
+            <Border Classes="row-divider" />
             <Grid Classes="setting" ColumnDefinitions="*,Auto,Auto">
               <StackPanel Classes="label">
                 <TextBlock Text="Back up settings" />
@@ -671,6 +732,26 @@
             </StackPanel>
             <TextBlock Classes="detail" Text="A keyboard-first launcher. Usage history and settings stay on this computer; Keynova collects no telemetry." />
             <TextBlock Classes="detail" Text="{Binding Runtime}" />
+            <TextBlock Classes="group-title" Text="Updates" IsVisible="{Binding CanCheckForUpdates}" />
+            <StackPanel IsVisible="{Binding CanCheckForUpdates}">
+              <Grid Classes="setting" ColumnDefinitions="*,Auto,Auto">
+                <StackPanel Classes="label">
+                  <TextBlock Text="Check for updates" />
+                  <TextBlock x:Name="UpdateStatusText" Classes="detail" Text="{Binding UpdateStatus}" IsVisible="{Binding HasUpdateStatus}" />
+                  <TextBlock Classes="detail" Text="Asks GitHub for the latest release. Nothing else is sent." IsVisible="{Binding !HasUpdateStatus}" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="accent" Content="Download…" Command="{Binding OpenDownloadPageCommand}" IsVisible="{Binding IsUpdateAvailable}" Margin="0,0,8,0" />
+                <Button x:Name="CheckUpdatesButton" Grid.Column="2" Content="Check Now" Command="{Binding CheckForUpdatesCommand}" />
+              </Grid>
+              <Border Classes="row-divider" />
+              <Grid Classes="setting" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="label">
+                  <TextBlock Text="Check automatically" />
+                  <TextBlock Classes="detail" Text="Once a day. Off by default: Keynova goes online only when you ask." />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding CheckForUpdatesAutomatically}" />
+              </Grid>
+            </StackPanel>
             <StackPanel Spacing="8" Margin="0,14,0,0">
               <Button Classes="link" Content="Source code on GitHub" Command="{Binding OpenRepositoryCommand}" />
               <Button Classes="link" Content="License" Command="{Binding OpenLicenseCommand}" />

@@ -58,6 +58,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private double _verticalOffsetPercent;
     private double _opacityPercent;
 
+    private readonly Keynova.Application.Updates.UpdateService? _updates;
+
     public SettingsViewModel(
         ISettingsService settings,
         IAutoStartService autoStart,
@@ -72,8 +74,20 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ICommandRegistry? commands = null,
         IUsageStore? usage = null,
         IAliasStore? aliases = null,
-        InlineResultService? inline = null)
+        InlineResultService? inline = null,
+        Keynova.Application.Updates.UpdateService? updates = null)
     {
+        _updates = updates;
+        if (updates is not null)
+        {
+            if (updates.Last is { } last)
+            {
+                ShowUpdate(last);
+            }
+
+            updates.Changed += OnUpdateChecked;
+        }
+
         _usage = usage ?? new InMemoryUsageStore();
         _aliases = aliases ?? new InMemoryAliasStore();
         var rows = (commands?.Commands ?? [])
@@ -273,8 +287,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<Choice<ActivationMode>> ActivationModes { get; } =
     [
-        new(ActivationMode.ActivateExisting, "Switch to the open window"),
-        new(ActivationMode.LaunchNew, "Start a new instance"),
+        new(ActivationMode.ActivateExisting, "Switch to the open window", "window"),
+        new(ActivationMode.LaunchNew, "Start a new instance", "plus"),
     ];
 
     public Choice<ActivationMode> SelectedActivationMode
@@ -293,9 +307,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<Choice<ThemeMode>> Themes { get; } =
     [
-        new(ThemeMode.System, "Match system"),
-        new(ThemeMode.Dark, "Dark"),
-        new(ThemeMode.Light, "Light"),
+        new(ThemeMode.System, "System", "monitor"),
+        new(ThemeMode.Dark, "Dark", "moon"),
+        new(ThemeMode.Light, "Light", "sun"),
     ];
 
     public Choice<ThemeMode> SelectedTheme
@@ -312,8 +326,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<Choice<LauncherPosition>> Positions { get; } =
     [
-        new(LauncherPosition.TopCenter, "Top center"),
-        new(LauncherPosition.ScreenCenter, "Screen center"),
+        new(LauncherPosition.TopCenter, "Top", "layout-top"),
+        new(LauncherPosition.ScreenCenter, "Center", "layout-center"),
     ];
 
     public Choice<LauncherPosition> SelectedPosition
@@ -380,6 +394,122 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         get => _settings.Current.Appearance.AlwaysOnTop;
         set => Update(s => s with { Appearance = s.Appearance with { AlwaysOnTop = value } });
     }
+
+    public IReadOnlyList<Choice<LauncherMonitor>> Monitors { get; } =
+    [
+        new(LauncherMonitor.Cursor, "Monitor with the mouse cursor", "cursor"),
+        new(LauncherMonitor.ActiveWindow, "Monitor with the active window", "window"),
+        new(LauncherMonitor.Primary, "Primary monitor", "monitor"),
+    ];
+
+    public Choice<LauncherMonitor> SelectedMonitor
+    {
+        get => Monitors.Single(c => c.Value == _settings.Current.Appearance.Monitor);
+        set
+        {
+            if (value is not null)
+            {
+                Update(s => s with { Appearance = s.Appearance with { Monitor = value.Value } });
+            }
+        }
+    }
+
+    public IReadOnlyList<AccentSwatch> Accents => Enum.GetValues<AccentColor>()
+        .Select(a => new AccentSwatch(a, AccentPalette.Name(a), new Avalonia.Media.SolidColorBrush(AccentPalette.For(a, IsDarkTheme, SystemAccent())), a == AccentColor.System))
+        .ToArray();
+
+    public AccentSwatch SelectedAccent
+    {
+        get => Accents.Single(a => a.Value == _settings.Current.Appearance.Accent);
+        set
+        {
+            if (value is not null && value.Value != _settings.Current.Appearance.Accent)
+            {
+                Update(s => s with { Appearance = s.Appearance with { Accent = value.Value } });
+            }
+        }
+    }
+
+    public string AccentName => AccentPalette.Name(_settings.Current.Appearance.Accent);
+
+    public IReadOnlyList<Choice<InterfaceSize>> Sizes { get; } =
+    [
+        new(InterfaceSize.Small, "Small", "text-size"),
+        new(InterfaceSize.Default, "Default", "text-size"),
+        new(InterfaceSize.Large, "Large", "text-size"),
+        new(InterfaceSize.Larger, "Larger", "text-size"),
+    ];
+
+    public Choice<InterfaceSize> SelectedSize
+    {
+        get => Sizes.Single(c => c.Value == _settings.Current.Appearance.Size);
+        set
+        {
+            if (value is not null)
+            {
+                Update(s => s with { Appearance = s.Appearance with { Size = value.Value } });
+            }
+        }
+    }
+
+    public IReadOnlyList<Choice<ResultDensity>> Densities { get; } =
+    [
+        new(ResultDensity.Comfortable, "Comfortable", "rows"),
+        new(ResultDensity.Compact, "Compact", "rows-compact"),
+    ];
+
+    public Choice<ResultDensity> SelectedDensity
+    {
+        get => Densities.Single(c => c.Value == _settings.Current.Appearance.Density);
+        set
+        {
+            if (value is not null)
+            {
+                Update(s => s with { Appearance = s.Appearance with { Density = value.Value } });
+            }
+        }
+    }
+
+    public bool FollowSystemMotion
+    {
+        get => _settings.Current.Appearance.FollowSystemMotion;
+        set => Update(s => s with { Appearance = s.Appearance with { FollowSystemMotion = value } });
+    }
+
+    public bool ShowInTaskbar
+    {
+        get => _settings.Current.Appearance.ShowInTaskbar;
+        set => Update(s => s with { Appearance = s.Appearance with { ShowInTaskbar = value } });
+    }
+
+    public IReadOnlyList<Choice<LoggingLevel>> LogLevels { get; } =
+    [
+        new(LoggingLevel.Warnings, "Warnings and errors", "warning"),
+        new(LoggingLevel.Normal, "Normal", "document"),
+        new(LoggingLevel.Detailed, "Detailed (troubleshooting)", "search"),
+    ];
+
+    public Choice<LoggingLevel> SelectedLogLevel
+    {
+        get => LogLevels.Single(c => c.Value == _settings.Current.Diagnostics.LogLevel);
+        set
+        {
+            if (value is not null)
+            {
+                Update(s => s with { Diagnostics = s.Diagnostics with { LogLevel = value.Value } });
+            }
+        }
+    }
+
+    private bool IsDarkTheme => _settings.Current.Appearance.Theme switch
+    {
+        ThemeMode.Dark => true,
+        ThemeMode.Light => false,
+        _ => Avalonia.Application.Current?.ActualThemeVariant != Avalonia.Styling.ThemeVariant.Light,
+    };
+
+    private static Avalonia.Media.Color? SystemAccent() =>
+        Avalonia.Application.Current?.PlatformSettings?.GetColorValues().AccentColor1 is { A: > 0 } color ? color : null;
 
     // ── Shortcuts ─────────────────────────────────────────────────────────────
 
@@ -484,6 +614,65 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ?? "unknown";
 
     public string Runtime => $".NET {Environment.Version}, Avalonia {typeof(Avalonia.Application).Assembly.GetName().Version?.ToString(3)}";
+
+    // ── Updates ───────────────────────────────────────────────────────────────
+
+    public bool CanCheckForUpdates => _updates is not null;
+
+    public bool CheckForUpdatesAutomatically
+    {
+        get => _settings.Current.Updates.CheckAutomatically;
+        set => Update(s => s with { Updates = s.Updates with { CheckAutomatically = value } });
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdateStatus))]
+    public partial string? UpdateStatus { get; private set; }
+
+    public bool HasUpdateStatus => !string.IsNullOrEmpty(UpdateStatus);
+
+    [ObservableProperty]
+    public partial bool IsUpdateAvailable { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
+    public partial bool IsCheckingForUpdates { get; private set; }
+
+    private Uri? _downloadPage;
+
+    [RelayCommand(CanExecute = nameof(CanRunUpdateCheck))]
+    private async Task CheckForUpdatesAsync()
+    {
+        if (_updates is null)
+        {
+            return;
+        }
+
+        IsCheckingForUpdates = true;
+        UpdateStatus = "Checking…";
+        try
+        {
+            ShowUpdate(await _updates.CheckNowAsync());
+        }
+        finally
+        {
+            IsCheckingForUpdates = false;
+        }
+    }
+
+    private bool CanRunUpdateCheck() => !IsCheckingForUpdates;
+
+    [RelayCommand]
+    private Task OpenDownloadPageAsync() => _downloadPage is { } page ? OpenUriAsync(page) : Task.CompletedTask;
+
+    private void ShowUpdate(Keynova.Application.Updates.UpdateCheckResult result)
+    {
+        UpdateStatus = result.Message;
+        IsUpdateAvailable = result.Status == Keynova.Application.Updates.UpdateStatus.Available;
+        _downloadPage = result.DownloadPage;
+    }
+
+    private void OnUpdateChecked(object? sender, Keynova.Application.Updates.UpdateCheckResult result) => RunOnUi(() => ShowUpdate(result));
 
     // ── Commands ──────────────────────────────────────────────────────────────
 
@@ -664,6 +853,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
 
         _settings.Changed -= OnSettingsChanged;
+        if (_updates is not null)
+        {
+            _updates.Changed -= OnUpdateChecked;
+        }
+
         _appShortcuts.StatusChanged -= OnShortcutStatusChanged;
         _launcherHotkey.StatusChanged -= OnLauncherStatusChanged;
         _catalog.IndexChanged -= OnIndexChanged;

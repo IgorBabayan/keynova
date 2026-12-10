@@ -22,6 +22,60 @@ public enum LauncherPosition
     ScreenCenter,
 }
 
+/// <summary>Which monitor the launcher opens on.</summary>
+public enum LauncherMonitor
+{
+    /// <summary>The monitor with the mouse cursor.</summary>
+    Cursor,
+
+    /// <summary>The monitor of the window that was in front.</summary>
+    ActiveWindow,
+
+    Primary,
+}
+
+public enum AccentColor
+{
+    Indigo,
+    Blue,
+    Teal,
+    Green,
+    Amber,
+    Orange,
+    Pink,
+    Purple,
+
+    /// <summary>The operating system's accent colour.</summary>
+    System,
+}
+
+/// <summary>Scales text and icons in the launcher.</summary>
+public enum InterfaceSize
+{
+    Small,
+    Default,
+    Large,
+    Larger,
+}
+
+public enum ResultDensity
+{
+    Comfortable,
+    Compact,
+}
+
+public enum LoggingLevel
+{
+    /// <summary>Warnings and errors only.</summary>
+    Warnings,
+
+    /// <summary>Also what Keynova does (startup, indexing, settings).</summary>
+    Normal,
+
+    /// <summary>Everything, for troubleshooting.</summary>
+    Detailed,
+}
+
 /// <summary>
 /// Versioned user settings, persisted as JSON. Treat instances as immutable and change them with <c>with</c>
 /// expressions; setters exist only so missing JSON values keep their defaults during deserialization.
@@ -55,6 +109,10 @@ public sealed record KeynovaSettings
 
     public ClipboardHistorySettings ClipboardHistory { get; set; } = new();
 
+    public DiagnosticsSettings Diagnostics { get; set; } = new();
+
+    public UpdateSettings Updates { get; set; } = new();
+
     /// <summary>Clamps out-of-range values and fills missing sections, e.g. after hand-editing.</summary>
     public KeynovaSettings Normalize() => this with
     {
@@ -62,6 +120,8 @@ public sealed record KeynovaSettings
         QuickLinks = NormalizeQuickLinks(QuickLinks),
         FileSearch = (FileSearch ?? new FileSearchSettings()).Normalize(),
         ClipboardHistory = (ClipboardHistory ?? new ClipboardHistorySettings()).Normalize(),
+        Diagnostics = (Diagnostics ?? new DiagnosticsSettings()).Normalize(),
+        Updates = Updates ?? new UpdateSettings(),
         SchemaVersion = CurrentSchemaVersion,
         General = General ?? new GeneralSettings(),
         Appearance = (Appearance ?? new AppearanceSettings()).Normalize(),
@@ -145,8 +205,36 @@ public sealed record AppearanceSettings
 
     public double Opacity { get; set; } = 1.0;
 
+    public LauncherMonitor Monitor { get; set; } = LauncherMonitor.Cursor;
+
+    public AccentColor Accent { get; set; } = AccentColor.Indigo;
+
+    public InterfaceSize Size { get; set; } = InterfaceSize.Default;
+
+    public ResultDensity Density { get; set; } = ResultDensity.Comfortable;
+
+    /// <summary>Turn animations off while the system asks for reduced motion.</summary>
+    public bool FollowSystemMotion { get; set; } = true;
+
+    public bool ShowInTaskbar { get; set; }
+
+    /// <summary>The scale <see cref="Size"/> stands for.</summary>
+    public double Scale => Size switch
+    {
+        InterfaceSize.Small => 0.9,
+        InterfaceSize.Large => 1.1,
+        InterfaceSize.Larger => 1.25,
+        _ => 1.0,
+    };
+
     public AppearanceSettings Normalize() => this with
     {
+        Theme = Enum.IsDefined(Theme) ? Theme : ThemeMode.System,
+        Position = Enum.IsDefined(Position) ? Position : LauncherPosition.TopCenter,
+        Monitor = Enum.IsDefined(Monitor) ? Monitor : LauncherMonitor.Cursor,
+        Accent = Enum.IsDefined(Accent) ? Accent : AccentColor.Indigo,
+        Size = Enum.IsDefined(Size) ? Size : InterfaceSize.Default,
+        Density = Enum.IsDefined(Density) ? Density : ResultDensity.Comfortable,
         WindowWidth = Clamp(WindowWidth, MinWidth, MaxWidth, 760),
         MaxWindowHeight = Clamp(MaxWindowHeight, MinHeight, MaxHeight, 520),
         VerticalOffset = Clamp(VerticalOffset, 0, 0.6, 0.18),
@@ -199,4 +287,17 @@ public sealed record ApplicationShortcut
 
     /// <summary>Start through the elevation prompt (UAC on Windows). Forces a new instance.</summary>
     public bool RunAsAdministrator { get; set; }
+}
+
+public sealed record DiagnosticsSettings
+{
+    public LoggingLevel LogLevel { get; set; } = LoggingLevel.Normal;
+
+    public DiagnosticsSettings Normalize() => Enum.IsDefined(LogLevel) ? this : this with { LogLevel = LoggingLevel.Normal };
+}
+
+public sealed record UpdateSettings
+{
+    /// <summary>Off by default: Keynova makes no network requests unless asked to.</summary>
+    public bool CheckAutomatically { get; set; }
 }

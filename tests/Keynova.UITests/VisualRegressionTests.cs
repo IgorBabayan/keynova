@@ -84,7 +84,7 @@ internal static class VisualRegression
     public static void Verify(TestContext testContext, LauncherUi ui, string name, [CallerFilePath] string sourceFile = "") =>
         Verify(testContext, ui.Window, name, sourceFile);
 
-    public static void Verify(TestContext testContext, Avalonia.Controls.Window window, string name, [CallerFilePath] string sourceFile = "")
+    public static void Verify(TestContext testContext, Avalonia.Controls.TopLevel window, string name, [CallerFilePath] string sourceFile = "")
     {
         LauncherUi.Pump();
         using var frame = window.CaptureRenderedFrame() ?? throw new AssertFailedException("No frame was rendered.");

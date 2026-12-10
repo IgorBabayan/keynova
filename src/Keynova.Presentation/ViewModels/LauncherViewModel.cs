@@ -34,6 +34,8 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     private readonly IUsageStore _usage;
     private readonly InlineResultService? _inline;
+    private readonly ISystemPreferences _systemPreferences;
+    private string? _announcedUpdate;
     private IReadOnlyList<ResultRow> _results = [];
     private string? _hotkeyWarning;
     private CancellationTokenSource? _searchCts;
@@ -50,9 +52,17 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         ILogger<LauncherViewModel> logger,
         IUsageStore? usage = null,
         IAliasStore? aliases = null,
-        InlineResultService? inline = null)
+        InlineResultService? inline = null,
+        ISystemPreferences? systemPreferences = null,
+        Keynova.Application.Updates.UpdateService? updates = null)
     {
         _inline = inline;
+        _systemPreferences = systemPreferences ?? new NoSystemPreferences();
+        if (updates is not null)
+        {
+            updates.Changed += OnUpdateChecked;
+        }
+
         Recorder = recorder;
         _usage = usage ?? new InMemoryUsageStore();
         AliasEditor = new AliasEditorViewModel(aliases ?? new InMemoryAliasStore());
@@ -176,7 +186,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     /// <summary>Called by the window each time it is about to be shown.</summary>
     public void OnOpening()
     {
-        AnimationsEnabled = _settings.Current.Appearance.EnableAnimations;
+        AnimationsEnabled = AnimationsAllowed(_settings.Current.Appearance, _systemPreferences);
         CloseActionPanel();
         Recorder.Cancel();
         if (_settings.Current.General.ClearSearchOnOpen && Query.Length > 0)
@@ -343,6 +353,22 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             Refresh();
         }
     }
+
+    /// <summary>Animations play only when turned on and, if so chosen, the system doesn't ask for reduced motion.</summary>
+    public static bool AnimationsAllowed(AppearanceSettings appearance, ISystemPreferences system) =>
+        appearance.EnableAnimations && !(appearance.FollowSystemMotion && system.PrefersReducedMotion);
+
+    private void OnUpdateChecked(object? sender, Keynova.Application.Updates.UpdateCheckResult result) => RunOnUi(() =>
+    {
+        // Mention each new version once, without interrupting an error or warning.
+        if (result.Status == Keynova.Application.Updates.UpdateStatus.Available
+            && result.LatestVersion != _announcedUpdate
+            && NoticeKind is NoticeKind.None or NoticeKind.Success)
+        {
+            _announcedUpdate = result.LatestVersion;
+            ShowNotice($"{result.Message} See Settings → About.", NoticeKind.Success);
+        }
+    });
 
     public void OpenSettings()
     {
