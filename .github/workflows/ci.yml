@@ -2,8 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [development, release]
+    branches: [development]
+  # Pull requests into release are tested by the release workflow (which calls this one before packaging).
   pull_request:
+    branches-ignore: [release]
+  workflow_call:
 
 permissions:
   contents: read
@@ -51,28 +54,3 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: TestResults
           if-no-files-found: ignore
-
-  publish-windows:
-    name: Publish Windows (${{ matrix.rid }})
-    needs: build-and-test
-    strategy:
-      matrix:
-        rid: [win-x64, win-arm64]
-    runs-on: windows-latest
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: true
-      AVALONIA_TELEMETRY_OPTOUT: 1
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-
-      - name: Publish
-        run: dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -o publish/${{ matrix.rid }}
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: keynova-${{ matrix.rid }}
-          path: publish/${{ matrix.rid }}

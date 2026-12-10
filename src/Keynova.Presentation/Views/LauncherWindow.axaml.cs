@@ -25,20 +25,42 @@ public partial class LauncherWindow : Window
         InitializeComponent();
     }
 
+    private readonly SlidingSelection? _resultsSelection;
+    private readonly SlidingSelection? _actionsSelection;
+
+    /// <summary>The highlight behind the results (for tests).</summary>
+    internal SlidingSelection? ResultsSelection => _resultsSelection;
+
+    /// <summary>The highlight behind the actions (for tests).</summary>
+    internal SlidingSelection? ActionsSelection => _actionsSelection;
+
     public LauncherWindow(LauncherViewModel viewModel)
         : this()
     {
         DataContext = viewModel;
-        viewModel.SelectionChanged += (_, _) => ScrollSelectionIntoView();
+        _resultsSelection = new SlidingSelection(ResultsList, ResultsHighlight, "result-row", () => viewModel.SelectedRow?.RowIndex ?? -1, () => viewModel.AnimationsEnabled);
+        _actionsSelection = new SlidingSelection(ActionList, ActionsHighlight, "action-row", () => viewModel.ActionPanel.SelectedIndex, () => viewModel.AnimationsEnabled);
+        viewModel.SelectionChanged += (_, _) =>
+        {
+            ScrollSelectionIntoView();
+            _resultsSelection.Refresh();
+        };
         viewModel.ActionPanel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ActionPanelViewModel.SelectedIndex) && viewModel.ActionPanel.SelectedIndex >= 0)
             {
                 ActionList.ScrollIntoView(viewModel.ActionPanel.SelectedIndex);
+                _actionsSelection.Refresh();
             }
         };
         viewModel.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(LauncherViewModel.AnimationsEnabled))
+            {
+                _resultsSelection.Refresh();
+                _actionsSelection.Refresh();
+            }
+
             if (e.PropertyName == nameof(LauncherViewModel.IsActionPanelOpen))
             {
                 FocusActiveInput();

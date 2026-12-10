@@ -299,10 +299,25 @@
     <Setter Property="BorderBrush" Value="{DynamicResource SelectionBorderBrush}" />
     <Setter Property="BorderThickness" Value="{DynamicResource SelectionBorderThickness}" />
   </Style>
+  <!-- With motion on, one highlight glides between rows (SlidingSelection) and the rows' own selection is clear.
+       The selection outline (high contrast) stays on the row. -->
+  <Style Selector="Border.selection-highlight">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
+    <Setter Property="CornerRadius" Value="{StaticResource SelectionCornerRadius}" />
+  </Style>
+  <Style Selector="Border.selection-highlight.action">
+    <Setter Property="CornerRadius" Value="7" />
+  </Style>
+  <Style Selector=":is(Control).animated Border.result-row.selected, :is(Control).animated Border.action-row.selected">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
   <Style Selector=":is(Control).animated Border.result-row">
     <Setter Property="Transitions">
       <Transitions>
-        <BrushTransition Property="Background" Duration="0:0:0.09" />
+        <BrushTransition Property="Background" Duration="0:0:0.12" />
       </Transitions>
     </Setter>
   </Style>

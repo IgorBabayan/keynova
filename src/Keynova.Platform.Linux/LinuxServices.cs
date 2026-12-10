@@ -239,10 +239,25 @@ public sealed class LinuxAutoStartService(IReadOnlyList<string> command, Func<st
     }
 
     /// <summary>The program and arguments that start Keynova hidden.</summary>
-    public static IReadOnlyList<string> BuildCommand(string processPath, string? entryAssemblyPath) =>
-        Path.GetFileNameWithoutExtension(processPath) == "dotnet" && !string.IsNullOrEmpty(entryAssemblyPath)
+    /// <param name="environment">
+    /// Inside an AppImage the program lives in a temporary mount that's gone after logout, so autostart has to
+    /// point at the .AppImage file itself ($APPIMAGE). Only when this process really runs from that mount
+    /// ($APPDIR): programs started from another AppImage inherit its variables.
+    /// </param>
+    public static IReadOnlyList<string> BuildCommand(string processPath, string? entryAssemblyPath, Func<string, string?>? environment = null)
+    {
+        environment ??= Environment.GetEnvironmentVariable;
+        if (environment("APPIMAGE") is { Length: > 0 } appImage && Path.IsPathRooted(appImage)
+            && environment("APPDIR") is { Length: > 0 } appDir
+            && processPath.StartsWith(appDir.TrimEnd('/') + "/", StringComparison.Ordinal))
+        {
+            return [appImage, "--hide"];
+        }
+
+        return Path.GetFileNameWithoutExtension(processPath) == "dotnet" && !string.IsNullOrEmpty(entryAssemblyPath)
             ? [processPath, entryAssemblyPath, "--hide"]
             : [processPath, "--hide"];
+    }
 
     public bool IsEnabled()
     {

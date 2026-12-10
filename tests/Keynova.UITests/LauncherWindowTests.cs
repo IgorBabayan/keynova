@@ -51,6 +51,82 @@ public sealed class LauncherWindowTests
     });
 
     [TestMethod]
+    public void SelectionHighlight_GlidesToTheSelectedRow() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi();
+        var highlight = ui.Window.FindControl<Border>("ResultsHighlight")!;
+        LauncherUi.Pump();
+
+        Assert.IsTrue(ui.ViewModel.AnimationsEnabled);
+        Assert.IsTrue(highlight.IsVisible);
+        Assert.AreEqual(RowBounds(ui, ui.ViewModel.SelectedRow!.RowIndex), ui.Window.ResultsSelection!.Target);
+        Assert.IsNull(highlight.Transitions, "the first placement jumps straight to the row");
+        Assert.AreEqual(Brushes.Transparent, Row(ui, ui.ViewModel.SelectedRow.RowIndex).Background, "the row leaves the selection to the highlight");
+
+        ui.Press(PhysicalKey.ArrowDown);
+        LauncherUi.Pump();
+
+        var next = RowBounds(ui, ui.ViewModel.SelectedRow!.RowIndex);
+        Assert.AreEqual(next, ui.Window.ResultsSelection.Target);
+        Assert.IsNotNull(highlight.Transitions, "moving between rows eases instead of jumping");
+        Assert.IsInstanceOfType<Avalonia.Animation.Easings.CubicEaseOut>(((Avalonia.Animation.TransformOperationsTransition)highlight.Transitions[0]).Easing);
+    });
+
+    [TestMethod]
+    public void SelectionHighlight_StepsAsideWhenMotionIsOff() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi();
+        ui.Settings.Current.Appearance.EnableAnimations = false;
+        ui.ViewModel.OnOpening();
+        LauncherUi.Pump();
+        LauncherUi.Pump();
+
+        ui.Press(PhysicalKey.ArrowDown);
+        LauncherUi.Pump();
+
+        Assert.IsFalse(ui.Window.FindControl<Border>("ResultsHighlight")!.IsVisible);
+        Assert.AreNotEqual(Brushes.Transparent, Row(ui, ui.ViewModel.SelectedRow!.RowIndex).Background, "the row shows the selection instantly");
+    });
+
+    [TestMethod]
+    public void SelectionHighlight_HidesWithoutResults() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi();
+
+        ui.Type("zzzzqqqq");
+        LauncherUi.Pump();
+
+        Assert.IsNull(ui.ViewModel.SelectedRow);
+        Assert.IsFalse(ui.Window.FindControl<Border>("ResultsHighlight")!.IsVisible);
+    });
+
+    [TestMethod]
+    public void ActionHighlight_FollowsTheSelectedAction() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi();
+        ui.Type("rider");
+        ui.Press(PhysicalKey.K, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        ui.Press(PhysicalKey.ArrowDown);
+        LauncherUi.Pump();
+
+        var highlight = ui.Window.FindControl<Border>("ActionsHighlight")!;
+        var row = ui.Window.ActionList.ContainerFromIndex(ui.ViewModel.ActionPanel.SelectedIndex)!
+            .GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("action-row"));
+        Assert.IsTrue(highlight.IsVisible);
+        Assert.AreEqual(new Rect(row.TranslatePoint(default, highlight.GetVisualParent()!)!.Value, row.Bounds.Size), ui.Window.ActionsSelection!.Target);
+    });
+
+    private static Border Row(LauncherUi ui, int index) =>
+        ui.Window.ResultsList.ContainerFromIndex(index)!.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("result-row"));
+
+    private static Rect RowBounds(LauncherUi ui, int index)
+    {
+        var row = Row(ui, index);
+        var panel = ui.Window.FindControl<Border>("ResultsHighlight")!.GetVisualParent()!;
+        return new Rect(row.TranslatePoint(default, panel)!.Value, row.Bounds.Size);
+    }
+
+    [TestMethod]
     public void PageKeys_JumpThroughLongLists() => HeadlessSetup.Run(() =>
     {
         using var ui = new LauncherUi();

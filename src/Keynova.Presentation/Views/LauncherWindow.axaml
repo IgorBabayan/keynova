@@ -62,6 +62,9 @@
           <ScrollViewer x:Name="ResultsScroller"
                         HorizontalScrollBarVisibility="Disabled"
                         VerticalScrollBarVisibility="Auto">
+            <Panel>
+            <!-- Glides to the selected row (SlidingSelection); rows draw the selection themselves when motion is off. -->
+            <Border x:Name="ResultsHighlight" Classes="selection-highlight" />
             <ItemsControl x:Name="ResultsList"
                           ItemsSource="{Binding Rows}"
                           Margin="0,2,0,8"
@@ -97,6 +100,7 @@
                 </DataTemplate>
               </ItemsControl.DataTemplates>
             </ItemsControl>
+            </Panel>
           </ScrollViewer>
         </DockPanel>
 
@@ -190,6 +194,8 @@
           <Grid RowDefinitions="Auto,*,Auto,40">
             <TextBlock Classes="panel-title" Text="{Binding ActionPanel.Title}" />
             <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="0,0,0,6">
+            <Panel>
+            <Border x:Name="ActionsHighlight" Classes="selection-highlight action" />
             <ItemsControl x:Name="ActionList" ItemsSource="{Binding ActionPanel.Rows}"
                           AutomationProperties.Name="Actions">
               <ItemsControl.ItemTemplate>
@@ -215,6 +221,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </Panel>
             </ScrollViewer>
             <Border Grid.Row="2" Classes="divider" />
             <TextBox Grid.Row="3" x:Name="ActionFilterBox" Classes="search small" Margin="14,0"

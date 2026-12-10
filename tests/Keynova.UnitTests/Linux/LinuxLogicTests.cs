@@ -315,8 +315,23 @@ public sealed class LinuxServiceTests
     [TestMethod]
     public void AutostartCommand_UsesTheDotnetHostWhenNeeded()
     {
-        CollectionAssert.AreEqual(new[] { "/usr/bin/dotnet", "/opt/keynova/keynova.dll", "--hide" }, LinuxAutoStartService.BuildCommand("/usr/bin/dotnet", "/opt/keynova/keynova.dll").ToArray());
-        CollectionAssert.AreEqual(new[] { "/opt/keynova/keynova", "--hide" }, LinuxAutoStartService.BuildCommand("/opt/keynova/keynova", "/opt/keynova/keynova.dll").ToArray());
+        CollectionAssert.AreEqual(new[] { "/usr/bin/dotnet", "/opt/keynova/keynova.dll", "--hide" }, LinuxAutoStartService.BuildCommand("/usr/bin/dotnet", "/opt/keynova/keynova.dll", _ => null).ToArray());
+        CollectionAssert.AreEqual(new[] { "/opt/keynova/keynova", "--hide" }, LinuxAutoStartService.BuildCommand("/opt/keynova/keynova", "/opt/keynova/keynova.dll", _ => null).ToArray());
+    }
+
+    [TestMethod]
+    public void AutostartCommand_PointsAtTheAppImageFile()
+    {
+        var appImage = new Dictionary<string, string?> { ["APPIMAGE"] = "/home/u/Apps/keynova-x86_64.AppImage", ["APPDIR"] = "/tmp/.mount_keynovA1b2" };
+
+        CollectionAssert.AreEqual(
+            new[] { "/home/u/Apps/keynova-x86_64.AppImage", "--hide" },
+            LinuxAutoStartService.BuildCommand("/tmp/.mount_keynovA1b2/usr/lib/keynova/keynova", null, name => appImage.GetValueOrDefault(name)).ToArray());
+
+        // Started by some other AppImage: its variables are inherited, but this program isn't inside it.
+        CollectionAssert.AreEqual(
+            new[] { "/opt/keynova/keynova", "--hide" },
+            LinuxAutoStartService.BuildCommand("/opt/keynova/keynova", null, name => appImage.GetValueOrDefault(name)).ToArray());
     }
 
     [TestMethod]
