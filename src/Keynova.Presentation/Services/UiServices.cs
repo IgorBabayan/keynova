@@ -154,38 +154,123 @@ public sealed class DesktopAppLifetime : IAppLifetime
         (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown());
 }
 
-/// <summary>Applies the theme setting to the application, live.</summary>
-public sealed class ThemeController(ISettingsService settings, IUiDispatcher ui)
+/// <summary>
+/// Applies the theme setting to the application, live. "High contrast" (chosen, or asked for by the system while
+/// the theme follows the system) swaps every colour token for a high-contrast set: the system's own contrast-theme
+/// colours on Windows, white on black elsewhere.
+/// </summary>
+public sealed class ThemeController(ISettingsService settings, IUiDispatcher ui, ISystemPreferences? preferences = null)
 {
+    private Avalonia.Application? _application;
+    private bool _systemHighContrast;
+    private HighContrastPalette? _palette;
+    private int _refreshing;
+
     public static ThemeVariant ToVariant(ThemeMode mode) => mode switch
     {
         ThemeMode.Dark => ThemeVariant.Dark,
         ThemeMode.Light => ThemeVariant.Light,
+        ThemeMode.HighContrast => KeynovaThemes.HighContrastDark,
         _ => ThemeVariant.Default,
     };
 
+    /// <summary>The variant to show: high contrast when chosen, or when the system asks and the theme follows it.</summary>
+    public static ThemeVariant Resolve(ThemeMode mode, bool systemHighContrast, HighContrastPalette? palette)
+    {
+        if (mode == ThemeMode.HighContrast || (mode == ThemeMode.System && systemHighContrast))
+        {
+            return HighContrastTheme.IsLight(palette ?? HighContrastTheme.DefaultPalette) ? KeynovaThemes.HighContrastLight : KeynovaThemes.HighContrastDark;
+        }
+
+        return ToVariant(mode);
+    }
+
     public void Attach(Avalonia.Application application)
     {
-        application.RequestedThemeVariant = ToVariant(settings.Current.Appearance.Theme);
+        _application = application;
+        _systemHighContrast = PlatformAsksForHighContrast(application);
         ApplyAccent(application, settings.Current.Appearance.Accent);
+        Apply();
         settings.Changed += (_, updated) => ui.Post(() =>
         {
-            application.RequestedThemeVariant = ToVariant(updated.Appearance.Theme);
             ApplyAccent(application, updated.Appearance.Accent);
+            Apply();
         });
 
-        // "System accent colour" follows the OS when the user changes it there.
         if (application.PlatformSettings is { } platform)
         {
             platform.ColorValuesChanged += (_, _) => ui.Post(() =>
             {
+                // "System accent colour" and contrast themes follow the OS when the user changes them there.
                 if (settings.Current.Appearance.Accent == AccentColor.System)
                 {
                     ApplyAccent(application, AccentColor.System);
+                    Apply();
                 }
+
+                Refresh();
             });
         }
+
+        // The platform service may need a moment (GNOME's setting is read by a helper), so it's read off the UI thread.
+        Refresh();
     }
+
+    /// <summary>Re-reads the system's contrast preference in the background and re-themes if it changed.</summary>
+    public void Refresh()
+    {
+        if (_application is not { } application || Interlocked.Exchange(ref _refreshing, 1) != 0)
+        {
+            return;
+        }
+
+        var platformAsks = PlatformAsksForHighContrast(application);
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var asks = platformAsks || preferences?.PrefersHighContrast == true;
+                var palette = asks ? preferences?.HighContrastColors : null;
+                ui.Post(() =>
+                {
+                    if (asks != _systemHighContrast || palette != _palette)
+                    {
+                        _systemHighContrast = asks;
+                        _palette = palette;
+                        Apply();
+                    }
+                });
+            }
+            finally
+            {
+                Volatile.Write(ref _refreshing, 0);
+            }
+        });
+    }
+
+    private void Apply()
+    {
+        if (_application is not { } application)
+        {
+            return;
+        }
+
+        var variant = Resolve(settings.Current.Appearance.Theme, _systemHighContrast, _palette);
+        if (variant == KeynovaThemes.HighContrastDark || variant == KeynovaThemes.HighContrastLight)
+        {
+            HighContrastTheme.Install(application, variant, _palette ?? HighContrastTheme.DefaultPalette);
+        }
+        else if (application.RequestedThemeVariant == KeynovaThemes.HighContrastDark || application.RequestedThemeVariant == KeynovaThemes.HighContrastLight)
+        {
+            // Leaving high contrast: Fluent's palettes get the chosen accent back.
+            ApplyAccent(application, settings.Current.Appearance.Accent);
+        }
+
+        application.RequestedThemeVariant = variant;
+    }
+
+    private static bool PlatformAsksForHighContrast(Avalonia.Application application) =>
+        application.PlatformSettings?.GetColorValues().ContrastPreference == Avalonia.Platform.ColorContrastPreference.High;
 
     /// <summary>
     /// Sets Keynova's accent tokens and Fluent's accent (toggles, sliders, focus) for both themes. Entries in the
@@ -203,6 +288,13 @@ public sealed class ThemeController(ISettingsService settings, IUiDispatcher ui)
                 application.Resources.ThemeDictionaries[variant] = dictionary;
             }
 
+            // Fluent's palette first: high contrast may have borrowed it.
+            if (application.Styles.OfType<Avalonia.Themes.Fluent.FluentTheme>().FirstOrDefault() is { } fluent
+                && fluent.Palettes.TryGetValue(variant, out var palette) && palette.Accent != color)
+            {
+                palette.Accent = color;
+            }
+
             if (dictionary.TryGetValue("AccentColor", out var current) && current is Color existing && existing == color)
             {
                 continue;
@@ -210,11 +302,6 @@ public sealed class ThemeController(ISettingsService settings, IUiDispatcher ui)
 
             dictionary["AccentColor"] = color;
             dictionary["AccentBrush"] = new SolidColorBrush(color);
-            if (application.Styles.OfType<Avalonia.Themes.Fluent.FluentTheme>().FirstOrDefault() is { } fluent
-                && fluent.Palettes.TryGetValue(variant, out var palette))
-            {
-                palette.Accent = color;
-            }
         }
     }
 }

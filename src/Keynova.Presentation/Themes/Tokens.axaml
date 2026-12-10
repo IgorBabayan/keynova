@@ -67,6 +67,10 @@
   </ResourceDictionary.ThemeDictionaries>
 
 
+  <!-- The selection outline: none here; the high-contrast theme (HighContrastTheme.cs) makes it a thick highlight border. -->
+  <SolidColorBrush x:Key="SelectionBorderBrush" Color="Transparent" />
+  <Thickness x:Key="SelectionBorderThickness">0</Thickness>
+
   <FontFamily x:Key="KeynovaFontFamily">fonts:Inter#Inter, $Default</FontFamily>
   <x:Double x:Key="BaseFontSize">14</x:Double>
   <x:Double x:Key="SecondaryFontSize">12</x:Double>

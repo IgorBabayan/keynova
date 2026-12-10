@@ -355,31 +355,51 @@ public sealed class LinuxSystemPreferences(IProcessRunner? runner = null, TimePr
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly Func<string, string?> _environment = environment ?? Environment.GetEnvironmentVariable;
     private readonly Lock _gate = new();
-    private (bool Value, DateTimeOffset At)? _cached;
+    private (bool Value, DateTimeOffset At)? _motion;
+    private (bool Value, DateTimeOffset At)? _contrast;
 
-    public bool PrefersReducedMotion
+    public bool PrefersReducedMotion => Cached(ref _motion, ReadReducedMotion);
+
+    /// <summary>GNOME's Accessibility → High Contrast. KDE has no single setting to read.</summary>
+    public bool PrefersHighContrast => Cached(ref _contrast, ReadHighContrast);
+
+    private bool Cached(ref (bool Value, DateTimeOffset At)? slot, Func<bool> read)
     {
-        get
+        lock (_gate)
         {
-            lock (_gate)
+            if (slot is { } cached && _time.GetUtcNow() - cached.At < CacheFor)
             {
-                if (_cached is { } cached && _time.GetUtcNow() - cached.At < CacheFor)
-                {
-                    return cached.Value;
-                }
+                return cached.Value;
             }
-
-            var value = Read();
-            lock (_gate)
-            {
-                _cached = (value, _time.GetUtcNow());
-            }
-
-            return value;
         }
+
+        var value = read();
+        lock (_gate)
+        {
+            slot = (value, _time.GetUtcNow());
+        }
+
+        return value;
     }
 
-    private bool Read()
+    private bool ReadHighContrast()
+    {
+        try
+        {
+            if (PathLookup.Find("gsettings", _environment("PATH")) is { } gsettings)
+            {
+                var (code, output) = _runner.Run(gsettings, ["get", "org.gnome.desktop.a11y.interface", "high-contrast"], TimeSpan.FromSeconds(2));
+                return code == 0 && output.Trim() == "true";
+            }
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+        }
+
+        return false;
+    }
+
+    private bool ReadReducedMotion()
     {
         try
         {

@@ -106,6 +106,8 @@
     </Style>
     <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SelectionBorderBrush}" />
+      <Setter Property="BorderThickness" Value="{DynamicResource SelectionBorderThickness}" />
     </Style>
     <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
@@ -228,7 +230,7 @@
                        AutomationProperties.Name="Accent colour">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="s:AccentSwatch">
-                    <Panel Width="20" Height="20" ToolTip.Tip="{Binding Name}">
+                    <Panel Width="20" Height="20" ToolTip.Tip="{Binding Name}" AutomationProperties.AccessibilityView="Raw">
                       <Ellipse Fill="{Binding Brush}" />
                       <c:IconPath Classes="icon" Width="10" Height="10" Stroke="White" Data="{StaticResource Icon.monitor}" IsVisible="{Binding IsSystem}" />
                     </Panel>
@@ -368,7 +370,8 @@
                         <TextBlock Classes="detail" Classes.error="{Binding HasProblem}" Text="{Binding Status}" />
                         <TextBlock Classes="detail error" Text="{Binding Editor.Error}" IsVisible="{Binding Editor.HasError}" />
                       </StackPanel>
-                      <Button Grid.Column="1" Classes="shortcut" Classes.recording="{Binding Editor.IsRecording}" Command="{Binding Editor.BeginCommand}" Margin="0,0,14,0">
+                      <Button Grid.Column="1" Classes="shortcut" Classes.recording="{Binding Editor.IsRecording}" Command="{Binding Editor.BeginCommand}" Margin="0,0,14,0"
+                              AutomationProperties.Name="{Binding Name, StringFormat='Shortcut for {0}'}">
                         <Panel>
                           <ItemsControl ItemsSource="{Binding Editor.Keys}" IsVisible="{Binding Editor.HasKeys}">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -377,8 +380,8 @@
                           <TextBlock Classes="detail" Text="Press keys…" IsVisible="{Binding !Editor.HasKeys}" VerticalAlignment="Center" />
                         </Panel>
                       </Button>
-                      <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" IsEnabled="{Binding IsSaved}" />
-                      <Button Grid.Column="3" Classes="icon" ToolTip.Tip="Remove shortcut" Margin="8,0,0,0"
+                      <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" IsEnabled="{Binding IsSaved}" AutomationProperties.Name="{Binding Name, StringFormat='Shortcut for {0} on'}" />
+                      <Button Grid.Column="3" Classes="icon" ToolTip.Tip="Remove shortcut" Margin="8,0,0,0" AutomationProperties.Name="{Binding Name, StringFormat='Remove shortcut for {0}'}"
                               Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).RemoveApplicationShortcutCommand}" CommandParameter="{Binding}">
                         <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                       </Button>
@@ -386,7 +389,7 @@
                     <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,12" IsEnabled="{Binding IsSaved}">
                       <CheckBox Content="Switch to open window" IsChecked="{Binding ActivateExisting}" Margin="0,0,18,0" />
                       <CheckBox Grid.Column="1" Content="Run as administrator" IsChecked="{Binding RunAsAdministrator}" Margin="0,0,18,0" />
-                      <TextBox Grid.Column="2" PlaceholderText="Arguments (optional)" Text="{Binding Arguments, UpdateSourceTrigger=LostFocus}" />
+                      <TextBox Grid.Column="2" PlaceholderText="Arguments (optional)" Text="{Binding Arguments, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{Binding Name, StringFormat='Arguments for {0}'}" />
                     </Grid>
                     <Border Classes="row-divider" />
                   </StackPanel>
@@ -436,7 +439,7 @@
                       <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                       <Border Classes="keycap" VerticalAlignment="Center"><TextBlock Text="{Binding Alias}" /></Border>
                     </StackPanel>
-                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove alias"
+                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove alias" AutomationProperties.Name="{Binding Title, StringFormat='Remove alias for {0}'}"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).RemoveAliasCommand}" CommandParameter="{Binding}">
                       <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                     </Button>
@@ -453,7 +456,7 @@
                 <DataTemplate x:DataType="x:String">
                   <Grid ColumnDefinitions="*,Auto" MinHeight="40">
                     <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove folder"
+                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove folder" AutomationProperties.Name="{Binding StringFormat='Remove folder {0}'}"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).RemoveDirectoryCommand}" CommandParameter="{Binding}">
                       <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                     </Button>
@@ -470,15 +473,15 @@
                 <DataTemplate x:DataType="s:FavoriteRow">
                   <Grid ColumnDefinitions="*,Auto,Auto,Auto" MinHeight="40">
                     <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Move up"
+                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Move up" AutomationProperties.Name="{Binding Title, StringFormat='Move {0} up'}"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).MoveFavoriteUpCommand}" CommandParameter="{Binding}">
                       <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.chevron-up}" />
                     </Button>
-                    <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Move down"
+                    <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Move down" AutomationProperties.Name="{Binding Title, StringFormat='Move {0} down'}"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).MoveFavoriteDownCommand}" CommandParameter="{Binding}">
                       <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.chevron-down}" />
                     </Button>
-                    <Button Grid.Column="3" Classes="icon" ToolTip.Tip="Remove from favorites"
+                    <Button Grid.Column="3" Classes="icon" ToolTip.Tip="Remove from favorites" AutomationProperties.Name="{Binding Title, StringFormat='Remove {0} from favorites'}"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).RemoveFavoriteCommand}" CommandParameter="{Binding}">
                       <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                     </Button>
@@ -506,7 +509,7 @@
                         <TextBlock Text="{Binding Title}" />
                         <TextBlock Classes="detail" Text="{Binding CommandLine}" />
                       </StackPanel>
-                      <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" IsEnabled="{Binding IsAvailable}" />
+                      <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" IsEnabled="{Binding IsAvailable}" AutomationProperties.Name="{Binding Title}" />
                     </Grid>
                     <Border Classes="row-divider" />
                   </StackPanel>
@@ -546,9 +549,9 @@
                       </StackPanel>
                       <TextBlock Classes="detail" Text="{Binding Url}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <Button Grid.Column="1" Classes="link" Content="Edit" Margin="12,0"
+                    <Button Grid.Column="1" Classes="link" Content="Edit" Margin="12,0" AutomationProperties.Name="{Binding Name, StringFormat='Edit {0}'}"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.EditLinkCommand}" CommandParameter="{Binding}" />
-                    <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Remove Quick Link"
+                    <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Remove Quick Link" AutomationProperties.Name="{Binding Name, StringFormat='Remove Quick Link {0}'}"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveLinkCommand}" CommandParameter="{Binding}">
                       <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                     </Button>
@@ -583,7 +586,7 @@
                 <DataTemplate x:DataType="x:String">
                   <Grid ColumnDefinitions="*,Auto" MinHeight="40">
                     <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove folder"
+                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove folder" AutomationProperties.Name="{Binding StringFormat='Remove folder {0}'}"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveFileSearchFolderCommand}" CommandParameter="{Binding}">
                       <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                     </Button>
@@ -625,7 +628,7 @@
                   <DataTemplate x:DataType="x:String">
                     <Grid ColumnDefinitions="*,Auto" MinHeight="36">
                       <TextBlock Text="{Binding}" VerticalAlignment="Center" />
-                      <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove"
+                      <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove" AutomationProperties.Name="{Binding StringFormat='Stop excluding {0}'}"
                               Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveExcludedApplicationCommand}" CommandParameter="{Binding}">
                         <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                       </Button>

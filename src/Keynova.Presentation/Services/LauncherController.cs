@@ -24,6 +24,7 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
     private readonly IUiDispatcher _ui;
     private readonly ILogger<LauncherController> _logger;
     private readonly IWindowActivationService? _activation;
+    private readonly ThemeController? _theme;
     private readonly CancellationTokenSource _lifetime = new();
     private LauncherWindow? _window;
     private long _preloadedVersion = -1;
@@ -37,9 +38,11 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
         IIconCache icons,
         IUiDispatcher ui,
         ILogger<LauncherController> logger,
-        IWindowActivationService? activation = null)
+        IWindowActivationService? activation = null,
+        ThemeController? theme = null)
     {
         _activation = activation;
+        _theme = theme;
         _viewModel = viewModel;
         _settings = settings;
         _placement = placement;
@@ -108,6 +111,8 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
         }
 
         var appearance = _settings.Current.Appearance;
+        // Picks up a contrast theme switched on since last time (read off the UI thread).
+        _theme?.Refresh();
         _viewModel.OnOpening();
         ApplyAppearance(_window, appearance);
         if (!_window.IsVisible)

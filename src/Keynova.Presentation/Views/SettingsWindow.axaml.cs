@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Keynova.Presentation.Controls;
 using Keynova.Presentation.ViewModels.Settings;
 
@@ -26,7 +28,86 @@ public partial class SettingsWindow : Window, ISettingsShell
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnNavigationKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
         Deactivated += (_, _) => viewModel.ActiveRecorder?.Cancel();
+        AccessibleLabels.Attach(this);
+
+        // Keyboard users start in the section list.
+        // Not marked as keyboard focus (no focus outline) until a key is actually used.
+        Opened += (_, _) => Dispatcher.UIThread.Post(() => FocusNavigation(NavigationMethod.Unspecified), DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Moves keyboard focus to the selected section in the sidebar.</summary>
+    public void FocusNavigation() => FocusNavigation(NavigationMethod.Tab);
+
+    private void FocusNavigation(NavigationMethod method)
+    {
+        var item = Navigation.ContainerFromIndex(Math.Max(0, Navigation.SelectedIndex));
+        (item ?? (Control)Navigation).Focus(method);
+    }
+
+    /// <summary>Moves keyboard focus to the first control of the visible section.</summary>
+    public void FocusContent()
+    {
+        var page = ContentScroller.GetVisualDescendants().OfType<StackPanel>().FirstOrDefault(p => p.Name?.EndsWith("Page", StringComparison.Ordinal) == true && p.IsVisible);
+        var first = page?.GetVisualDescendants().OfType<InputElement>()
+            .FirstOrDefault(e => e.Focusable && e.IsEffectivelyEnabled && e.IsEffectivelyVisible && e is not ScrollViewer);
+        first?.Focus(NavigationMethod.Tab);
+    }
+
+    /// <summary>
+    /// Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+PageDown / Ctrl+PageUp switch sections from anywhere; F6 moves
+    /// between the sidebar and the section. Tunnelling, so text boxes and lists don't swallow them first.
+    /// </summary>
+    private void OnNavigationKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || ViewModel is not { } viewModel || viewModel.ActiveRecorder is not null)
+        {
+            return;
+        }
+
+        var step = (e.Key, e.KeyModifiers) switch
+        {
+            (Key.Tab, KeyModifiers.Control) or (Key.PageDown, KeyModifiers.Control) => 1,
+            (Key.Tab, KeyModifiers.Control | KeyModifiers.Shift) or (Key.PageUp, KeyModifiers.Control) => -1,
+            _ => 0,
+        };
+        if (step != 0)
+        {
+            var count = viewModel.Sections.Count;
+            var index = viewModel.Sections.ToList().IndexOf(viewModel.SelectedSection);
+            viewModel.SelectedSection = viewModel.Sections[(index + step + count) % count];
+            ContentScroller.Offset = default;
+            Dispatcher.UIThread.Post(FocusNavigation, DispatcherPriority.Loaded);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.F6 && e.KeyModifiers == KeyModifiers.None)
+        {
+            var inSidebar = FocusManager?.GetFocusedElement() is Visual focused && (focused == Navigation || Navigation.IsVisualAncestorOf(focused));
+            if (inSidebar)
+            {
+                FocusContent();
+            }
+            else
+            {
+                FocusNavigation();
+            }
+
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Escape closes Settings, unless something open inside (a dropdown, a recorder) used it first.</summary>
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (!e.Handled && e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && ViewModel?.ActiveRecorder is null)
+        {
+            e.Handled = true;
+            Close();
+        }
     }
 
     private SettingsViewModel? ViewModel => DataContext as SettingsViewModel;

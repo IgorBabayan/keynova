@@ -23,7 +23,7 @@
 
       <!-- Search -->
       <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto" Margin="18,0,10,0">
-        <c:IconPath Classes="icon search" Data="{StaticResource Icon.search}" Margin="0,0,12,0" />
+        <c:IconPath Classes="icon search" Data="{StaticResource Icon.search}" Margin="0,0,12,0" AutomationProperties.AccessibilityView="Raw" />
         <!-- Which list is open (Search Files…); Escape or Backspace on an empty search goes back -->
         <Border x:Name="ListChip" Grid.Column="1" Classes="list-chip" IsVisible="{Binding IsInList}"
                 ToolTip.Tip="Esc or ⌫ to go back">
@@ -37,7 +37,8 @@
                  Classes="search"
                  Text="{Binding Query}"
                  PlaceholderText="{Binding Placeholder}"
-                 AutomationProperties.Name="{Binding Placeholder}" />
+                 AutomationProperties.Name="{Binding Placeholder}"
+                 AutomationProperties.HelpText="{Binding SearchHelp}" />
         <Button Grid.Column="3" x:Name="SettingsButton" Classes="settings-gear" Click="OnSettingsClick"
                 ToolTip.Tip="Settings" AutomationProperties.Name="Settings" Focusable="False">
           <c:IconPath Classes="icon" Width="16" Height="16" Data="{StaticResource Icon.settings}" />
@@ -54,7 +55,8 @@
                   Classes.error="{Binding NoticeKind, Converter={x:Static c:NoticeKindConverter.Error}}"
                   Classes.success="{Binding NoticeKind, Converter={x:Static c:NoticeKindConverter.Success}}"
                   IsVisible="{Binding HasNotice}">
-            <TextBlock Text="{Binding Notice}" />
+            <!-- Read out when it appears or changes: errors, confirmations, "copied". -->
+            <TextBlock x:Name="NoticeText" Text="{Binding Notice}" AutomationProperties.LiveSetting="Polite" />
           </Border>
           <ScrollViewer x:Name="ResultsScroller"
                         HorizontalScrollBarVisibility="Disabled"
@@ -75,7 +77,7 @@
                 <DataTemplate DataType="vm:ResultRow">
                   <Border Classes="result-row" Classes.selected="{Binding IsSelected}">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                      <Panel Classes="result-icon">
+                      <Panel Classes="result-icon" AutomationProperties.AccessibilityView="Raw">
                         <Image Source="{Binding Icon}" IsVisible="{Binding HasIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
                         <Border Classes="glyph-tile" IsVisible="{Binding !HasIcon}">
                           <c:IconPath Classes="icon" Classes.accent="{Binding IsCommand}" Width="15" Height="15"
@@ -178,7 +180,8 @@
             </Panel>
             <TextBlock Classes="recorder-message"
                        Classes.error="{Binding Recorder.MessageKind, Converter={x:Static c:NoticeKindConverter.Error}}"
-                       Text="{Binding Recorder.Message}" />
+                       Text="{Binding Recorder.Message}"
+                       AutomationProperties.LiveSetting="Polite" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
               <Border Classes="keycap"><TextBlock Text="↵" /></Border>
               <TextBlock Classes="hint" Text="Save" Margin="0,0,10,0" />
@@ -199,8 +202,11 @@
                 AutomationProperties.Name="Alias editor">
           <StackPanel Spacing="12">
             <TextBlock Classes="panel-title" Margin="0" HorizontalAlignment="Center" Text="{Binding AliasEditor.Title}" />
-            <TextBox x:Name="AliasBox" Classes="field" Text="{Binding AliasEditor.Text}" PlaceholderText="e.g. ff" MaxLength="32" />
-            <TextBlock Classes="recorder-message error" Text="{Binding AliasEditor.Error}" IsVisible="{Binding AliasEditor.HasError}" />
+            <TextBox x:Name="AliasBox" Classes="field" Text="{Binding AliasEditor.Text}" PlaceholderText="e.g. ff" MaxLength="32"
+                     AutomationProperties.Name="{Binding AliasEditor.Title}"
+                     AutomationProperties.HelpText="Typing the alias puts this result first. Leave it empty to remove the alias." />
+            <TextBlock Classes="recorder-message error" Text="{Binding AliasEditor.Error}" IsVisible="{Binding AliasEditor.HasError}"
+                       AutomationProperties.LiveSetting="Assertive" />
             <TextBlock Classes="recorder-message" Text="Typing the alias puts this result first. Leave it empty to remove the alias." />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
               <Border Classes="keycap"><TextBlock Text="↵" /></Border>
@@ -218,7 +224,8 @@
                 VerticalAlignment="Center"
                 Width="400"
                 Padding="22,18"
-                AutomationProperties.Name="{Binding Confirmation.Title}">
+                AutomationProperties.Name="{Binding Confirmation.Title}"
+                AutomationProperties.HelpText="{Binding Confirmation.Message}">
           <StackPanel Spacing="12">
             <TextBlock Classes="panel-title" Margin="0" HorizontalAlignment="Center" Text="{Binding Confirmation.Title}" />
             <TextBlock Classes="recorder-message" Text="{Binding Confirmation.Message}" />
@@ -236,8 +243,12 @@
 
       <!-- Footer -->
       <Grid Grid.Row="4" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" Margin="16,0,10,0">
-        <c:IconPath Classes="icon accent" Width="15" Height="15" Data="{StaticResource Icon.logo}" />
+        <c:IconPath Classes="icon accent" Width="15" Height="15" Data="{StaticResource Icon.logo}" AutomationProperties.AccessibilityView="Raw" />
         <TextBlock Grid.Column="1" Classes="footer-brand" Text="Keynova" Margin="8,0,0,0" />
+        <!-- Screen readers: focus stays in the search box, so the selected result is read from this polite live region.
+             Invisible, but kept in the layout (a collapsed element isn't in the accessibility tree). -->
+        <TextBlock x:Name="Announcer" Grid.Column="2" Text="{Binding Announcement}" Opacity="0" MaxHeight="1" FontSize="1"
+                   IsHitTestVisible="False" TextTrimming="None" AutomationProperties.LiveSetting="Polite" />
         <TextBlock Grid.Column="3" Classes="footer-action" Text="{Binding PrimaryActionTitle}" IsVisible="{Binding HasSelection}" Margin="0,0,8,0" />
         <ItemsControl Grid.Column="4" ItemsSource="{Binding PrimaryShortcutParts}" IsVisible="{Binding HasSelection}" VerticalAlignment="Center">
           <ItemsControl.ItemsPanel>

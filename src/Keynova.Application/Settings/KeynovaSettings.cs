@@ -5,6 +5,9 @@ public enum ThemeMode
     System,
     Dark,
     Light,
+
+    /// <summary>Solid colours, strong borders and a thick selection outline (also used when the system asks for it).</summary>
+    HighContrast,
 }
 
 /// <summary>What "Open Application" does when the application is already running.</summary>

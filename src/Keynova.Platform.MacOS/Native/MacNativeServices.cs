@@ -356,24 +356,28 @@ public sealed class MacPasteService : IPasteService
 public sealed class MacSystemPreferences(TimeProvider? time = null) : ISystemPreferences
 {
     private static readonly nint ReduceMotion = ObjC.sel_registerName("accessibilityDisplayShouldReduceMotion");
+    private static readonly nint IncreaseContrast = ObjC.sel_registerName("accessibilityDisplayShouldIncreaseContrast");
     private readonly TimeProvider _time = time ?? TimeProvider.System;
-    private (bool Value, long At)? _cached;
+    private (bool Value, long At)? _motion;
+    private (bool Value, long At)? _contrast;
 
-    public bool PrefersReducedMotion
+    public bool PrefersReducedMotion => Read(ref _motion, ReduceMotion);
+
+    /// <summary>System Settings → Accessibility → Display → Increase contrast.</summary>
+    public bool PrefersHighContrast => Read(ref _contrast, IncreaseContrast);
+
+    private bool Read(ref (bool Value, long At)? slot, nint selector)
     {
-        get
+        var now = _time.GetTimestamp();
+        if (slot is { } cached && _time.GetElapsedTime(cached.At, now) < TimeSpan.FromSeconds(30))
         {
-            var now = _time.GetTimestamp();
-            if (_cached is { } cached && _time.GetElapsedTime(cached.At, now) < TimeSpan.FromSeconds(30))
-            {
-                return cached.Value;
-            }
-
-            using var pool = new ObjC.AutoreleasePool();
-            var value = ObjC.SendBool(ObjC.Send(ObjC.Class("NSWorkspace"), ObjC.Sel.SharedWorkspace), ReduceMotion);
-            _cached = (value, now);
-            return value;
+            return cached.Value;
         }
+
+        using var pool = new ObjC.AutoreleasePool();
+        var value = ObjC.SendBool(ObjC.Send(ObjC.Class("NSWorkspace"), ObjC.Sel.SharedWorkspace), selector);
+        slot = (value, now);
+        return value;
     }
 }
 

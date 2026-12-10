@@ -372,6 +372,26 @@ public sealed class LinuxServiceTests
     }
 
     [TestMethod]
+    public void HighContrast_IsReadFromGnome()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Linux-only.");
+        }
+
+        using var gnome = new FakePath("gsettings");
+        var runner = new Runner { Answer = (_, _) => (0, "true\n") };
+        var preferences = new LinuxSystemPreferences(runner, environment: key => key == "PATH" ? gnome.Directory : null);
+
+        Assert.IsTrue(preferences.PrefersHighContrast);
+        Assert.IsTrue(preferences.PrefersHighContrast);
+        Assert.HasCount(1, runner.Ran, "cached");
+        CollectionAssert.AreEqual(new[] { "get", "org.gnome.desktop.a11y.interface", "high-contrast" }, runner.Ran[0].Arguments);
+        Assert.IsFalse(preferences.PrefersReducedMotion, "the two settings are separate");
+        Assert.IsFalse(new LinuxSystemPreferences(new Runner(), environment: key => key == "PATH" ? "/nonexistent" : null).PrefersHighContrast);
+    }
+
+    [TestMethod]
     public async Task Launching_RunsTheExecLine_OrATerminal()
     {
         if (OperatingSystem.IsWindows())

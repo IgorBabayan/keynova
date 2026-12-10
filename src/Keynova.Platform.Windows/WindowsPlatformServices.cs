@@ -39,6 +39,51 @@ public sealed unsafe class WindowsSystemPreferences : ISystemPreferences
             return WindowNative.SystemParametersInfo(WindowNative.SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0) && enabled == 0;
         }
     }
+
+    /// <summary>A contrast theme is on (Settings → Accessibility → Contrast themes).</summary>
+    public bool PrefersHighContrast
+    {
+        get
+        {
+            var info = new HighContrast { Size = (uint)sizeof(HighContrast) };
+            return WindowNative.SystemParametersInfo(SpiGetHighContrast, info.Size, &info, 0) && (info.Flags & HighContrastOn) != 0;
+        }
+    }
+
+    /// <summary>The contrast theme's own colours, so Keynova looks like the rest of the system.</summary>
+    public HighContrastPalette? HighContrastColors => PrefersHighContrast
+        ? new HighContrastPalette(
+            ToArgb(GetSysColor(ColorWindow)),
+            ToArgb(GetSysColor(ColorWindowText)),
+            ToArgb(GetSysColor(ColorHighlight)),
+            ToArgb(GetSysColor(ColorHighlightText)),
+            ToArgb(GetSysColor(ColorGrayText)),
+            ToArgb(GetSysColor(ColorHotLight)))
+        : null;
+
+    /// <summary>COLORREF is 0x00BBGGRR.</summary>
+    public static uint ToArgb(uint colorRef) =>
+        0xFF000000u | ((colorRef & 0xFF) << 16) | (colorRef & 0xFF00) | ((colorRef >> 16) & 0xFF);
+
+    private const uint SpiGetHighContrast = 0x0042;
+    private const uint HighContrastOn = 0x1;
+    private const int ColorWindow = 5;
+    private const int ColorWindowText = 8;
+    private const int ColorHighlight = 13;
+    private const int ColorHighlightText = 14;
+    private const int ColorGrayText = 17;
+    private const int ColorHotLight = 26;
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct HighContrast
+    {
+        public uint Size;
+        public uint Flags;
+        public nint DefaultScheme;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetSysColor(int index);
 }
 
 [SupportedOSPlatform("windows")]

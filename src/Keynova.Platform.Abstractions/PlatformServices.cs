@@ -122,7 +122,22 @@ public interface ISystemPreferences
 {
     /// <summary>True when the user turned animations off system-wide (Windows: "Animation effects").</summary>
     bool PrefersReducedMotion { get; }
+
+    /// <summary>The system asks for high contrast (Windows contrast themes, GNOME high contrast, macOS Increase contrast).</summary>
+    bool PrefersHighContrast => false;
+
+    /// <summary>The colours the user chose for high contrast, where the system has them (Windows); otherwise null.</summary>
+    HighContrastPalette? HighContrastColors => null;
 }
+
+/// <summary>High-contrast colours as 0xAARRGGBB; Keynova maps its tokens onto them.</summary>
+/// <param name="Background">Window background.</param>
+/// <param name="Text">Window text, also used for borders.</param>
+/// <param name="Highlight">Selection and focus.</param>
+/// <param name="HighlightText">Text on a highlight.</param>
+/// <param name="Disabled">Disabled and secondary text.</param>
+/// <param name="Link">Links and accents.</param>
+public sealed record HighContrastPalette(uint Background, uint Text, uint Highlight, uint HighlightText, uint Disabled, uint Link);
 
 public sealed class NoSystemPreferences : ISystemPreferences
 {

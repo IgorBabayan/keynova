@@ -310,6 +310,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         new(ThemeMode.System, "System", "monitor"),
         new(ThemeMode.Dark, "Dark", "moon"),
         new(ThemeMode.Light, "Light", "sun"),
+        new(ThemeMode.HighContrast, "High contrast", "contrast"),
     ];
 
     public Choice<ThemeMode> SelectedTheme

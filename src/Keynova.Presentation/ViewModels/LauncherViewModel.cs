@@ -83,6 +83,13 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         ActionShortcutParts = KeyCaps.From(new Shortcut(ModKey, "K").ToDisplayParts(Shortcut.CurrentPlatform));
         PrimaryShortcutParts = KeyCaps.From(ActionService.PrimaryShortcut.ToDisplayParts(Shortcut.CurrentPlatform));
         _catalog.IndexChanged += OnIndexChanged;
+        ActionPanel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ActionPanelViewModel.SelectedIndex))
+            {
+                UpdateAnnouncement();
+            }
+        };
 
         // Setting the query builds the initial rows (OnQueryChanged → Refresh).
         Query = string.Empty;
@@ -157,6 +164,19 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial bool IsActionPanelOpen { get; private set; }
+
+    /// <summary>
+    /// What a screen reader should say about the current selection: "Firefox, Application, 1 of 12". Shown in a
+    /// polite live region, because keyboard focus stays in the search box while the selection moves.
+    /// </summary>
+    [ObservableProperty]
+    public partial string Announcement { get; private set; } = string.Empty;
+
+    /// <summary>Spoken help for the search box.</summary>
+    public string SearchHelp =>
+        $"Up and Down choose a result, {string.Join(" ", PrimaryShortcutParts)} opens it, {string.Join(" ", ActionShortcutParts)} shows more actions, Escape closes.";
+
+    partial void OnIsActionPanelOpenChanged(bool value) => UpdateAnnouncement();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNotice))]
@@ -447,6 +467,49 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         }
 
         SelectionChanged?.Invoke(this, EventArgs.Empty);
+        UpdateAnnouncement();
+    }
+
+    /// <summary>Describes a result for assistive technology: title, subtitle, kind or shortcut, and position.</summary>
+    public static string Describe(ResultRow row, int index, int count)
+    {
+        var parts = new List<string>(4) { row.Title };
+        if (row.HasSubtitle)
+        {
+            parts.Add(row.Subtitle!);
+        }
+
+        if (row.Accessory.Length > 0)
+        {
+            parts.Add(row.AccessoryIsShortcut ? "shortcut " + row.Accessory : row.Accessory);
+        }
+
+        parts.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{index + 1} of {count}"));
+        return string.Join(", ", parts);
+    }
+
+    private void UpdateAnnouncement()
+    {
+        string text;
+        if (IsActionPanelOpen)
+        {
+            var rows = ActionPanel.Rows;
+            var index = ActionPanel.SelectedIndex;
+            text = index >= 0 && index < rows.Count
+                ? string.Join(", ", new[] { rows[index].Title, string.Join(" ", rows[index].ShortcutKeys) }.Where(p => p.Length > 0))
+                    + string.Create(System.Globalization.CultureInfo.InvariantCulture, $", action {index + 1} of {rows.Count}")
+                : "No actions";
+        }
+        else if (SelectedRow is { } row)
+        {
+            text = Describe(row, SelectedIndex, _results.Count);
+        }
+        else
+        {
+            text = IsEmpty && Query.Length > 0 ? EmptyTitle : string.Empty;
+        }
+
+        Announcement = text;
     }
 
     public void Select(ResultRow row)

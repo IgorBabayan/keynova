@@ -156,6 +156,8 @@
   </Style>
   <Style Selector="ContextMenu MenuItem:selected /template/ Border#PART_LayoutRoot, MenuFlyoutPresenter MenuItem:selected /template/ Border#PART_LayoutRoot">
     <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SelectionBorderBrush}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource SelectionBorderThickness}" />
   </Style>
 
   <!-- Long option labels end with "…" in the closed dropdown instead of running under the chevron -->
@@ -195,6 +197,8 @@
   </Style>
   <Style Selector="ListBox.segmented ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.segmented ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.segmented ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SelectionBorderBrush}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource SelectionBorderThickness}" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
   <Style Selector="ListBox.segmented ListBoxItem StackPanel">
@@ -288,6 +292,8 @@
   </Style>
   <Style Selector="Border.result-row.selected">
     <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SelectionBorderBrush}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource SelectionBorderThickness}" />
   </Style>
   <Style Selector=":is(Control).animated Border.result-row">
     <Setter Property="Transitions">
@@ -451,6 +457,8 @@
   </Style>
   <Style Selector="Border.action-row.selected">
     <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SelectionBorderBrush}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource SelectionBorderThickness}" />
   </Style>
   <Style Selector="TextBlock.panel-title">
     <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />

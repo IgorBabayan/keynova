@@ -15,7 +15,11 @@ public enum SettingsSection
     About,
 }
 
-public sealed record SettingsNavItem(SettingsSection Section, string Title, string IconKey);
+public sealed record SettingsNavItem(SettingsSection Section, string Title, string IconKey)
+{
+    /// <summary>What a screen reader reads for the item (automation uses the content's text).</summary>
+    public override string ToString() => Title;
+}
 
 /// <summary>An option in a dropdown or segmented control: a label with an icon.</summary>
 public interface IChoice
@@ -38,6 +42,8 @@ public sealed record AccentSwatch(AccentColor Value, string Name, Avalonia.Media
     public bool Equals(AccentSwatch? other) => other is not null && other.Value == Value;
 
     public override int GetHashCode() => Value.GetHashCode();
+
+    public override string ToString() => Name;
 }
 
 public sealed record FavoriteRow(string Id, string Title);

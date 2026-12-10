@@ -116,6 +116,8 @@
     </Style>
     <Style Selector="^:selected /template/ Border#Root">
       <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SelectionBorderBrush}" />
+      <Setter Property="BorderThickness" Value="{DynamicResource SelectionBorderThickness}" />
     </Style>
     <Style Selector="^:selected /template/ c|IconPath#Check">
       <Setter Property="IsVisible" Value="True" />

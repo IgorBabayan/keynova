@@ -85,6 +85,7 @@ internal sealed class SettingsUi : IDisposable
             Usage,
             Aliases);
         Window = new SettingsWindow(ViewModel);
+        Window.Closed += (_, _) => _closed = true;
         Window.Show();
         LauncherUi.Pump();
     }
@@ -114,7 +115,12 @@ internal sealed class SettingsUi : IDisposable
     public void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         Window.KeyPressQwerty(key, modifiers);
-        Window.KeyReleaseQwerty(key, modifiers);
+        if (!_closed)
+        {
+            // The key press may have closed the window (Escape).
+            Window.KeyReleaseQwerty(key, modifiers);
+        }
+
         LauncherUi.Pump();
     }
 
@@ -124,9 +130,15 @@ internal sealed class SettingsUi : IDisposable
         LauncherUi.Pump();
     }
 
+    private bool _closed;
+
     public void Dispose()
     {
-        Window.Close();
+        if (!_closed)
+        {
+            Window.Close();
+        }
+
         AppShortcuts.Dispose();
         LauncherHotkey.Dispose();
         Catalog.Dispose();
