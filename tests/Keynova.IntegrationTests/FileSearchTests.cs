@@ -13,7 +13,9 @@ public sealed class FileSearchTests
         var temp = new TempDirectory();
         foreach (var file in new[]
         {
-            "Documents/Report 2026.docx",
+            "Documents/report",
+            "Documents/Annual Report 2026.docx",
+            "Documents/myreport.txt",
             "Documents/report-final.pdf",
             "Documents/old/reports.zip",
             "Projects/keynova/src/Program.cs",
@@ -75,8 +77,9 @@ public sealed class FileSearchTests
 
         var results = snapshot.Search("report", 10, CancellationToken.None).Select(e => Path.GetFileName(e.Path)).ToArray();
 
-        CollectionAssert.AreEqual(new[] { "reports.zip", "report-final.pdf", "Report 2026.docx" }, results);
-        Assert.AreEqual("Report 2026.docx", Path.GetFileName(snapshot.Search("report 2026", 10, CancellationToken.None).Single().Path), "every word must match");
+        // Exact name, then starts with the text (shorter first), then a word starting with it, then anywhere.
+        CollectionAssert.AreEqual(new[] { "report", "reports.zip", "report-final.pdf", "Annual Report 2026.docx", "myreport.txt" }, results);
+        Assert.AreEqual("Annual Report 2026.docx", Path.GetFileName(snapshot.Search("report 2026", 10, CancellationToken.None).Single().Path), "every word must match");
         Assert.IsEmpty(snapshot.Search("nothing-like-this", 10, CancellationToken.None));
         Assert.ThrowsExactly<OperationCanceledException>(() => snapshot.Search("report", 10, new CancellationToken(true)));
     }
@@ -147,7 +150,12 @@ public sealed class FileSearchTests
         var sections = await command.SearchAsync("report", CancellationToken.None);
         CollectionAssert.AreEqual(new[] { "Files" }, sections.Select(s => s.Title).ToArray());
         var pdf = sections[0].Items.Single(i => i.Title == "report-final.pdf");
-        Assert.AreEqual(Path.Combine(temp.Path, "Documents"), pdf.Subtitle);
+        // Shown relative to the home folder ("~\AppData\…") when the temp folder is inside it, as on Windows.
+        var documents = Path.Combine(temp.Path, "Documents");
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var underHome = home.Length > 0
+            && documents.StartsWith(home + Path.DirectorySeparatorChar, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        Assert.AreEqual(underHome ? "~" + documents[home.Length..] : documents, pdf.Subtitle);
         CollectionAssert.AreEqual(new[] { "open", "reveal", "copy-path", "copy-name" }, pdf.Actions.Select(a => a.Id).ToArray());
 
         await pdf.Actions[0].Execute(CancellationToken.None);
