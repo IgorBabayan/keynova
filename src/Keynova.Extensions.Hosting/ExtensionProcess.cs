@@ -36,6 +36,9 @@ public sealed class ExtensionProcess : IAsyncDisposable
     private long _nextId;
     private int _disposed;
 
+    /// <summary>Set when the program's output ends: from then on it can't answer, whether or not it has exited.</summary>
+    private volatile bool _outputClosed;
+
     private ExtensionProcess(Process process, string name, Func<string, JsonElement, CancellationToken, Task<JsonNode?>> handler, ILogger logger)
     {
         _process = process;
@@ -46,10 +49,19 @@ public sealed class ExtensionProcess : IAsyncDisposable
         _errors = Task.Run(ReadErrorsAsync);
     }
 
+    /// <summary>
+    /// True once the program has exited or its output has ended. The output ends first when it crashes: the system
+    /// may report the exit a moment later, and a request sent in between would go to a program that can't answer.
+    /// </summary>
     public bool HasExited
     {
         get
         {
+            if (_outputClosed)
+            {
+                return true;
+            }
+
             try
             {
                 return _process.HasExited;
@@ -245,6 +257,8 @@ public sealed class ExtensionProcess : IAsyncDisposable
         {
         }
 
+        // Before failing the pending requests: whoever sees "stopped" must also see the program as stopped.
+        _outputClosed = true;
         FailPending($"{_name} stopped.");
     }
 

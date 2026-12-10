@@ -160,7 +160,16 @@ public sealed class SearchIndexTests
             .Select(i => Item($"{words[i % 10]} {words[(i / 10) % 10]} {i}", executable: "app" + i))
             .ToList();
         var index = new SearchIndex(items);
-        index.Search("warm", 60);
+
+        // Measure the optimized code, as shipped (ReadyToRun): the JIT first runs the search unoptimized and swaps in
+        // the optimized version only after ~30 calls and a background delay. A single warm-up search measured that
+        // first version instead, 5-20x slower, and failed on slow CI runners.
+        var warmUp = System.Diagnostics.Stopwatch.StartNew();
+        while (warmUp.ElapsedMilliseconds < 500)
+        {
+            index.Search("smv", 60);
+            index.Search("studio", 60);
+        }
 
         // Best of several batches, so a busy machine measures the code rather than the scheduler.
         var best = double.MaxValue;
@@ -175,7 +184,7 @@ public sealed class SearchIndexTests
             best = Math.Min(best, watch.Elapsed.TotalMilliseconds / 20);
         }
 
-        // 5000 items is far above a typical install; the target is < 20 ms per search.
+        // 5000 items is far above a typical install; the target is < 20 ms per search (about 1-2 ms on a CI runner).
         Assert.IsLessThan(20.0, best, $"Average search took {best:F2} ms");
     }
 }

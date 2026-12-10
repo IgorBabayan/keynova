@@ -3,10 +3,16 @@ name: CI
 on:
   push:
     branches: [development]
-  # Pull requests into release are tested by the release workflow (which calls this one before packaging).
+  # Pull requests into release are tested by the release workflow once merged (it calls this one before packaging).
   pull_request:
     branches-ignore: [release]
   workflow_call:
+    inputs:
+      ref:
+        description: The commit to test (the release workflow passes the merged commit).
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -25,6 +31,8 @@ jobs:
       AVALONIA_TELEMETRY_OPTOUT: 1
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/setup-dotnet@v5
         with:

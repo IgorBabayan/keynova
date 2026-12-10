@@ -4,7 +4,8 @@ namespace Keynova.UnitTests.Packaging;
 
 /// <summary>
 /// The release rules live in the workflow files, so they are checked here: a release is built only from a pull
-/// request from development into release, the tests pass before any package is built, and only merging publishes.
+/// request from development into release, once it is merged, in a single run; the tests pass before any package is
+/// built, and the release is published only when every package is built.
 /// </summary>
 [TestClass]
 public sealed partial class ReleaseWorkflowTests
@@ -12,18 +13,39 @@ public sealed partial class ReleaseWorkflowTests
     private static readonly string Workflows = Path.Combine(PackagingTests.RepositoryRoot, ".github", "workflows");
 
     [TestMethod]
-    public void Releases_StartFromPullRequestsIntoRelease()
+    public void Releases_StartWhenAPullRequestIntoReleaseIsMerged()
     {
         var release = Read("release.yml");
 
         var trigger = release[release.IndexOf("\non:", StringComparison.Ordinal)..release.IndexOf("\npermissions:", StringComparison.Ordinal)];
         StringAssert.Contains(trigger, "pull_request:");
         StringAssert.Contains(trigger, "branches: [release]");
+        StringAssert.Contains(trigger, "types: [closed]", "opening or updating the pull request starts no second run");
         Assert.IsFalse(trigger.Contains("push:", StringComparison.Ordinal), "a push never builds a release");
         Assert.IsFalse(trigger.Contains("workflow_dispatch", StringComparison.Ordinal));
 
         var check = Jobs(release)["check"];
+        StringAssert.Contains(check, "if: github.event.pull_request.merged", "closing without merging skips every job");
         StringAssert.Contains(check, "\"$HEAD_REF\" != \"development\"", "pull requests from other branches fail");
+    }
+
+    [TestMethod]
+    public void OneRunPerRelease_BuildsTheMergedCommit()
+    {
+        var release = Read("release.yml");
+
+        StringAssert.Contains(release, "cancel-in-progress: false", "a started release is never cancelled halfway");
+        Assert.IsFalse(release.Contains("--draft", StringComparison.Ordinal), "no draft waiting for a second run");
+        Assert.IsFalse(release.Contains("keynova-build:", StringComparison.Ordinal));
+
+        foreach (var (name, body) in Jobs(release))
+        {
+            var checkouts = body.Split("actions/checkout@").Length - 1;
+            var merged = body.Split("ref: ${{ github.event.pull_request.merge_commit_sha }}").Length - 1;
+            Assert.AreEqual(checkouts, name == "test" ? merged - 1 : merged, $"{name} builds the commit that was merged");
+        }
+
+        StringAssert.Contains(Jobs(release)["test"], "ref: ${{ github.event.pull_request.merge_commit_sha }}", "the tests too");
     }
 
     [TestMethod]
@@ -38,24 +60,27 @@ public sealed partial class ReleaseWorkflowTests
         {
             StringAssert.Contains(body, "needs: [check, test]", name);
         }
-
-        StringAssert.Contains(jobs["draft"], "needs: [check, package-windows, package-linux, package-macos]");
-        StringAssert.Contains(jobs["draft"], "--draft");
     }
 
     [TestMethod]
-    public void OnlyMergingPublishes()
+    public void TheReleaseIsPublishedOnlyWithEveryPackage()
     {
         var jobs = Jobs(Read("release.yml"));
 
-        foreach (var (name, body) in jobs.Where(j => j.Key != "publish"))
-        {
-            Assert.IsFalse(body.Contains("--draft=false", StringComparison.Ordinal), name);
-        }
+        StringAssert.Contains(jobs["publish"], "needs: [check, package-windows, package-linux, package-macos]");
+        StringAssert.Contains(jobs["publish"], "--target \"$MERGE_SHA\"", "the tag is the merged commit");
+        StringAssert.Contains(jobs["publish"], "is already released", "a version is released once");
+    }
 
-        StringAssert.Contains(jobs["publish"], "github.event.pull_request.merged");
-        StringAssert.Contains(jobs["publish"], "keynova-build: $HEAD_SHA", "only a draft built from the merged commit is published");
-        StringAssert.Contains(jobs["draft"], "keynova-build: $HEAD_SHA");
+    [TestMethod]
+    public void BothMacBuilds_ShareOneRunner()
+    {
+        // macOS runners are the scarcest on GitHub: a job that waits too long for one fails without starting.
+        var mac = Jobs(Read("release.yml"))["package-macos"];
+
+        Assert.IsFalse(mac.Contains("matrix", StringComparison.Ordinal));
+        StringAssert.Contains(mac, "for RID in osx-arm64 osx-x64; do");
+        StringAssert.Contains(mac, "codesign --verify --deep --strict", "each app is verified");
     }
 
     [TestMethod]
@@ -63,7 +88,8 @@ public sealed partial class ReleaseWorkflowTests
     {
         var ci = Read("ci.yml");
 
-        StringAssert.Contains(ci, "\n  workflow_call:\n");
+        StringAssert.Contains(ci, "\n  workflow_call:\n    inputs:\n      ref:\n");
+        StringAssert.Contains(ci, "ref: ${{ inputs.ref }}", "it tests the commit it is given");
         StringAssert.Contains(ci, "branches-ignore: [release]", "release pull requests are tested once, by the release workflow");
         Assert.IsFalse(Jobs(ci).Keys.Any(k => k.StartsWith("publish", StringComparison.Ordinal)), "packaging belongs to the release workflow");
     }
