@@ -145,16 +145,16 @@ public sealed class InstanceRequestHandler(
             return InstanceReply.Fail(command.UnavailableReason ?? $"'{command.Title}' is not available on this platform yet.");
         }
 
-        if (command is IListCommand || command.Confirmation is not null)
+        if (command is IListCommand or IDetailCommand or IFormCommand || command.Confirmation is not null)
         {
-            // Lists are shown in the launcher; anything that needs confirmation is never run blind.
+            // Lists, pages and forms are shown in the launcher; anything that needs confirmation is never run blind.
             if (presenter is null)
             {
                 return InstanceReply.Fail($"'{command.Title}' can only be used from the launcher.");
             }
 
             presenter.Present(command);
-            return new InstanceReply(true, command is IListCommand
+            return new InstanceReply(true, command.Confirmation is null
                 ? $"Opened {command.Title} in the launcher."
                 : $"Confirm {command.Title} in the launcher.");
         }

@@ -116,6 +116,15 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     public ActionPanelViewModel ActionPanel { get; } = new();
 
+    /// <summary>A command's detail page (or a list item's details), over the results.</summary>
+    public DetailViewModel Detail { get; } = new();
+
+    /// <summary>A command's form, over the results.</summary>
+    public FormViewModel Form { get; } = new();
+
+    /// <summary>A page or form covers the results.</summary>
+    public bool IsPageOpen => Detail.IsOpen || Form.IsOpen;
+
     public ShortcutRecorderViewModel Recorder { get; }
 
     public AliasEditorViewModel AliasEditor { get; }
@@ -236,6 +245,11 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         AliasEditor.Cancel();
         Confirmation.Cancel();
         CloseActionPanel();
+        if (IsPageOpen)
+        {
+            ClosePage();
+        }
+
         ExitList();
     }
 
@@ -282,6 +296,12 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (Form.IsOpen || Detail.IsOpen)
+        {
+            ClosePage();
+            return;
+        }
+
         if (IsInList)
         {
             ExitList();
@@ -295,6 +315,11 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     public void EnterList(IListCommand list)
     {
         CloseActionPanel();
+        if (IsPageOpen)
+        {
+            ClosePage();
+        }
+
         if (ActiveList is { } previous && !ReferenceEquals(previous, list))
         {
             ExitList();
@@ -342,6 +367,18 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         if (command is IListCommand list)
         {
             EnterList(list);
+            return;
+        }
+
+        if (command is IDetailCommand detail)
+        {
+            _ = OpenDetailAsync(detail);
+            return;
+        }
+
+        if (command is IFormCommand form)
+        {
+            OpenForm(form);
             return;
         }
 
@@ -491,7 +528,15 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     private void UpdateAnnouncement()
     {
         string text;
-        if (IsActionPanelOpen)
+        if (Form.IsOpen && !IsActionPanelOpen)
+        {
+            text = $"{Form.Title}, form with {Form.Fields.Count} fields. Enter submits, Escape cancels.";
+        }
+        else if (Detail.IsOpen && !IsActionPanelOpen)
+        {
+            text = Detail.IsLoading ? $"Loading {Detail.Title}" : string.Join(". ", new[] { Detail.Title, Detail.Text.Length > 300 ? Detail.Text[..300] : Detail.Text }.Where(t => t.Length > 0));
+        }
+        else if (IsActionPanelOpen)
         {
             var rows = ActionPanel.Rows;
             var index = ActionPanel.SelectedIndex;
@@ -524,6 +569,12 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     /// <summary>Enter runs the primary action; Ctrl/Cmd + Enter the secondary one.</summary>
     public Task ExecuteSelectedAsync(bool secondary = false)
     {
+        if (Detail.IsOpen)
+        {
+            var detailActions = DetailActions();
+            return detailActions.Count > 0 ? ExecuteAsync(detailActions[secondary && detailActions.Count > 1 ? 1 : 0]) : Task.CompletedTask;
+        }
+
         if (SelectedRow is not { } row)
         {
             return Task.CompletedTask;
@@ -548,6 +599,23 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     public void OpenActionPanel()
     {
+        if (Form.IsOpen)
+        {
+            return;
+        }
+
+        if (Detail.IsOpen)
+        {
+            if (Detail.Actions.Count == 0)
+            {
+                return;
+            }
+
+            ActionPanel.Load(Detail.Title, DetailActions());
+            IsActionPanelOpen = true;
+            return;
+        }
+
         if (SelectedRow is not { } row)
         {
             return;
@@ -555,6 +623,147 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
         ActionPanel.Load(row.Title, GetActions(row.Item));
         IsActionPanelOpen = true;
+    }
+
+    /// <summary>Opens a detail command's page and loads it off the UI thread.</summary>
+    public async Task OpenDetailAsync(IDetailCommand command)
+    {
+        CloseActionPanel();
+        Form.Close();
+        Detail.BeginLoading(command.Title);
+        OnPageChanged();
+        try
+        {
+            var view = await Task.Run(() => command.LoadAsync(CancellationToken.None).AsTask()).ConfigureAwait(false);
+            RunOnUi(() =>
+            {
+                if (Detail.IsOpen)
+                {
+                    Detail.Show(view);
+                    OnPageChanged();
+                }
+            });
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogWarning(ex, "Loading {Command} failed", command.Id);
+            RunOnUi(() => Detail.Fail(ex.Message));
+        }
+    }
+
+    /// <summary>Shows a list item's details.</summary>
+    public void ShowDetail(DetailView view)
+    {
+        CloseActionPanel();
+        Form.Close();
+        Detail.Show(view);
+        OnPageChanged();
+    }
+
+    public void OpenForm(IFormCommand command)
+    {
+        CloseActionPanel();
+        Detail.Close();
+        Form.Open(command);
+        OnPageChanged();
+    }
+
+    /// <summary>Closes the page or form and returns to the results.</summary>
+    public void ClosePage()
+    {
+        Detail.Close();
+        Form.Close();
+        OnPageChanged();
+    }
+
+    /// <summary>Checks the form, runs the command, and closes the form when it succeeded.</summary>
+    public async Task SubmitFormAsync()
+    {
+        if (Form is not { IsOpen: true, Command: { } command } || Form.IsSubmitting)
+        {
+            return;
+        }
+
+        var values = Form.Values();
+        if (command.Form.Validate(values) is { } problem)
+        {
+            Form.Error = problem;
+            return;
+        }
+
+        Form.IsSubmitting = true;
+        Form.Error = null;
+        CommandResult result;
+        try
+        {
+            result = await command.SubmitAsync(values, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogWarning(ex, "Submitting {Command} failed", command.Id);
+            result = CommandResult.Failed(ex.Message);
+        }
+
+        RunOnUi(() =>
+        {
+            Form.IsSubmitting = false;
+            if (result.Status == CommandStatus.Failed)
+            {
+                Form.Error = result.Message ?? "Something went wrong.";
+                return;
+            }
+
+            ClosePage();
+            if (result.Status == CommandStatus.Cancelled)
+            {
+                return;
+            }
+
+            if (result.Query is { } query)
+            {
+                ExitList();
+                Query = query;
+                FocusRequested?.Invoke(this, EventArgs.Empty);
+            }
+            else if (command.HidesLauncher && _settings.Current.General.HideAfterExecute)
+            {
+                HideRequested?.Invoke(this, EventArgs.Empty);
+            }
+            else if (!string.IsNullOrEmpty(result.Message))
+            {
+                ShowNotice(result.Message, NoticeKind.Success);
+            }
+        });
+    }
+
+    private IReadOnlyList<ResultAction> DetailActions() =>
+        Detail.Actions.Select((a, i) => new ResultAction(
+            a.Id,
+            a.Title,
+            a.IconKey,
+            async ct => ActionOutcome.From(await a.Execute(ct).ConfigureAwait(false)),
+            a.HidesLauncher || a.AlwaysHidesLauncher,
+            i == 0 ? ActionService.PrimaryShortcut : null,
+            a.AlwaysHidesLauncher)).ToList();
+
+    private void OnPageChanged()
+    {
+        OnPropertyChanged(nameof(IsPageOpen));
+        if (Detail.IsOpen)
+        {
+            PrimaryActionTitle = Detail.Actions.FirstOrDefault()?.Title ?? string.Empty;
+        }
+        else if (Form.IsOpen)
+        {
+            PrimaryActionTitle = Form.SubmitLabel;
+        }
+        else
+        {
+            PrimaryActionTitle = SelectedRow is { } row ? PrimaryTitle(row.Item) : string.Empty;
+        }
+
+        UpdateAnnouncement();
+        FocusRequested?.Invoke(this, EventArgs.Empty);
     }
 
     public void CloseActionPanel() => IsActionPanelOpen = false;
@@ -606,6 +815,20 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
                 HidesLauncher = false,
             };
         }
+        else if (item.Payload is IDetailCommand or IFormCommand && actions.Count > 0)
+        {
+            var command = (IKeynovaCommand)item.Payload;
+            actions[0] = actions[0] with
+            {
+                Title = "Open Command",
+                Execute = _ =>
+                {
+                    RunOnUi(() => Run(command));
+                    return Task.FromResult(ActionOutcome.Done);
+                },
+                HidesLauncher = false,
+            };
+        }
         else if (item.Payload is IKeynovaCommand { Confirmation: { } confirmation } && actions.Count > 0)
         {
             // Never run straight away: Enter, the action panel and the command line all ask first.
@@ -624,6 +847,15 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
                 },
                 HidesLauncher = false,
             };
+        }
+
+        if (item.Payload is ListItem { Detail: { } details })
+        {
+            actions.Add(new ResultAction("show-details", "Show Details", "info", _ =>
+            {
+                RunOnUi(() => ShowDetail(details));
+                return Task.FromResult(ActionOutcome.Done);
+            }, HidesLauncher: false));
         }
 
         if (item.Kind == SearchItemKind.Result)

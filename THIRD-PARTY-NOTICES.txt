@@ -17,6 +17,8 @@ ShimSkiaSharp (Linux SVG icons)                     MIT       https://github.com
 Svg.Custom (fork of SVG.NET)                        MS-PL     https://github.com/wieslawsoltes/Svg.Skia, https://github.com/svg-net/SVG
 ExCSS                                               MIT       https://github.com/TylerBrinks/ExCSS
 SkiaSharp (also used by Avalonia; macOS icons)     MIT       https://github.com/mono/SkiaSharp
+Night Owl colours (bundled Themes extension)        MIT       https://github.com/sdras/night-owl-vscode-theme
+Catppuccin palette (bundled Themes extension)       MIT       https://github.com/catppuccin/catppuccin
 
 Tests only
 ----------

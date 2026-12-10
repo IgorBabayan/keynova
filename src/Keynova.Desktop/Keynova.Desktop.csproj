@@ -18,6 +18,7 @@
     <ProjectReference Include="..\Keynova.Infrastructure\Keynova.Infrastructure.csproj" />
     <ProjectReference Include="..\Keynova.Presentation\Keynova.Presentation.csproj" />
     <ProjectReference Include="..\Keynova.Extensions.BuiltIn\Keynova.Extensions.BuiltIn.csproj" />
+    <ProjectReference Include="..\Keynova.Extensions.Hosting\Keynova.Extensions.Hosting.csproj" />
     <ProjectReference Include="..\Keynova.Platform.Abstractions\Keynova.Platform.Abstractions.csproj" />
     <ProjectReference Include="..\Keynova.Platform.Windows\Keynova.Platform.Windows.csproj" />
     <ProjectReference Include="..\Keynova.Platform.Linux\Keynova.Platform.Linux.csproj" />
@@ -28,6 +29,10 @@
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Serilog.Extensions.Hosting" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Extensions that ship with Keynova (declarative: no code runs). -->
+    <Content Include="extensions\**\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Keynova.IntegrationTests" />

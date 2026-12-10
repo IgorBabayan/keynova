@@ -116,6 +116,8 @@ public sealed record KeynovaSettings
 
     public UpdateSettings Updates { get; set; } = new();
 
+    public ExtensionSettings Extensions { get; set; } = new();
+
     /// <summary>Clamps out-of-range values and fills missing sections, e.g. after hand-editing.</summary>
     public KeynovaSettings Normalize() => this with
     {
@@ -125,6 +127,7 @@ public sealed record KeynovaSettings
         ClipboardHistory = (ClipboardHistory ?? new ClipboardHistorySettings()).Normalize(),
         Diagnostics = (Diagnostics ?? new DiagnosticsSettings()).Normalize(),
         Updates = Updates ?? new UpdateSettings(),
+        Extensions = (Extensions ?? new ExtensionSettings()).Normalize(),
         SchemaVersion = CurrentSchemaVersion,
         General = General ?? new GeneralSettings(),
         Appearance = (Appearance ?? new AppearanceSettings()).Normalize(),
@@ -221,6 +224,12 @@ public sealed record AppearanceSettings
 
     public bool ShowInTaskbar { get; set; }
 
+    /// <summary>Colour scheme for the dark theme: an extension theme's identifier, or null for Keynova's own.</summary>
+    public string? DarkScheme { get; set; }
+
+    /// <summary>Colour scheme for the light theme: an extension theme's identifier, or null for Keynova's own.</summary>
+    public string? LightScheme { get; set; }
+
     /// <summary>The scale <see cref="Size"/> stands for.</summary>
     public double Scale => Size switch
     {
@@ -242,6 +251,8 @@ public sealed record AppearanceSettings
         MaxWindowHeight = Clamp(MaxWindowHeight, MinHeight, MaxHeight, 520),
         VerticalOffset = Clamp(VerticalOffset, 0, 0.6, 0.18),
         Opacity = Clamp(Opacity, 0.6, 1.0, 1.0),
+        DarkScheme = string.IsNullOrWhiteSpace(DarkScheme) ? null : DarkScheme.Trim(),
+        LightScheme = string.IsNullOrWhiteSpace(LightScheme) ? null : LightScheme.Trim(),
     };
 
     private static double Clamp(double value, double min, double max, double fallback) =>
@@ -303,4 +314,39 @@ public sealed record UpdateSettings
 {
     /// <summary>Off by default: Keynova makes no network requests unless asked to.</summary>
     public bool CheckAutomatically { get; set; }
+}
+
+/// <summary>Installed extensions: which are turned off, and what the user approved for those that run code.</summary>
+public sealed record ExtensionSettings
+{
+    /// <summary>Extension identifiers turned off in Settings → Extensions.</summary>
+    public IReadOnlyList<string> Disabled { get; set; } = [];
+
+    /// <summary>
+    /// Extension identifier → the approval fingerprint (version and permissions) the user allowed. A code extension
+    /// runs only while its manifest still matches, so an update that asks for more must be approved again.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Approvals { get; set; } = new Dictionary<string, string>();
+
+    public ExtensionSettings Normalize() => this with
+    {
+        Disabled = (Disabled ?? []).Where(d => !string.IsNullOrWhiteSpace(d)).Distinct(StringComparer.Ordinal).ToArray(),
+        Approvals = (Approvals ?? new Dictionary<string, string>())
+            .Where(p => !string.IsNullOrWhiteSpace(p.Key) && !string.IsNullOrEmpty(p.Value))
+            .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal),
+    };
+}
+
+/// <summary>
+/// A colour scheme from an extension: token name (WindowBackground, PrimaryText, Accent…) to colour. Tokens it leaves
+/// out keep Keynova's own value for the scheme's base theme.
+/// </summary>
+public sealed record ColorScheme(string Id, string Name, bool IsDark, IReadOnlyDictionary<string, uint> Colors, string ExtensionName);
+
+/// <summary>Colour schemes contributed by enabled extensions.</summary>
+public interface IColorSchemeProvider
+{
+    event EventHandler? Changed;
+
+    IReadOnlyList<ColorScheme> Schemes { get; }
 }

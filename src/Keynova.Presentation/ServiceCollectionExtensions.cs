@@ -47,7 +47,9 @@ public static class ServiceCollectionExtensions
             sp.GetService<Keynova.Application.Storage.IUsageStore>(),
             sp.GetService<Keynova.Application.Storage.IAliasStore>(),
             sp.GetService<Keynova.Application.Search.InlineResultService>(),
-            sp.GetService<Keynova.Application.Updates.UpdateService>()));
+            sp.GetService<Keynova.Application.Updates.UpdateService>(),
+            sp.GetService<Keynova.Application.Extensions.IExtensionManager>(),
+            sp.GetService<Keynova.Application.Settings.IColorSchemeProvider>()));
         services.AddSingleton<SettingsWindowController>();
         services.AddSingleton<ISettingsWindow>(sp => sp.GetRequiredService<SettingsWindowController>());
         services.AddSingleton<ILauncherController>(sp => sp.GetRequiredService<LauncherController>());

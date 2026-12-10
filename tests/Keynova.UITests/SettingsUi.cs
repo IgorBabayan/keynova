@@ -83,12 +83,17 @@ internal sealed class SettingsUi : IDisposable
                 new FakeCommand("keynova.quit", "Quit Keynova", "power"),
             ]),
             Usage,
-            Aliases);
+            Aliases,
+            extensions: Extensions,
+            schemes: Extensions);
         Window = new SettingsWindow(ViewModel);
         Window.Closed += (_, _) => _closed = true;
         Window.Show();
         LauncherUi.Pump();
     }
+
+    /// <summary>The bundled Themes extension and a third-party one that still needs approval.</summary>
+    public FakeExtensions Extensions { get; } = new();
 
     public FakeDiscoveryService Discovery { get; } = new();
 
@@ -143,5 +148,44 @@ internal sealed class SettingsUi : IDisposable
         LauncherHotkey.Dispose();
         Catalog.Dispose();
         LauncherUi.Pump();
+    }
+}
+
+/// <summary>Extensions as Settings sees them, without running anything.</summary>
+internal sealed class FakeExtensions : Keynova.Application.Extensions.IExtensionManager, Keynova.Application.Settings.IColorSchemeProvider
+{
+    public event EventHandler? Changed;
+
+    public List<(string Id, bool Enabled)> Toggles { get; } = [];
+
+    public IReadOnlyList<Keynova.Application.Extensions.ExtensionInfo> Extensions { get; set; } =
+    [
+        new("keynova.themes", "Themes", "1.0.0", "Night Owl and Catppuccin colour schemes for the launcher and Settings.", "Keynova", true, false, [],
+            ["Themes: Night Owl, Light Owl, Catppuccin Mocha, Catppuccin Latte"], Keynova.Application.Extensions.ExtensionState.Enabled, null),
+        new("com.example.weather", "Weather", "0.3.1", "Forecasts in the launcher.", "Example Co.", false, true, ["Copy text to the clipboard", "Open web links in your browser"],
+            ["2 commands"], Keynova.Application.Extensions.ExtensionState.NeedsApproval, null),
+    ];
+
+    public IReadOnlyList<Keynova.Application.Settings.ColorScheme> Schemes { get; } =
+    [
+        new("keynova.themes/night-owl", "Night Owl", true, new Dictionary<string, uint> { ["WindowBackground"] = 0xFF011627, ["PrimaryText"] = 0xFFD6DEEB, ["Accent"] = 0xFF82AAFF }, "Themes"),
+        new("keynova.themes/catppuccin-latte", "Catppuccin Latte", false, new Dictionary<string, uint> { ["WindowBackground"] = 0xFFEFF1F5, ["PrimaryText"] = 0xFF4C4F69 }, "Themes"),
+    ];
+
+    public Task SetEnabledAsync(string id, bool enabled, CancellationToken cancellationToken = default)
+    {
+        Toggles.Add((id, enabled));
+        Extensions = Extensions.Select(e => e.Id == id ? e with { State = enabled ? Keynova.Application.Extensions.ExtensionState.Enabled : Keynova.Application.Extensions.ExtensionState.Disabled } : e).ToArray();
+        Changed?.Invoke(this, EventArgs.Empty);
+        return Task.CompletedTask;
+    }
+
+    public Task<string?> InstallAsync(string sourceDirectory, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+
+    public Task UninstallAsync(string id, CancellationToken cancellationToken = default)
+    {
+        Extensions = Extensions.Where(e => e.Id != id).ToArray();
+        Changed?.Invoke(this, EventArgs.Empty);
+        return Task.CompletedTask;
     }
 }

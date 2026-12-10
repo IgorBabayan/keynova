@@ -343,3 +343,60 @@ internal sealed class FakeListCommand(string id = "test.list", string title = "T
         Actions = [new Keynova.Extensions.Abstractions.ItemAction("run", "Use " + itemTitle, "file", _ => Task.FromResult(CommandResult.Done), false)],
     };
 }
+
+internal sealed class FakeDetailCommand(DetailView view) : IDetailCommand
+{
+    public string Id => "test.detail";
+
+    public string Title => "Release Notes";
+
+    public string? Subtitle => "Test";
+
+    public IReadOnlyList<string> Keywords => [];
+
+    public string IconKey => "document";
+
+    public bool HidesLauncher => false;
+
+    public Exception? Failure { get; set; }
+
+    public Task<CommandResult> ExecuteAsync(CancellationToken cancellationToken) => Task.FromResult(CommandResult.Done);
+
+    public ValueTask<DetailView> LoadAsync(CancellationToken cancellationToken) =>
+        Failure is { } failure ? ValueTask.FromException<DetailView>(failure) : ValueTask.FromResult(view);
+}
+
+internal sealed class FakeFormCommand(bool hidesLauncher = false) : IFormCommand
+{
+    public string Id => "test.form";
+
+    public string Title => "New Note";
+
+    public string? Subtitle => "Test";
+
+    public IReadOnlyList<string> Keywords => [];
+
+    public string IconKey => "document";
+
+    public bool HidesLauncher => hidesLauncher;
+
+    public CommandResult Result { get; set; } = CommandResult.Success("Note saved.");
+
+    public List<IReadOnlyDictionary<string, string>> Submissions { get; } = [];
+
+    public FormView Form { get; } = new("New Note",
+    [
+        new FormField { Id = "title", Label = "Title", Required = true, Placeholder = "What's it about?" },
+        new FormField { Id = "body", Label = "Text", Kind = FormFieldKind.MultilineText },
+        new FormField { Id = "priority", Label = "Priority", Kind = FormFieldKind.Dropdown, DefaultValue = "low", Options = [new FormOption("low", "Low"), new FormOption("high", "High")] },
+        new FormField { Id = "pinned", Label = "Pin to the top", Kind = FormFieldKind.Checkbox, Info = "Pinned notes come first." },
+    ], "Save Note");
+
+    public Task<CommandResult> ExecuteAsync(CancellationToken cancellationToken) => Task.FromResult(CommandResult.Done);
+
+    public Task<CommandResult> SubmitAsync(IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken)
+    {
+        Submissions.Add(values);
+        return Task.FromResult(Result);
+    }
+}

@@ -167,6 +167,8 @@
 
   <!-- Segmented control: a ListBox of icon + label options on a darker track -->
   <Style Selector="ListBox.segmented">
+    <!-- Every option is always visible; selecting one must not scroll the page it's on. -->
+    <Setter Property="AutoScrollToSelectedItem" Value="False" />
     <Setter Property="Background" Value="{DynamicResource SegmentBackgroundBrush}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="10" />
@@ -214,6 +216,8 @@
 
   <!-- Accent colour swatches -->
   <Style Selector="ListBox.swatches">
+    <!-- Every option is always visible; selecting one must not scroll the page it's on. -->
+    <Setter Property="AutoScrollToSelectedItem" Value="False" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -465,6 +469,38 @@
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
     <Setter Property="Margin" Value="14,10,14,6" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <!-- Detail pages and forms over the results -->
+  <Style Selector="Border.page">
+    <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
+  </Style>
+  <Style Selector="TextBlock.page-title">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Margin" Value="20,14,20,10" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="SelectableTextBlock.page-text">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="LineHeight" Value="21" />
+  </Style>
+  <Style Selector="SelectableTextBlock.page-text.mono">
+    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace" />
+    <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />
+  </Style>
+  <Style Selector="TextBlock.page-error">
+    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+  </Style>
+  <Style Selector="Border.page-metadata">
+    <Setter Property="Width" Value="220" />
+    <Setter Property="Padding" Value="16,0,20,16" />
+    <Setter Property="BorderThickness" Value="1,0,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+  </Style>
+  <Style Selector="TextBlock.metadata-label">
+    <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
 
   <!-- Thin, unobtrusive scrollbars -->

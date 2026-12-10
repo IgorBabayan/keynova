@@ -24,6 +24,13 @@ public readonly record struct ActionOutcome(ActionStatus Status, string? Message
     public static ActionOutcome Cancelled { get; } = new(ActionStatus.Cancelled);
 
     public static ActionOutcome Failed(string message) => new(ActionStatus.Failed, message);
+
+    public static ActionOutcome From(CommandResult result) => result.Status switch
+    {
+        CommandStatus.Success => new ActionOutcome(ActionStatus.Success, result.Message, result.Query),
+        CommandStatus.Cancelled => Cancelled,
+        _ => Failed(result.Message ?? "The command failed."),
+    };
 }
 
 /// <summary>An action from the contextual action panel. The first action of a list is the primary one.</summary>
@@ -212,10 +219,5 @@ public sealed class ActionService(
         _ => ActionOutcome.Failed(result.Error ?? "The application could not be started."),
     };
 
-    private static ActionOutcome ToOutcome(CommandResult result) => result.Status switch
-    {
-        CommandStatus.Success => new ActionOutcome(ActionStatus.Success, result.Message, result.Query),
-        CommandStatus.Cancelled => ActionOutcome.Cancelled,
-        _ => ActionOutcome.Failed(result.Message ?? "The command failed."),
-    };
+    private static ActionOutcome ToOutcome(CommandResult result) => ActionOutcome.From(result);
 }

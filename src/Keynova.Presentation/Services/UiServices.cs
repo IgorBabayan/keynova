@@ -159,9 +159,10 @@ public sealed class DesktopAppLifetime : IAppLifetime
 /// the theme follows the system) swaps every colour token for a high-contrast set: the system's own contrast-theme
 /// colours on Windows, white on black elsewhere.
 /// </summary>
-public sealed class ThemeController(ISettingsService settings, IUiDispatcher ui, ISystemPreferences? preferences = null)
+public sealed class ThemeController(ISettingsService settings, IUiDispatcher ui, ISystemPreferences? preferences = null, IColorSchemeProvider? schemes = null)
 {
     private Avalonia.Application? _application;
+    private bool _lentFluentAccent;
     private bool _systemHighContrast;
     private HighContrastPalette? _palette;
     private int _refreshing;
@@ -201,15 +202,20 @@ public sealed class ThemeController(ISettingsService settings, IUiDispatcher ui,
         {
             platform.ColorValuesChanged += (_, _) => ui.Post(() =>
             {
-                // "System accent colour" and contrast themes follow the OS when the user changes them there.
+                // "System accent colour", dark/light and contrast themes follow the OS when the user changes them there.
                 if (settings.Current.Appearance.Accent == AccentColor.System)
                 {
                     ApplyAccent(application, AccentColor.System);
-                    Apply();
                 }
 
+                Apply();
                 Refresh();
             });
+        }
+
+        if (schemes is not null)
+        {
+            schemes.Changed += (_, _) => ui.Post(Apply);
         }
 
         // The platform service may need a moment (GNOME's setting is read by a helper), so it's read off the UI thread.
@@ -255,19 +261,59 @@ public sealed class ThemeController(ISettingsService settings, IUiDispatcher ui,
             return;
         }
 
-        var variant = Resolve(settings.Current.Appearance.Theme, _systemHighContrast, _palette);
+        var appearance = settings.Current.Appearance;
+        var variant = Resolve(appearance.Theme, _systemHighContrast, _palette);
+        var lends = false;
         if (variant == KeynovaThemes.HighContrastDark || variant == KeynovaThemes.HighContrastLight)
         {
             HighContrastTheme.Install(application, variant, _palette ?? HighContrastTheme.DefaultPalette);
+            lends = true;
         }
-        else if (application.RequestedThemeVariant == KeynovaThemes.HighContrastDark || application.RequestedThemeVariant == KeynovaThemes.HighContrastLight)
+        else if (ChooseScheme(appearance, PlatformIsDark(application), schemes?.Schemes ?? []) is { } scheme)
         {
-            // Leaving high contrast: Fluent's palettes get the chosen accent back.
-            ApplyAccent(application, settings.Current.Appearance.Accent);
+            variant = SchemeTheme.VariantFor(scheme);
+            if (_lentFluentAccent)
+            {
+                ApplyAccent(application, appearance.Accent);
+            }
+
+            SchemeTheme.Install(application, variant, scheme);
+            lends = scheme.Colors.ContainsKey("Accent");
         }
 
+        if (!lends && _lentFluentAccent)
+        {
+            // Leaving high contrast or a scheme with its own accent: Fluent's palettes get the chosen accent back.
+            ApplyAccent(application, appearance.Accent);
+        }
+
+        _lentFluentAccent = lends;
         application.RequestedThemeVariant = variant;
     }
+
+    /// <summary>
+    /// The extension colour scheme to show, if any: the one chosen for the dark or light theme, whichever is in use
+    /// (the system's, when the theme follows it). High contrast never gets a scheme.
+    /// </summary>
+    public static ColorScheme? ChooseScheme(AppearanceSettings appearance, bool systemIsDark, IReadOnlyList<ColorScheme> available)
+    {
+        var dark = appearance.Theme switch
+        {
+            ThemeMode.Dark => true,
+            ThemeMode.Light => false,
+            ThemeMode.System => systemIsDark,
+            _ => (bool?)null,
+        };
+        if (dark is not { } isDark || (isDark ? appearance.DarkScheme : appearance.LightScheme) is not { } id)
+        {
+            return null;
+        }
+
+        return available.FirstOrDefault(s => s.Id == id && s.IsDark == isDark);
+    }
+
+    private static bool PlatformIsDark(Avalonia.Application application) =>
+        application.PlatformSettings?.GetColorValues().ThemeVariant == Avalonia.Platform.PlatformThemeVariant.Dark;
 
     private static bool PlatformAsksForHighContrast(Avalonia.Application application) =>
         application.PlatformSettings?.GetColorValues().ContrastPreference == Avalonia.Platform.ColorContrastPreference.High;

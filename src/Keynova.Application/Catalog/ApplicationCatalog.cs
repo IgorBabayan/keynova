@@ -67,6 +67,7 @@ public sealed class ApplicationCatalog : IDisposable
         _settings.Changed += OnSettingsChanged;
         _usage.Changed += OnStoreChanged;
         _aliases.Changed += OnStoreChanged;
+        _commands.Changed += OnStoreChanged;
         foreach (var source in _sources)
         {
             source.Changed += OnStoreChanged;
@@ -184,6 +185,7 @@ public sealed class ApplicationCatalog : IDisposable
         _settings.Changed -= OnSettingsChanged;
         _usage.Changed -= OnStoreChanged;
         _aliases.Changed -= OnStoreChanged;
+        _commands.Changed -= OnStoreChanged;
         foreach (var source in _sources)
         {
             source.Changed -= OnStoreChanged;

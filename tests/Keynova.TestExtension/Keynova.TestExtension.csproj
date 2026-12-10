@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A small extension program used by the integration tests: speaks Keynova's JSON-RPC protocol over stdio. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Not a test project: none of the shared test doubles. -->
+    <Compile Remove="..\Shared\*.cs" />
+  </ItemGroup>
+</Project>

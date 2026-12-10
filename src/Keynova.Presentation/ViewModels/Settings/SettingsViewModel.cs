@@ -59,6 +59,57 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private double _opacityPercent;
 
     private readonly Keynova.Application.Updates.UpdateService? _updates;
+    private readonly IColorSchemeProvider? _schemes;
+
+    /// <summary>Settings → Extensions → Installed.</summary>
+    public ExtensionsSettingsViewModel Extensions { get; }
+
+    /// <summary>"Keynova" plus the dark colour schemes extensions add.</summary>
+    public IReadOnlyList<Choice<string>> DarkSchemes => SchemeChoices(dark: true);
+
+    /// <summary>"Keynova" plus the light colour schemes extensions add.</summary>
+    public IReadOnlyList<Choice<string>> LightSchemes => SchemeChoices(dark: false);
+
+    public Choice<string> SelectedDarkScheme
+    {
+        get => DarkSchemes.FirstOrDefault(c => c.Value == (_settings.Current.Appearance.DarkScheme ?? string.Empty)) ?? DarkSchemes[0];
+        set
+        {
+            if (value is not null && value.Value != (_settings.Current.Appearance.DarkScheme ?? string.Empty))
+            {
+                Update(s => s with { Appearance = s.Appearance with { DarkScheme = value.Value.Length == 0 ? null : value.Value } });
+                OnPropertyChanged(nameof(AccentName));
+            }
+        }
+    }
+
+    public Choice<string> SelectedLightScheme
+    {
+        get => LightSchemes.FirstOrDefault(c => c.Value == (_settings.Current.Appearance.LightScheme ?? string.Empty)) ?? LightSchemes[0];
+        set
+        {
+            if (value is not null && value.Value != (_settings.Current.Appearance.LightScheme ?? string.Empty))
+            {
+                Update(s => s with { Appearance = s.Appearance with { LightScheme = value.Value.Length == 0 ? null : value.Value } });
+                OnPropertyChanged(nameof(AccentName));
+            }
+        }
+    }
+
+    private IReadOnlyList<Choice<string>> SchemeChoices(bool dark) =>
+    [
+        new(string.Empty, "Keynova", dark ? "moon" : "sun"),
+        .. (_schemes?.Schemes ?? []).Where(s => s.IsDark == dark).Select(s => new Choice<string>(s.Id, s.Name, "palette")),
+    ];
+
+    private void OnSchemesChanged(object? sender, EventArgs e) => RunOnUi(() =>
+    {
+        OnPropertyChanged(nameof(DarkSchemes));
+        OnPropertyChanged(nameof(LightSchemes));
+        OnPropertyChanged(nameof(SelectedDarkScheme));
+        OnPropertyChanged(nameof(SelectedLightScheme));
+        OnPropertyChanged(nameof(AccentName));
+    });
 
     public SettingsViewModel(
         ISettingsService settings,
@@ -75,9 +126,18 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IUsageStore? usage = null,
         IAliasStore? aliases = null,
         InlineResultService? inline = null,
-        Keynova.Application.Updates.UpdateService? updates = null)
+        Keynova.Application.Updates.UpdateService? updates = null,
+        Keynova.Application.Extensions.IExtensionManager? extensions = null,
+        IColorSchemeProvider? schemes = null)
     {
         _updates = updates;
+        _schemes = schemes;
+        if (schemes is not null)
+        {
+            schemes.Changed += OnSchemesChanged;
+        }
+
+        Extensions = new ExtensionsSettingsViewModel(extensions, ui, () => Shell, logger);
         if (updates is not null)
         {
             if (updates.Last is { } last)
@@ -431,7 +491,20 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string AccentName => AccentPalette.Name(_settings.Current.Appearance.Accent);
+    public string AccentName
+    {
+        get
+        {
+            var name = AccentPalette.Name(_settings.Current.Appearance.Accent);
+            var appearance = _settings.Current.Appearance;
+            var own = (_schemes?.Schemes ?? [])
+                .Where(s => (s.Id == appearance.DarkScheme && s.IsDark) || (s.Id == appearance.LightScheme && !s.IsDark))
+                .Where(s => s.Colors.ContainsKey("Accent"))
+                .Select(s => s.Name)
+                .ToArray();
+            return own.Length == 0 ? name : $"{name} · {string.Join(" and ", own)} {(own.Length == 1 ? "uses its" : "use their")} own";
+        }
+    }
 
     public IReadOnlyList<Choice<InterfaceSize>> Sizes { get; } =
     [
@@ -854,6 +927,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
 
         _settings.Changed -= OnSettingsChanged;
+        Extensions.Dispose();
+        if (_schemes is not null)
+        {
+            _schemes.Changed -= OnSchemesChanged;
+        }
+
         if (_updates is not null)
         {
             _updates.Changed -= OnUpdateChecked;

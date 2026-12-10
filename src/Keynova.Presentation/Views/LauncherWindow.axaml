@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Keynova.Presentation.ViewModels"
         xmlns:c="using:Keynova.Presentation.Controls"
+        xmlns:ext="using:Keynova.Extensions.Abstractions"
         x:Class="Keynova.Presentation.Views.LauncherWindow"
         x:DataType="vm:LauncherViewModel"
         Title="Keynova"
@@ -108,6 +109,75 @@
           <TextBlock Classes="state-title" Text="{Binding EmptyTitle}" />
           <TextBlock Classes="state-detail" Text="{Binding EmptyDetail}" />
         </StackPanel>
+
+        <!-- A command's detail page: covers the results; its actions are in the action panel. -->
+        <Border x:Name="DetailPanel" Classes="page" IsVisible="{Binding Detail.IsOpen}" Focusable="True"
+                AutomationProperties.Name="{Binding Detail.Title}">
+          <Grid RowDefinitions="Auto,*" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.ColumnSpan="2" Classes="page-title" Text="{Binding Detail.Title}" />
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="20,0,20,16" Spacing="8">
+                <TextBlock Classes="state-detail" Text="Loading…" IsVisible="{Binding Detail.IsLoading}" />
+                <TextBlock Classes="page-error" Text="{Binding Detail.Error}" IsVisible="{Binding Detail.HasError}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Assertive" />
+                <SelectableTextBlock x:Name="DetailText" Classes="page-text" Classes.mono="{Binding Detail.Monospace}"
+                                     Text="{Binding Detail.Text}" IsVisible="{Binding Detail.HasText}" TextWrapping="Wrap" />
+              </StackPanel>
+            </ScrollViewer>
+            <Border Grid.Row="1" Grid.Column="1" Classes="page-metadata" IsVisible="{Binding Detail.HasMetadata}">
+              <ItemsControl ItemsSource="{Binding Detail.Metadata}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="ext:DetailMetadata">
+                    <StackPanel Margin="0,0,0,10" Spacing="2">
+                      <TextBlock Classes="metadata-label" Text="{Binding Label}" />
+                      <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </Grid>
+        </Border>
+
+        <!-- A command's form: Enter submits, Escape cancels. -->
+        <Border x:Name="FormPanel" Classes="page" IsVisible="{Binding Form.IsOpen}" Focusable="True" AutomationProperties.Name="{Binding Form.Title}">
+          <Grid RowDefinitions="Auto,*">
+            <TextBlock Classes="page-title" Text="{Binding Form.Title}" />
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="20,0,20,16" Spacing="12">
+                <ItemsControl x:Name="FormFields" ItemsSource="{Binding Form.Fields}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FormFieldViewModel">
+                      <StackPanel Spacing="5">
+                        <TextBlock Classes="metadata-label" Text="{Binding Label}" IsVisible="{Binding !IsCheckbox}" />
+                        <TextBox Classes="field" Text="{Binding Value}" PlaceholderText="{Binding Placeholder}" MaxLength="{Binding MaxLength}"
+                                 IsVisible="{Binding IsText}" AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding Info}" />
+                        <TextBox Classes="field multiline" Text="{Binding Value}" PlaceholderText="{Binding Placeholder}" MaxLength="{Binding MaxLength}"
+                                 AcceptsReturn="True" TextWrapping="Wrap" Height="96" IsVisible="{Binding IsMultiline}"
+                                 AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding Info}" />
+                        <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" IsVisible="{Binding IsCheckbox}"
+                                  AutomationProperties.HelpText="{Binding Info}" />
+                        <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption}" HorizontalAlignment="Stretch"
+                                  PlaceholderText="{Binding Placeholder}" IsVisible="{Binding IsDropdown}"
+                                  AutomationProperties.Name="{Binding AccessibleName}" AutomationProperties.HelpText="{Binding Info}">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="ext:FormOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Classes="state-detail" Text="{Binding Info}" IsVisible="{Binding HasInfo}" TextWrapping="Wrap" HorizontalAlignment="Left" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="page-error" Text="{Binding Form.Error}" IsVisible="{Binding Form.HasError}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Assertive" />
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Border>
 
         <Border x:Name="ActionPanel"
                 Classes="action-panel"

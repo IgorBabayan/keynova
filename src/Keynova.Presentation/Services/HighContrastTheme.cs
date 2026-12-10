@@ -67,17 +67,25 @@ public static class HighContrastTheme
 
     /// <summary>
     /// Installs the tokens for <paramref name="variant"/> in the application's resources, and gives Fluent's own
-    /// controls (toggles, sliders) the highlight colour as their accent. Fluent only has Light and Dark palettes,
-    /// so the palette the variant inherits is the one changed; <see cref="ThemeController.ApplyAccent"/> restores it.
+    /// controls (toggles, sliders) the highlight colour as their accent.
     /// </summary>
     public static void Install(Avalonia.Application application, ThemeVariant variant, HighContrastPalette palette)
     {
         application.Resources.ThemeDictionaries[variant] = Build(palette);
+        LendFluentAccent(application, variant, Color.FromUInt32(palette.Highlight));
+    }
+
+    /// <summary>
+    /// Fluent only has Light and Dark palettes, so a custom variant's controls use the palette it inherits; that
+    /// palette's accent is set here, and <see cref="ThemeController.ApplyAccent"/> gives the chosen accent back.
+    /// </summary>
+    public static void LendFluentAccent(Avalonia.Application application, ThemeVariant variant, Color accent)
+    {
         if (variant.InheritVariant is ThemeVariant inherited
             && application.Styles.OfType<Avalonia.Themes.Fluent.FluentTheme>().FirstOrDefault() is { } fluent
             && fluent.Palettes.TryGetValue(inherited, out var fluentPalette))
         {
-            fluentPalette.Accent = Color.FromUInt32(palette.Highlight);
+            fluentPalette.Accent = accent;
         }
     }
 
@@ -98,5 +106,57 @@ public static class HighContrastTheme
         }
 
         return (0.2126 * Channel(color.R)) + (0.7152 * Channel(color.G)) + (0.0722 * Channel(color.B));
+    }
+}
+
+/// <summary>An extension's colour scheme as a theme variant on top of Keynova's dark or light theme.</summary>
+public static class SchemeTheme
+{
+    private static readonly Dictionary<string, ThemeVariant> Variants = new(StringComparer.Ordinal);
+
+    /// <summary>One variant per scheme, inheriting dark or light so every token it leaves out keeps Keynova's value.</summary>
+    public static ThemeVariant VariantFor(Keynova.Application.Settings.ColorScheme scheme)
+    {
+        lock (Variants)
+        {
+            var key = (scheme.IsDark ? "dark:" : "light:") + scheme.Id;
+            if (!Variants.TryGetValue(key, out var variant))
+            {
+                variant = new ThemeVariant("Scheme:" + key, scheme.IsDark ? ThemeVariant.Dark : ThemeVariant.Light);
+                Variants[key] = variant;
+            }
+
+            return variant;
+        }
+    }
+
+    public static bool IsScheme(ThemeVariant? variant) => variant?.Key is string key && key.StartsWith("Scheme:", StringComparison.Ordinal);
+
+    public static ResourceDictionary Build(Keynova.Application.Settings.ColorScheme scheme)
+    {
+        var dictionary = new ResourceDictionary();
+        foreach (var (token, value) in scheme.Colors)
+        {
+            var color = Color.FromUInt32(value);
+            dictionary[token + "Color"] = color;
+            dictionary[token + "Brush"] = new SolidColorBrush(color);
+        }
+
+        if (scheme.Colors.TryGetValue("WindowBackground", out var background))
+        {
+            // Same translucency as Keynova's own themes, for the blurred window.
+            dictionary["WindowBackgroundTranslucentBrush"] = new SolidColorBrush(Color.FromUInt32((background & 0x00FFFFFF) | (scheme.IsDark ? 0xD6000000u : 0xDE000000u)));
+        }
+
+        return dictionary;
+    }
+
+    public static void Install(Avalonia.Application application, ThemeVariant variant, Keynova.Application.Settings.ColorScheme scheme)
+    {
+        application.Resources.ThemeDictionaries[variant] = Build(scheme);
+        if (scheme.Colors.TryGetValue("Accent", out var accent))
+        {
+            HighContrastTheme.LendFluentAccent(application, variant, Color.FromUInt32(accent));
+        }
     }
 }

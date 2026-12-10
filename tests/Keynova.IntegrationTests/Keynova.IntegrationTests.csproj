@@ -7,6 +7,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Keynova.Desktop\Keynova.Desktop.csproj" />
+    <ProjectReference Include="..\..\src\Keynova.Extensions.Hosting\Keynova.Extensions.Hosting.csproj" />
+    <!-- Built alongside so the tests can run it as a real extension program. -->
+    <ProjectReference Include="..\Keynova.TestExtension\Keynova.TestExtension.csproj" />
     <ProjectReference Include="..\..\src\Keynova.Infrastructure\Keynova.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Keynova.Platform.Windows\Keynova.Platform.Windows.csproj" />
     <ProjectReference Include="..\..\src\Keynova.Platform.Linux\Keynova.Platform.Linux.csproj" />

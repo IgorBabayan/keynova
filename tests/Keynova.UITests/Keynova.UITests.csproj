@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Keynova.Presentation\Keynova.Presentation.csproj" />
     <ProjectReference Include="..\..\src\Keynova.Extensions.BuiltIn\Keynova.Extensions.BuiltIn.csproj" />
+    <ProjectReference Include="..\..\src\Keynova.Extensions.Hosting\Keynova.Extensions.Hosting.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />

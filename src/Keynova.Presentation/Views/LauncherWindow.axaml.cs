@@ -136,6 +136,34 @@ public partial class LauncherWindow : Window
             return;
         }
 
+        if (ViewModel?.IsActionPanelOpen != true && ViewModel?.Form.IsOpen == true)
+        {
+            // The first field of the form; its fields are created when the form opens.
+            var first = FormFields.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(e => e.Focusable && e.IsEffectivelyVisible && e is TextBox or CheckBox or ComboBox);
+            if (first is null)
+            {
+                // The fields are created on the next layout pass.
+                FormPanel.Focus(NavigationMethod.Pointer);
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    if (ViewModel?.Form.IsOpen == true && FormFields.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(e => e.Focusable && e.IsEffectivelyVisible && e is TextBox or CheckBox or ComboBox) is { } field)
+                    {
+                        field.Focus(NavigationMethod.Tab);
+                    }
+                }, Avalonia.Threading.DispatcherPriority.Loaded);
+                return;
+            }
+
+            first.Focus(NavigationMethod.Tab);
+            return;
+        }
+
+        if (ViewModel?.IsActionPanelOpen != true && ViewModel?.Detail.IsOpen == true)
+        {
+            DetailPanel.Focus(NavigationMethod.Pointer);
+            return;
+        }
+
         Control target = ViewModel?.IsActionPanelOpen == true ? ActionFilterBox : SearchBox;
         target.Focus(NavigationMethod.Pointer);
         if (ReferenceEquals(target, SearchBox))
@@ -201,6 +229,20 @@ public partial class LauncherWindow : Window
             return;
         }
 
+        if (vm.Form.IsOpen && !vm.IsActionPanelOpen)
+        {
+            // Fields take typing and Tab; Enter submits (Ctrl/Cmd + Enter in a multi-line field), Escape cancels.
+            var inMultiline = FocusManager?.GetFocusedElement() is TextBox { AcceptsReturn: true };
+            var inOpenDropdown = FocusManager?.GetFocusedElement() is ComboBox { IsDropDownOpen: true };
+            e.Handled = e.Key switch
+            {
+                Key.Escape when !inOpenDropdown => Do(vm.Escape),
+                Key.Enter when (mod || (!inMultiline && !inOpenDropdown)) => Do(() => _ = vm.SubmitFormAsync()),
+                _ => false,
+            };
+            return;
+        }
+
         if (vm.IsActionPanelOpen)
         {
             e.Handled = e.Key switch
@@ -209,6 +251,18 @@ public partial class LauncherWindow : Window
                 Key.Down => Do(() => vm.ActionPanel.Move(1)),
                 Key.Up => Do(() => vm.ActionPanel.Move(-1)),
                 Key.Enter => Do(() => _ = vm.ExecuteSelectedPanelActionAsync()),
+                _ => false,
+            };
+            return;
+        }
+
+        if (vm.Detail.IsOpen)
+        {
+            e.Handled = e.Key switch
+            {
+                Key.Escape => Do(vm.Escape),
+                Key.Enter => Do(() => _ = vm.ExecuteSelectedAsync(secondary: mod)),
+                Key.Back => Do(vm.ClosePage),
                 _ => false,
             };
             return;

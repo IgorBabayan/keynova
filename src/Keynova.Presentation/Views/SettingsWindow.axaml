@@ -223,6 +223,22 @@
             <Border Classes="row-divider" />
             <Grid Classes="setting" ColumnDefinitions="*,Auto">
               <StackPanel Classes="label">
+                <TextBlock Text="Dark colour scheme" />
+                <TextBlock Classes="detail" Text="Used whenever the theme is dark. More come with extensions." />
+              </StackPanel>
+              <ComboBox x:Name="DarkSchemeBox" Grid.Column="1" Width="260" ItemsSource="{Binding DarkSchemes}" SelectedItem="{Binding SelectedDarkScheme}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Light colour scheme" />
+                <TextBlock Classes="detail" Text="Used whenever the theme is light." />
+              </StackPanel>
+              <ComboBox x:Name="LightSchemeBox" Grid.Column="1" Width="260" ItemsSource="{Binding LightSchemes}" SelectedItem="{Binding SelectedLightScheme}" />
+            </Grid>
+            <Border Classes="row-divider" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
                 <TextBlock Text="Accent colour" />
                 <TextBlock Classes="detail" Text="{Binding AccentName}" />
               </StackPanel>
@@ -495,7 +511,58 @@
           <!-- Extensions -->
           <StackPanel x:Name="ExtensionsPage" IsVisible="{Binding IsExtensions}">
             <TextBlock Classes="section-title" Text="Extensions" />
-            <TextBlock Classes="section-subtitle" Text="Built-in commands. Turned-off commands are hidden from search and the command line." />
+            <TextBlock Classes="section-subtitle" Text="Installed extensions and built-in commands. Turned-off commands are hidden from search and the command line." />
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,4">
+              <TextBlock Classes="group-title" Margin="0" VerticalAlignment="Center" Text="Installed" />
+              <Button Grid.Column="1" x:Name="InstallExtensionButton" Content="Install Extension…" Command="{Binding Extensions.InstallCommand}" />
+            </Grid>
+            <TextBlock Classes="detail" Margin="0,0,0,8"
+                       Text="An extension is a folder with an extension.json. Themes are only colours; extensions with commands run their own program and stay off until you allow them." />
+            <TextBlock Classes="detail" Classes.error="{Binding Extensions.StatusIsError}" Classes.ok="{Binding !Extensions.StatusIsError}"
+                       Text="{Binding Extensions.Status}" IsVisible="{Binding Extensions.HasStatus}" Margin="0,0,0,8"
+                       AutomationProperties.LiveSetting="Polite" />
+            <ItemsControl x:Name="ExtensionList" ItemsSource="{Binding Extensions.Extensions}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:ExtensionRow">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" MinHeight="56" Margin="0,6">
+                      <Border Classes="glyph-tile" Margin="0,0,12,0" VerticalAlignment="Top">
+                        <c:IconPath Classes="icon accent" Width="15" Height="15" Data="{StaticResource Icon.puzzle}" />
+                      </Border>
+                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Text="{Binding Name}" FontWeight="Medium" />
+                          <TextBlock Classes="detail" Text="{Binding Subtitle}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Classes="detail" Text="{Binding Description}" IsVisible="{Binding HasDescription}" />
+                        <TextBlock Classes="detail" Text="{Binding Contributions}" />
+                        <TextBlock Classes="detail" Text="{Binding Access}" />
+                        <TextBlock Classes="detail error" Text="{Binding Error}" IsVisible="{Binding IsBroken}" />
+                      </StackPanel>
+                      <Button Grid.Column="2" Classes="link" Content="Remove" Margin="0,0,14,0" VerticalAlignment="Center"
+                              IsVisible="{Binding CanRemove}" Command="{Binding RemoveCommand}"
+                              AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}" />
+                      <ToggleSwitch Grid.Column="3" IsChecked="{Binding Enabled}" IsEnabled="{Binding CanToggle}" VerticalAlignment="Center"
+                                    AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding StateText}" />
+                    </Grid>
+                    <Border Classes="editor" Margin="44,0,0,10" IsVisible="{Binding IsAskingApproval}">
+                      <StackPanel Spacing="10">
+                        <TextBlock Text="{Binding ApprovalMessage}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Button Classes="accent" Content="Allow and Turn On" Command="{Binding AllowCommand}"
+                                  AutomationProperties.Name="{Binding Name, StringFormat='Allow {0} and turn it on'}" />
+                          <Button Content="Cancel" Command="{Binding CancelApprovalCommand}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                    <Border Classes="row-divider" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="detail" Text="No extensions installed." IsVisible="{Binding !Extensions.HasExtensions}" />
+
             <TextBlock Classes="group-title" Text="Commands" />
             <ItemsControl x:Name="CommandList" ItemsSource="{Binding Commands}">
               <ItemsControl.ItemTemplate>

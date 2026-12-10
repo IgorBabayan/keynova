@@ -90,6 +90,112 @@ public sealed record ListItem
     public IReadOnlyList<string> Keywords { get; init; } = [];
 
     public required IReadOnlyList<ItemAction> Actions { get; init; }
+
+    /// <summary>When set, "Show Details" opens this in the launcher.</summary>
+    public DetailView? Detail { get; init; }
+}
+
+/// <summary>A label and value shown beside a detail view's text (size, author, date…).</summary>
+public sealed record DetailMetadata(string Label, string Value);
+
+/// <summary>A read-only page in the launcher: a title, text and metadata, with actions (Enter runs the first).</summary>
+public sealed record DetailView
+{
+    public required string Title { get; init; }
+
+    /// <summary>Plain text; line breaks are kept and long lines wrap.</summary>
+    public string Text { get; init; } = string.Empty;
+
+    /// <summary>Show the text in a fixed-width font (code, logs).</summary>
+    public bool Monospace { get; init; }
+
+    public IReadOnlyList<DetailMetadata> Metadata { get; init; } = [];
+
+    public IReadOnlyList<ItemAction> Actions { get; init; } = [];
+}
+
+/// <summary>A command that opens a detail page.</summary>
+public interface IDetailCommand : IKeynovaCommand
+{
+    /// <summary>Loads the page; may do I/O (runs off the UI thread).</summary>
+    ValueTask<DetailView> LoadAsync(CancellationToken cancellationToken);
+}
+
+public enum FormFieldKind
+{
+    Text,
+    MultilineText,
+    Checkbox,
+    Dropdown,
+}
+
+public sealed record FormOption(string Value, string Label);
+
+/// <summary>One input of a form. Values travel as strings: checkboxes are "true" or "false".</summary>
+public sealed record FormField
+{
+    public required string Id { get; init; }
+
+    public required string Label { get; init; }
+
+    public FormFieldKind Kind { get; init; } = FormFieldKind.Text;
+
+    public string? Placeholder { get; init; }
+
+    public string? DefaultValue { get; init; }
+
+    public bool Required { get; init; }
+
+    /// <summary>Choices of a <see cref="FormFieldKind.Dropdown"/>.</summary>
+    public IReadOnlyList<FormOption> Options { get; init; } = [];
+
+    /// <summary>Help shown under the field.</summary>
+    public string? Info { get; init; }
+
+    /// <summary>Most characters a text field accepts.</summary>
+    public int MaxLength { get; init; } = 10_000;
+}
+
+public sealed record FormView(string Title, IReadOnlyList<FormField> Fields, string SubmitLabel = "Submit")
+{
+    /// <summary>Why <paramref name="values"/> can't be submitted, or null when they can.</summary>
+    public string? Validate(IReadOnlyDictionary<string, string> values)
+    {
+        foreach (var field in Fields)
+        {
+            values.TryGetValue(field.Id, out var value);
+            value ??= string.Empty;
+            if (field.Required && field.Kind != FormFieldKind.Checkbox && string.IsNullOrWhiteSpace(value))
+            {
+                return $"{field.Label} is required.";
+            }
+
+            if (value.Length > field.MaxLength)
+            {
+                return $"{field.Label} is too long.";
+            }
+
+            if (field.Kind == FormFieldKind.Dropdown && value.Length > 0 && !field.Options.Any(o => o.Value == value))
+            {
+                return $"Choose one of the options for {field.Label}.";
+            }
+
+            if (field.Kind == FormFieldKind.Checkbox && value is not ("true" or "false" or ""))
+            {
+                return $"{field.Label} must be on or off.";
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>A command that asks for input first, then runs with the values.</summary>
+public interface IFormCommand : IKeynovaCommand
+{
+    FormView Form { get; }
+
+    Task<CommandResult> SubmitAsync(IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken);
 }
 
 public sealed record ListSection(string? Title, IReadOnlyList<ListItem> Items);

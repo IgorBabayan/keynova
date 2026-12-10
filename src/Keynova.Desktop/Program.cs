@@ -4,6 +4,7 @@ using Keynova.Application;
 using Keynova.Application.Catalog;
 using Keynova.Application.Instance;
 using Keynova.Extensions.BuiltIn;
+using Keynova.Extensions.Hosting;
 using Keynova.Infrastructure;
 using Keynova.Infrastructure.Instance;
 using Keynova.Infrastructure.Logging;
@@ -102,6 +103,7 @@ internal static class Program
             .AddKeynovaApplication()
             .AddKeynovaBuiltInCommands()
             .AddKeynovaPlatform()
+            .AddKeynovaExtensions(_ => ExtensionDirectories.For(paths.DataDirectory))
             .AddKeynovaPresentation();
         return builder.Build();
     }
