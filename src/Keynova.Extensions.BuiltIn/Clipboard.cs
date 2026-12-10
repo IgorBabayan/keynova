@@ -173,7 +173,7 @@ public sealed class ClipboardHistoryStarter(ClipboardHistory history) : IHostedS
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
-public sealed class ClipboardHistoryCommand(ClipboardHistory history, IClipboardService clipboard, ISettingsService settings, TimeProvider? time = null) : IListCommand
+public sealed class ClipboardHistoryCommand(ClipboardHistory history, IClipboardService clipboard, ISettingsService settings, TimeProvider? time = null, IPasteService? paste = null) : IListCommand
 {
     public const string CommandId = "keynova.clipboard-history";
     private readonly TimeProvider _time = time ?? TimeProvider.System;
@@ -250,6 +250,7 @@ public sealed class ClipboardHistoryCommand(ClipboardHistory history, IClipboard
             Accessory = Ago(now - entry.CopiedAt),
             Actions =
             [
+                .. Paste(entry),
                 new ItemAction("copy", "Copy to Clipboard", "copy", ct => Results.CopyAsync(clipboard, entry.Text, ct)),
                 new ItemAction("delete", "Delete Entry", "trash", _ =>
                 {
@@ -263,6 +264,21 @@ public sealed class ClipboardHistoryCommand(ClipboardHistory history, IClipboard
                 }, HidesLauncher: false),
             ],
         };
+    }
+
+    /// <summary>Where the platform can paste into the previous app, pasting is the primary action (Enter).</summary>
+    private IEnumerable<ItemAction> Paste(ClipboardEntry entry)
+    {
+        if (paste is not { IsSupported: true } service)
+        {
+            yield break;
+        }
+
+        yield return new ItemAction("paste", "Paste", "clipboard", async ct =>
+        {
+            await clipboard.SetTextAsync(entry.Text, ct).ConfigureAwait(false);
+            return await Results.FromLaunch(service.PasteAsync(ct)).ConfigureAwait(false);
+        }, HidesLauncher: true, AlwaysHidesLauncher: true);
     }
 
     private async Task<CommandResult> TurnOnAsync(CancellationToken cancellationToken)

@@ -7,8 +7,9 @@ using Microsoft.Extensions.Logging;
 namespace Keynova.Platform.Windows;
 
 /// <summary>
-/// Discovers applications from the per-user and all-users Start Menu plus configured folders,
-/// and watches the Start Menu so installs and uninstalls are picked up without polling.
+/// Discovers applications from the per-user and all-users Start Menu, configured folders and the shell's
+/// Applications folder (Microsoft Store and other packaged apps). Watches the Start Menu and the per-user
+/// package folders so installs and uninstalls are picked up without polling.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsApplicationDiscoveryService : IApplicationDiscoveryService, IDisposable
@@ -38,7 +39,29 @@ public sealed class WindowsApplicationDiscoveryService : IApplicationDiscoverySe
     public Task<IReadOnlyList<AppEntry>> DiscoverAsync(IReadOnlyList<string> additionalDirectories, CancellationToken cancellationToken)
     {
         EnsureWatching();
-        return Task.Run(() => StartMenuScanner.Scan(StartMenuRoots, additionalDirectories, cancellationToken), cancellationToken);
+        return DiscoverCoreAsync(additionalDirectories, cancellationToken);
+    }
+
+    /// <summary>One folder per installed package for the current user.</summary>
+    public static string PackagesFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages");
+
+    private async Task<IReadOnlyList<AppEntry>> DiscoverCoreAsync(IReadOnlyList<string> additionalDirectories, CancellationToken cancellationToken)
+    {
+        // Both scans run at the same time; a failing Store scan never hides the Start Menu apps.
+        var packaged = PackagedAppScanner.ScanAsync(_logger, cancellationToken);
+        var startMenu = await Task.Run(() => StartMenuScanner.Scan(StartMenuRoots, additionalDirectories, cancellationToken), cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<AppEntry> store;
+        try
+        {
+            store = await packaged.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            _logger.LogWarning("Listing Microsoft Store apps took too long; they are left out this time");
+            store = [];
+        }
+
+        return PackagedApps.Merge(startMenu, store);
     }
 
     public void Dispose()
@@ -66,14 +89,14 @@ public sealed class WindowsApplicationDiscoveryService : IApplicationDiscoverySe
             }
 
             _watching = true;
-            foreach (var root in StartMenuRoots.Where(Directory.Exists))
+            foreach (var (root, recursive) in StartMenuRoots.Select(r => (r, true)).Append((PackagesFolder, false)).Where(r => Directory.Exists(r.Item1)))
             {
                 try
                 {
                     var watcher = new FileSystemWatcher(root)
                     {
-                        IncludeSubdirectories = true,
-                        NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite,
+                        IncludeSubdirectories = recursive,
+                        NotifyFilter = recursive ? NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite : NotifyFilters.DirectoryName,
                     };
                     watcher.Created += OnChanged;
                     watcher.Deleted += OnChanged;

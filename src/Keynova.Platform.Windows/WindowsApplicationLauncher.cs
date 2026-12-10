@@ -22,6 +22,12 @@ public sealed class WindowsApplicationLauncher(ILogger<WindowsApplicationLaunche
 
     public bool CanElevate(AppEntry entry)
     {
+        if (IsPackaged(entry))
+        {
+            // Packaged apps run in their own container and are never started as administrator.
+            return false;
+        }
+
         var launchExtension = Path.GetExtension(entry.LaunchTarget);
         if (launchExtension.Equals(".lnk", StringComparison.OrdinalIgnoreCase))
         {
@@ -47,7 +53,7 @@ public sealed class WindowsApplicationLauncher(ILogger<WindowsApplicationLaunche
             Verb = elevated ? "runas" : string.Empty,
         };
 
-        if (!string.IsNullOrEmpty(entry.Arguments))
+        if (!string.IsNullOrEmpty(entry.Arguments) && !IsPackaged(entry))
         {
             startInfo.Arguments = entry.Arguments;
         }
@@ -60,6 +66,9 @@ public sealed class WindowsApplicationLauncher(ILogger<WindowsApplicationLaunche
         // ShellExecute can block (UAC prompt, slow network shares): keep it off the UI thread.
         return Task.Run(() => Start(startInfo, entry.DisplayName), cancellationToken);
     }
+
+    private static bool IsPackaged(AppEntry entry) =>
+        entry.Source == ApplicationSource.Store && entry.LaunchTarget.StartsWith(Discovery.PackagedApps.LaunchPrefix, StringComparison.OrdinalIgnoreCase);
 
     public Task<LaunchResult> RevealLocationAsync(AppEntry entry, CancellationToken cancellationToken)
     {

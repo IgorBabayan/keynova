@@ -89,7 +89,9 @@ public sealed class WindowsIntegrationLogicTests
 
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.GlobalHotkeys].Status);
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.Elevation].Status);
-        Assert.AreEqual(CapabilityStatus.NotImplemented, capabilities[CapabilityIds.StoreApplications].Status);
+        Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.StoreApplications].Status);
+        Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.Paste].Status);
+        StringAssert.Contains(capabilities[CapabilityIds.Paste].Detail, "administrator", "the UIPI limit is stated");
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.AutoStart].Status);
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.WindowActivation].Status);
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.Tray].Status);

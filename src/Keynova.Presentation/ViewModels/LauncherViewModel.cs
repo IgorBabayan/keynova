@@ -562,7 +562,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     public async Task ExecuteAsync(ResultAction action)
     {
-        var hideFirst = action.HidesLauncher && _settings.Current.General.HideAfterExecute;
+        var hideFirst = action.AlwaysHidesLauncher || (action.HidesLauncher && _settings.Current.General.HideAfterExecute);
         CloseActionPanel();
         if (hideFirst)
         {

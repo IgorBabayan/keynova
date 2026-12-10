@@ -59,12 +59,17 @@ public interface IKeynovaCommandOptions
 public sealed record CommandConfirmation(string Title, string Message, string ConfirmLabel);
 
 /// <summary>An action on a list or inline result. The first action is the primary one (Enter).</summary>
+/// <param name="AlwaysHidesLauncher">
+/// Hide even when "Hide after running an action" is off, because the action needs the previous app in
+/// front (pasting into it).
+/// </param>
 public sealed record ItemAction(
     string Id,
     string Title,
     string IconKey,
     Func<CancellationToken, Task<CommandResult>> Execute,
-    bool HidesLauncher = true);
+    bool HidesLauncher = true,
+    bool AlwaysHidesLauncher = false);
 
 /// <summary>A row shown by a list command or an inline result provider.</summary>
 public sealed record ListItem

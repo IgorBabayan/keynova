@@ -63,6 +63,7 @@ public sealed class HostCompositionTests
         var providers = host.Services.GetRequiredService<Keynova.Application.Search.InlineResultService>().Providers.Select(p => p.Id).ToArray();
         CollectionAssert.AreEqual(new[] { "keynova.calculator", "keynova.open-url", "keynova.quick-links", "keynova.web-search" }, providers, "calculation first, web search last");
         Assert.IsInstanceOfType<Keynova.Presentation.Services.LauncherController>(host.Services.GetRequiredService<Keynova.Application.Launcher.ICommandPresenter>());
+        Assert.AreEqual(OperatingSystem.IsWindows(), host.Services.GetRequiredService<Keynova.Platform.Abstractions.IPasteService>().IsSupported);
     }
 
     [TestMethod]

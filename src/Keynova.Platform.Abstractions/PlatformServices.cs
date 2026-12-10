@@ -138,6 +138,7 @@ public static class CapabilityIds
     public const string OpenFiles = "system.open-files";
     public const string Power = "system.power";
     public const string ClipboardHistory = "system.clipboard-history";
+    public const string Paste = "input.paste";
 }
 
 public interface IPlatformCapabilityService
@@ -197,6 +198,17 @@ public interface IClipboardMonitor : IDisposable
     bool Start();
 
     void Stop();
+}
+
+/// <summary>
+/// Pastes the clipboard into the application the user was in before the launcher appeared, by sending the
+/// platform's paste shortcut once that application is in front again. Only ever on an explicit user action.
+/// </summary>
+public interface IPasteService
+{
+    bool IsSupported { get; }
+
+    Task<LaunchResult> PasteAsync(CancellationToken cancellationToken);
 }
 
 public sealed record SystemInfoEntry(string Section, string Label, string Value);

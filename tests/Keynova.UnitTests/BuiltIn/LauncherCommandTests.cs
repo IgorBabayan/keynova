@@ -298,6 +298,29 @@ public sealed class LauncherCommandTests
     }
 
     [TestMethod]
+    public async Task PastingHidesTheLauncher_EvenWhenActionsNormallyKeepItOpen()
+    {
+        using var f = new Fixture();
+        await f.Settings.UpdateAsync(s => s with { General = s.General with { HideAfterExecute = false } });
+        var hides = 0;
+        f.ViewModel.HideRequested += (_, _) => hides++;
+        f.List.Results = _ => [new ListSection(null,
+        [
+            new ListItem { Id = "p", Title = "Paste me", Actions = [new ItemAction("paste", "Paste", "clipboard", _ => Task.FromResult(CommandResult.Done), AlwaysHidesLauncher: true)] },
+            new ListItem { Id = "o", Title = "Open me", Actions = [new ItemAction("open", "Open", "file", _ => Task.FromResult(CommandResult.Done))] },
+        ])];
+        f.ViewModel.EnterList(f.List);
+
+        await f.ViewModel.ExecuteSelectedAsync();
+        Assert.AreEqual(1, hides);
+
+        f.ViewModel.EnterList(f.List);
+        f.ViewModel.Select(1);
+        await f.ViewModel.ExecuteSelectedAsync();
+        Assert.AreEqual(1, hides, "ordinary actions follow the setting");
+    }
+
+    [TestMethod]
     public void Run_OpensListsAndRunsPlainCommands()
     {
         var plain = new FakeCommand("test.plain", "Plain");

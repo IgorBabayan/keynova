@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using Keynova.Domain.Applications;
 using Keynova.Platform.Abstractions;
 using Microsoft.Extensions.Logging;
+using Keynova.Platform.Windows.Native;
 using static Keynova.Platform.Windows.Native.NativeMethods;
 
 namespace Keynova.Platform.Windows;
@@ -75,6 +76,11 @@ public sealed unsafe class WindowsIconProvider : IApplicationIconProvider, IDisp
 
     private static IconImage? Extract(AppEntry entry, int size)
     {
+        if (entry.Source == ApplicationSource.Store && entry.LaunchTarget.StartsWith(Discovery.PackagedApps.LaunchPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return ExtractPackaged(entry.LaunchTarget, size);
+        }
+
         foreach (var (path, index) in Candidates(entry))
         {
             var icon = ExtractSized(path, index, size);
@@ -140,6 +146,36 @@ public sealed unsafe class WindowsIconProvider : IApplicationIconProvider, IDisp
         var info = default(SHFILEINFOW);
         var result = SHGetFileInfoW(path, 0, ref info, (uint)sizeof(SHFILEINFOW), SHGFI_ICON | SHGFI_LARGEICON);
         return result == 0 ? 0 : info.hIcon;
+    }
+
+    /// <summary>Packaged apps have no icon file to read: ask the shell item for its image (this thread is STA).</summary>
+    private static IconImage? ExtractPackaged(string launchTarget, int size)
+    {
+        if (ShellNative.SHCreateItemFromParsingName(launchTarget, 0, ShellNative.IID_IShellItem2, out var item) < 0 || item is not IShellItemImageFactory factory)
+        {
+            return null;
+        }
+
+        if (factory.GetImage(new SIZE { cx = size, cy = size }, ShellNative.SIIGBF_ICONONLY | ShellNative.SIIGBF_BIGGERSIZEOK, out var bitmapHandle) < 0 || bitmapHandle == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            BITMAP bitmap;
+            if (GetObjectW(bitmapHandle, sizeof(BITMAP), &bitmap) == 0 || bitmap.bmWidth <= 0 || bitmap.bmHeight <= 0)
+            {
+                return null;
+            }
+
+            var pixels = ReadBits(bitmapHandle, bitmap.bmWidth, bitmap.bmHeight);
+            return pixels is null ? null : new IconImage(bitmap.bmWidth, bitmap.bmHeight, IconPixels.Unpremultiply(pixels));
+        }
+        finally
+        {
+            DeleteObject(bitmapHandle);
+        }
     }
 
     private static IconImage? ToImage(nint icon)

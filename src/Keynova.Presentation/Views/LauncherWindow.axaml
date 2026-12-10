@@ -21,12 +21,12 @@
 
       <!-- Search -->
       <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto" Margin="18,0,10,0">
-        <Path Classes="icon search" Data="{StaticResource Icon.search}" Margin="0,0,12,0" />
+        <c:IconPath Classes="icon search" Data="{StaticResource Icon.search}" Margin="0,0,12,0" />
         <!-- Which list is open (Search Files…); Escape or Backspace on an empty search goes back -->
         <Border x:Name="ListChip" Grid.Column="1" Classes="list-chip" IsVisible="{Binding IsInList}"
                 ToolTip.Tip="Esc or ⌫ to go back">
           <StackPanel Orientation="Horizontal" Spacing="6">
-            <Path Classes="icon accent" Width="12" Height="12" Data="{Binding ListIconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
+            <c:IconPath Classes="icon accent" Width="12" Height="12" Data="{Binding ListIconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
             <TextBlock Text="{Binding ListTitle}" />
           </StackPanel>
         </Border>
@@ -38,7 +38,7 @@
                  AutomationProperties.Name="{Binding Placeholder}" />
         <Button Grid.Column="3" x:Name="SettingsButton" Classes="settings-gear" Click="OnSettingsClick"
                 ToolTip.Tip="Settings" AutomationProperties.Name="Settings" Focusable="False">
-          <Path Classes="icon" Width="16" Height="16" Data="{StaticResource Icon.settings}" />
+          <c:IconPath Classes="icon" Width="16" Height="16" Data="{StaticResource Icon.settings}" />
         </Button>
       </Grid>
 
@@ -76,7 +76,7 @@
                       <Panel Width="{StaticResource ResultIconSize}" Height="{StaticResource ResultIconSize}">
                         <Image Source="{Binding Icon}" IsVisible="{Binding HasIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
                         <Border Classes="glyph-tile" IsVisible="{Binding !HasIcon}">
-                          <Path Classes="icon" Classes.accent="{Binding IsCommand}" Width="15" Height="15"
+                          <c:IconPath Classes="icon" Classes.accent="{Binding IsCommand}" Width="15" Height="15"
                                 Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
                         </Border>
                       </Panel>
@@ -122,7 +122,7 @@
                 <DataTemplate DataType="vm:ActionRow">
                   <Border Classes="action-row" Classes.selected="{Binding IsSelected}">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                      <Path Classes="icon" Width="15" Height="15" Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
+                      <c:IconPath Classes="icon" Width="15" Height="15" Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
                       <c:HighlightedTextBlock Grid.Column="1" Classes="title" Margin="10,0" SourceText="{Binding Title}" Highlights="{Binding Highlights}" />
                       <ItemsControl Grid.Column="2" ItemsSource="{Binding ShortcutKeys}" VerticalAlignment="Center">
                         <ItemsControl.ItemsPanel>
@@ -234,7 +234,7 @@
 
       <!-- Footer -->
       <Grid Grid.Row="4" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" Margin="16,0,10,0">
-        <Path Classes="icon accent" Width="15" Height="15" Data="{StaticResource Icon.logo}" />
+        <c:IconPath Classes="icon accent" Width="15" Height="15" Data="{StaticResource Icon.logo}" />
         <TextBlock Grid.Column="1" Classes="footer-brand" Text="Keynova" Margin="8,0,0,0" />
         <TextBlock Grid.Column="3" Classes="footer-action" Text="{Binding PrimaryActionTitle}" IsVisible="{Binding HasSelection}" Margin="0,0,8,0" />
         <ItemsControl Grid.Column="4" ItemsSource="{Binding PrimaryShortcutParts}" IsVisible="{Binding HasSelection}" VerticalAlignment="Center">

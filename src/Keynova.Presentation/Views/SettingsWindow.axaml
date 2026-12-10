@@ -126,7 +126,7 @@
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="s:SettingsNavItem">
             <StackPanel Orientation="Horizontal" Spacing="10">
-              <Path Classes="icon" Width="15" Height="15" Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
+              <c:IconPath Classes="icon" Width="15" Height="15" Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
               <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
             </StackPanel>
           </DataTemplate>
@@ -321,7 +321,7 @@
                       <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" IsEnabled="{Binding IsSaved}" />
                       <Button Grid.Column="3" Classes="icon" ToolTip.Tip="Remove shortcut" Margin="8,0,0,0"
                               Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).RemoveApplicationShortcutCommand}" CommandParameter="{Binding}">
-                        <Path Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                        <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                       </Button>
                     </Grid>
                     <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,12" IsEnabled="{Binding IsSaved}">
@@ -379,7 +379,7 @@
                     </StackPanel>
                     <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove alias"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).RemoveAliasCommand}" CommandParameter="{Binding}">
-                      <Path Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                     </Button>
                   </Grid>
                 </DataTemplate>
@@ -396,7 +396,7 @@
                     <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove folder"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).RemoveDirectoryCommand}" CommandParameter="{Binding}">
-                      <Path Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                     </Button>
                   </Grid>
                 </DataTemplate>
@@ -413,15 +413,15 @@
                     <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
                     <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Move up"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).MoveFavoriteUpCommand}" CommandParameter="{Binding}">
-                      <Path Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.chevron-up}" />
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.chevron-up}" />
                     </Button>
                     <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Move down"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).MoveFavoriteDownCommand}" CommandParameter="{Binding}">
-                      <Path Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.chevron-down}" />
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.chevron-down}" />
                     </Button>
                     <Button Grid.Column="3" Classes="icon" ToolTip.Tip="Remove from favorites"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).RemoveFavoriteCommand}" CommandParameter="{Binding}">
-                      <Path Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                     </Button>
                   </Grid>
                 </DataTemplate>
@@ -441,7 +441,7 @@
                   <StackPanel>
                     <Grid Classes="setting" ColumnDefinitions="Auto,*,Auto">
                       <Border Classes="glyph-tile" Margin="0,0,12,0">
-                        <Path Classes="icon accent" Width="15" Height="15" Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
+                        <c:IconPath Classes="icon accent" Width="15" Height="15" Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
                       </Border>
                       <StackPanel Grid.Column="1" Classes="label">
                         <TextBlock Text="{Binding Title}" />
@@ -497,7 +497,7 @@
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.EditLinkCommand}" CommandParameter="{Binding}" />
                     <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Remove Quick Link"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveLinkCommand}" CommandParameter="{Binding}">
-                      <Path Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                     </Button>
                   </Grid>
                 </DataTemplate>
@@ -532,7 +532,7 @@
                     <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove folder"
                             Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveFileSearchFolderCommand}" CommandParameter="{Binding}">
-                      <Path Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                     </Button>
                   </Grid>
                 </DataTemplate>
@@ -574,7 +574,7 @@
                       <TextBlock Text="{Binding}" VerticalAlignment="Center" />
                       <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove"
                               Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveExcludedApplicationCommand}" CommandParameter="{Binding}">
-                        <Path Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                        <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
                       </Button>
                     </Grid>
                   </DataTemplate>

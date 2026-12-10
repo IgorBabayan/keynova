@@ -121,6 +121,57 @@ public sealed class ClipboardHistoryTests
         Assert.IsEmpty(await command.SearchAsync(string.Empty, CancellationToken.None));
     }
 
+    private sealed class FakePaste(bool supported = true) : IPasteService
+    {
+        public int Pastes { get; private set; }
+
+        public LaunchResult Result { get; set; } = LaunchResult.Success;
+
+        public bool IsSupported => supported;
+
+        public Task<LaunchResult> PasteAsync(CancellationToken cancellationToken)
+        {
+            Pastes++;
+            return Task.FromResult(Result);
+        }
+    }
+
+    [TestMethod]
+    public async Task Paste_IsThePrimaryActionWhereSupported()
+    {
+        using var history = await StartAsync();
+        var clipboard = new FakeClipboard();
+        var paste = new FakePaste();
+        var command = new ClipboardHistoryCommand(history, clipboard, _settings, paste: paste);
+        _monitor.Copy("hello");
+
+        var item = (await command.SearchAsync(string.Empty, CancellationToken.None)).Single().Items.Single();
+        var primary = item.Actions[0];
+
+        Assert.AreEqual(("paste", "Paste"), (primary.Id, primary.Title));
+        Assert.IsTrue(primary.AlwaysHidesLauncher, "the previous app must be in front to paste into it");
+        Assert.AreEqual("copy", item.Actions[1].Id);
+        var result = await primary.Execute(CancellationToken.None);
+        Assert.AreEqual(CommandStatus.Success, result.Status);
+        Assert.AreEqual("hello", clipboard.Text, "the text is put on the clipboard first");
+        Assert.AreEqual(1, paste.Pastes);
+
+        paste.Result = LaunchResult.Failed("Blocked.");
+        Assert.AreEqual("Blocked.", (await primary.Execute(CancellationToken.None)).Message);
+    }
+
+    [TestMethod]
+    public async Task WithoutPaste_CopyIsPrimary()
+    {
+        using var history = await StartAsync();
+        var command = new ClipboardHistoryCommand(history, new FakeClipboard(), _settings, paste: new FakePaste(supported: false));
+        _monitor.Copy("hello");
+
+        var item = (await command.SearchAsync(string.Empty, CancellationToken.None)).Single().Items.Single();
+
+        Assert.AreEqual("copy", item.Actions[0].Id);
+    }
+
     [TestMethod]
     public async Task Command_OffersToTurnItOn()
     {

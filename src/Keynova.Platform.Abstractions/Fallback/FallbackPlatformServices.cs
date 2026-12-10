@@ -97,6 +97,7 @@ public sealed class FallbackCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, OperatingSystem.IsMacOS() ? "open" : "xdg-open"),
         new(CapabilityIds.Power, "Lock, sleep, restart and shut down", CapabilityStatus.NotImplemented),
         new(CapabilityIds.ClipboardHistory, "Clipboard history", CapabilityStatus.NotImplemented),
+        new(CapabilityIds.Paste, "Paste into the previous app", CapabilityStatus.NotImplemented),
     ];
 }
 
@@ -129,4 +130,12 @@ public sealed class FallbackClipboardMonitor : IClipboardMonitor
     public void Dispose()
     {
     }
+}
+
+public sealed class FallbackPasteService : IPasteService
+{
+    public bool IsSupported => false;
+
+    public Task<LaunchResult> PasteAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(LaunchResult.Failed("Pasting into other apps is not available on this platform yet."));
 }

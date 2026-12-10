@@ -33,7 +33,8 @@ public sealed record ResultAction(
     string IconKey,
     Func<CancellationToken, Task<ActionOutcome>> Execute,
     bool HidesLauncher = true,
-    Shortcut? Shortcut = null);
+    Shortcut? Shortcut = null,
+    bool AlwaysHidesLauncher = false);
 
 public static class ActionIds
 {
@@ -167,7 +168,7 @@ public sealed class ActionService(
                 }
 
                 return ToOutcome(result);
-            }, a.HidesLauncher))
+            }, a.HidesLauncher || a.AlwaysHidesLauncher, AlwaysHidesLauncher: a.AlwaysHidesLauncher))
             .ToList();
 
     private bool PreferExisting => settings.Current.General.ActivationMode == ActivationMode.ActivateExisting;
