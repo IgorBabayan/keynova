@@ -51,6 +51,8 @@ async Task<JsonNode?> Handle(string method, JsonElement p)
         case ("command/run", "copy"):
             await CallKeynova("clipboard/write", new JsonObject { ["text"] = "from the extension" });
             return Message("copied");
+        case ("command/run", "pid"):
+            return Message(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         case ("command/run", "fail"):
             return new JsonObject { ["error"] = "It went wrong on purpose." };
         case ("command/run", "crash"):

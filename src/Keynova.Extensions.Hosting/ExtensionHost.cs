@@ -59,8 +59,9 @@ public sealed class ExtensionHost : IAsyncDisposable
         {
             if (_process is { } process)
             {
-                _process = null;
+                // Still "running" until the process has exited.
                 await process.DisposeAsync().ConfigureAwait(false);
+                _process = null;
                 _logger.LogDebug("Extension {Extension} stopped", _manifest.Id);
             }
         }

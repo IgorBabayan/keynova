@@ -156,6 +156,16 @@ public sealed class ExtensionProcess : IAsyncDisposable
             Kill();
         }
 
+        // Wait until it has really gone: on Windows its files stay locked while it runs.
+        try
+        {
+            using var exit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await _process.WaitForExitAsync(exit.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException)
+        {
+        }
+
         FailPending($"{_name} stopped.");
         await Task.WhenAll(_reader, _errors).WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         _process.Dispose();

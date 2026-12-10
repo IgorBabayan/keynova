@@ -63,6 +63,7 @@ public sealed class ExtensionIntegrationTests
                     { "id": "sneaky", "title": "Sneaky" },
                     { "id": "copy", "title": "Copy From Extension" },
                     { "id": "fail", "title": "Fail" },
+                    { "id": "pid", "title": "Process Id" },
                     { "id": "crash", "title": "Crash" },
                     { "id": "hang", "title": "Hang" },
                     { "id": "echo", "title": "Echo", "mode": "list", "placeholder": "Type to echo…" },
@@ -116,7 +117,7 @@ public sealed class ExtensionIntegrationTests
 
         await fixture.Registry.SetEnabledAsync("com.test.sample", true);
         Assert.AreEqual(ExtensionState.Enabled, fixture.Registry.Extensions.Single().State);
-        Assert.HasCount(10, fixture.Registry.GetCommands());
+        Assert.HasCount(11, fixture.Registry.GetCommands());
         Assert.AreEqual(1, changes);
         Assert.AreEqual("1.0.0;Dotnet:Keynova.TestExtension.dll;clipboard", fixture.Settings.Current.Extensions.Approvals["com.test.sample"]);
 
@@ -265,6 +266,33 @@ public sealed class ExtensionIntegrationTests
     }
 
     [TestMethod]
+    public async Task TurningOffThenRemoving_WaitsForTheProgramToExit()
+    {
+        await using var fixture = new Fixture();
+        var pid = int.Parse((await (await fixture.ApprovedCommand("pid")).ExecuteAsync(CancellationToken.None)).Message!, System.Globalization.CultureInfo.InvariantCulture);
+
+        await fixture.Registry.SetEnabledAsync("com.test.sample", false);
+        await fixture.Registry.UninstallAsync("com.test.sample");
+
+        // On Windows a running program's files are locked, so removal only works once it has exited.
+        Assert.IsFalse(Directory.Exists(fixture.InstalledDirectory));
+        Assert.IsTrue(HasExited(pid), "the extension's program was stopped, not left running");
+    }
+
+    private static bool HasExited(int pid)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+    }
+
+    [TestMethod]
     public async Task Extensions_InstallFromAFolder_AndRemoveCleanly()
     {
         await using var fixture = new Fixture();
@@ -337,7 +365,7 @@ public sealed class ExtensionIntegrationTests
         await fixture.Registry.SetEnabledAsync("com.test.sample", true);
 
         Assert.AreEqual(1, changed);
-        Assert.HasCount(11, registry.Commands);
+        Assert.HasCount(12, registry.Commands);
         Assert.IsNotNull(registry.Find("ext.com.test.sample.hello"));
     }
 

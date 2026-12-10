@@ -41,6 +41,9 @@ public sealed class ExtensionRegistry : ICommandProvider, IColorSchemeProvider, 
     private readonly ILogger _logger;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, ExtensionHost> _hosts = new(StringComparer.Ordinal);
+
+    /// <summary>Programs being stopped in the background (an extension was turned off or updated).</summary>
+    private readonly List<Task> _stopping = [];
     private IReadOnlyList<InstalledExtension> _extensions = [];
     private IReadOnlyList<IKeynovaCommand> _commands = [];
     private IReadOnlyList<ColorScheme> _schemes = [];
@@ -179,6 +182,7 @@ public sealed class ExtensionRegistry : ICommandProvider, IColorSchemeProvider, 
         }
 
         var staging = target + ".installing";
+        await WaitForStopsAsync().ConfigureAwait(false);
         try
         {
             await Task.Run(
@@ -225,6 +229,7 @@ public sealed class ExtensionRegistry : ICommandProvider, IColorSchemeProvider, 
             }
         }
 
+        await WaitForStopsAsync().ConfigureAwait(false);
         await Task.Run(
             () =>
             {
@@ -317,6 +322,8 @@ public sealed class ExtensionRegistry : ICommandProvider, IColorSchemeProvider, 
         {
             await host.DisposeAsync().ConfigureAwait(false);
         }
+
+        await WaitForStopsAsync().ConfigureAwait(false);
     }
 
     private void Apply(IReadOnlyList<InstalledExtension> extensions)
@@ -367,10 +374,27 @@ public sealed class ExtensionRegistry : ICommandProvider, IColorSchemeProvider, 
 
         foreach (var host in stale.Distinct())
         {
-            _ = host.DisposeAsync().AsTask();
+            var stop = host.DisposeAsync().AsTask();
+            lock (_stopping)
+            {
+                _stopping.RemoveAll(t => t.IsCompleted);
+                _stopping.Add(stop);
+            }
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Waits for programs being stopped, so their files can be replaced or deleted (Windows locks them).</summary>
+    private async Task WaitForStopsAsync()
+    {
+        Task[] stopping;
+        lock (_stopping)
+        {
+            stopping = [.. _stopping];
+        }
+
+        await Task.WhenAll(stopping).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
     private ExtensionHost? Host(string id)
