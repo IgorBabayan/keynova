@@ -53,6 +53,23 @@ public partial class App : Avalonia.Application
                 appShortcuts.Resume();
             };
 
+            // Shortcut fields in the settings window pause global shortcuts the same way.
+            var settingsWindow = services.GetRequiredService<SettingsWindowController>();
+            settingsWindow.Opened += (_, settingsViewModel) =>
+            {
+                settingsViewModel.RecordingStarted += (_, _) =>
+                {
+                    hotkeys.Suspend();
+                    appShortcuts.Suspend();
+                };
+                settingsViewModel.RecordingEnded += (_, _) =>
+                {
+                    hotkeys.Resume();
+                    appShortcuts.Resume();
+                };
+            };
+            viewModel.SettingsRequested += (_, _) => settingsWindow.Show();
+
             var request = InitialRequest;
             var settings = services.GetRequiredService<ISettingsService>().Current;
             launcher.Initialize(show: StartupPolicy.ShowsLauncher(request, settings.General.StartHidden));

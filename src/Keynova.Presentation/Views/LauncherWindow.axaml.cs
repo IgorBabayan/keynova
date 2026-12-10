@@ -128,6 +128,13 @@ public partial class LauncherWindow : Window
         }
 
         var mod = e.KeyModifiers.HasFlag(LauncherViewModel.ModKey == Domain.Input.ShortcutModifiers.Meta ? KeyModifiers.Meta : KeyModifiers.Control);
+        if (mod && e.Key == Key.OemComma)
+        {
+            vm.OpenSettings();
+            e.Handled = true;
+            return;
+        }
+
         if (mod && e.Key == Key.K)
         {
             vm.ToggleActionPanel();
@@ -214,6 +221,8 @@ public partial class LauncherWindow : Window
             e.Handled = true;
         }
     }
+
+    private void OnSettingsClick(object? sender, RoutedEventArgs e) => ViewModel?.OpenSettings();
 
     private static bool Do(Action action)
     {

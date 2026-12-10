@@ -15,6 +15,7 @@ namespace Keynova.Presentation.Services;
 public sealed class TrayController : IDisposable
 {
     public const string OpenHeader = "Open Keynova";
+    public const string SettingsHeader = "Settings…";
     public const string ReindexHeader = "Rebuild Application Index";
     public const string QuitHeader = "Quit Keynova";
 
@@ -30,6 +31,7 @@ public sealed class TrayController : IDisposable
         ILauncherController launcher,
         CatalogRefresher refresher,
         IAppLifetime lifetime,
+        ISettingsWindow settingsWindow,
         ISettingsService settings,
         IUiDispatcher ui,
         ILogger<TrayController> logger)
@@ -40,6 +42,7 @@ public sealed class TrayController : IDisposable
 
         Menu = new NativeMenu();
         Menu.Items.Add(new NativeMenuItem(OpenHeader) { Command = new RelayCommand(launcher.Show) });
+        Menu.Items.Add(new NativeMenuItem(SettingsHeader) { Command = new RelayCommand(settingsWindow.Show) });
         Menu.Items.Add(new NativeMenuItem(ReindexHeader)
         {
             Command = new AsyncRelayCommand(async () =>

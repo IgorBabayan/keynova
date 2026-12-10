@@ -18,6 +18,7 @@ public sealed class InstanceRequestHandler(
     ISettingsService settings,
     ICommandRegistry commands,
     IAppLifetime lifetime,
+    ISettingsWindow settingsWindow,
     ILogger<InstanceRequestHandler> logger)
 {
     /// <summary>How long --run waits for the first index after a cold start.</summary>
@@ -51,7 +52,8 @@ public sealed class InstanceRequestHandler(
                 case InstanceAction.Command:
                     return await RunCommandAsync(request.Argument ?? string.Empty, cancellationToken).ConfigureAwait(false);
                 case InstanceAction.Settings:
-                    return InstanceReply.Fail("The settings window is not available in this version yet.");
+                    settingsWindow.Show();
+                    return InstanceReply.Done;
                 default:
                     return InstanceReply.Fail($"'{request.Action}' cannot be sent to a running Keynova.");
             }

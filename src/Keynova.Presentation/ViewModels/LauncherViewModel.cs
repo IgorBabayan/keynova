@@ -64,6 +64,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     /// <summary>Raised when the launcher should hide (after an action, Escape, focus loss).</summary>
     public event EventHandler? HideRequested;
 
+    /// <summary>Raised when the user asks for the settings window (gear button, Ctrl/Cmd + comma).</summary>
+    public event EventHandler? SettingsRequested;
+
     /// <summary>Raised when the launcher must become visible again, e.g. to show a launch error.</summary>
     public event EventHandler? ShowRequested;
 
@@ -184,6 +187,12 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         }
 
         RequestHide();
+    }
+
+    public void OpenSettings()
+    {
+        RequestHide();
+        SettingsRequested?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Shows an error that did not come from the launcher itself (e.g. a command-line request).</summary>

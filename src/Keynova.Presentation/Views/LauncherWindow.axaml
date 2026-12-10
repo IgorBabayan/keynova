@@ -20,7 +20,7 @@
     <Grid RowDefinitions="56,Auto,*,Auto,40">
 
       <!-- Search -->
-      <Grid Grid.Row="0" ColumnDefinitions="Auto,*" Margin="18,0,16,0">
+      <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="18,0,10,0">
         <Path Classes="icon search" Data="{StaticResource Icon.search}" Margin="0,0,12,0" />
         <TextBox x:Name="SearchBox"
                  Grid.Column="1"
@@ -28,6 +28,10 @@
                  Text="{Binding Query}"
                  PlaceholderText="Search applications and commands…"
                  AutomationProperties.Name="Search applications and commands" />
+        <Button Grid.Column="2" x:Name="SettingsButton" Classes="settings-gear" Click="OnSettingsClick"
+                ToolTip.Tip="Settings" AutomationProperties.Name="Settings" Focusable="False">
+          <Path Classes="icon" Width="16" Height="16" Data="{StaticResource Icon.settings}" />
+        </Button>
       </Grid>
 
       <Border Grid.Row="1" Classes="divider" />

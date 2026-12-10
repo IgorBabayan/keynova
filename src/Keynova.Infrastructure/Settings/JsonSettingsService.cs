@@ -1,4 +1,3 @@
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using Keynova.Application.Settings;
 using Microsoft.Extensions.Logging;
@@ -11,12 +10,6 @@ namespace Keynova.Infrastructure.Settings;
 /// </summary>
 public sealed class JsonSettingsService : ISettingsService, IDisposable
 {
-    // Relaxed escaping keeps the file readable ("Alt+Space", not "Alt\u002BSpace"); it is never embedded in HTML.
-    private static readonly SettingsJsonContext Context = new(new System.Text.Json.JsonSerializerOptions(SettingsJsonContext.Default.Options)
-    {
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    });
-
     private readonly string _path;
     private readonly ILogger<JsonSettingsService> _logger;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
@@ -40,21 +33,10 @@ public sealed class JsonSettingsService : ISettingsService, IDisposable
 
     public string FilePath => _path;
 
-    public static string Serialize(KeynovaSettings settings) =>
-        JsonSerializer.Serialize(settings, Context.KeynovaSettings);
+    public static string Serialize(KeynovaSettings settings) => SettingsJson.Serialize(settings);
 
     /// <summary>Parses settings JSON; returns null when the content is not valid settings.</summary>
-    public static KeynovaSettings? Deserialize(string json)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(json, Context.KeynovaSettings)?.Normalize();
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
+    public static KeynovaSettings? Deserialize(string json) => SettingsJson.Deserialize(json);
 
     public async Task UpdateAsync(Func<KeynovaSettings, KeynovaSettings> update, CancellationToken cancellationToken = default)
     {
@@ -126,7 +108,7 @@ public sealed class JsonSettingsService : ISettingsService, IDisposable
         {
             await using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous | FileOptions.WriteThrough))
             {
-                await JsonSerializer.SerializeAsync(stream, settings, Context.KeynovaSettings, cancellationToken).ConfigureAwait(false);
+                await JsonSerializer.SerializeAsync(stream, settings, SettingsJson.TypeInfo, cancellationToken).ConfigureAwait(false);
             }
 
             File.Move(temp, _path, overwrite: true);

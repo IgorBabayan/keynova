@@ -88,6 +88,18 @@
     <Setter Property="FontSize" Value="{StaticResource BaseFontSize}" />
   </Style>
 
+  <Style Selector="Button.settings-gear">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="8" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.settings-gear:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+  </Style>
+
   <!-- Result list -->
   <Style Selector="TextBlock.group-header">
     <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />

@@ -29,6 +29,30 @@ public sealed class RebuildIndexCommand(CatalogRefresher catalog) : IKeynovaComm
     }
 }
 
+/// <summary>Opens the settings window.</summary>
+public sealed class OpenSettingsCommand(ISettingsWindow settingsWindow) : IKeynovaCommand
+{
+    public const string CommandId = "keynova.settings";
+
+    public string Id => CommandId;
+
+    public string Title => "Open Settings";
+
+    public string? Subtitle => "Keynova";
+
+    public IReadOnlyList<string> Keywords { get; } = ["preferences", "options", "configure", "settings"];
+
+    public string IconKey => "settings";
+
+    public bool HidesLauncher => true;
+
+    public Task<CommandResult> ExecuteAsync(CancellationToken cancellationToken)
+    {
+        settingsWindow.Show();
+        return Task.FromResult(CommandResult.Done);
+    }
+}
+
 /// <summary>Stops the Keynova background process.</summary>
 public sealed class QuitCommand(IAppLifetime lifetime) : IKeynovaCommand
 {
@@ -57,6 +81,7 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddKeynovaBuiltInCommands(this IServiceCollection services)
     {
+        services.AddSingleton<IKeynovaCommand, OpenSettingsCommand>();
         services.AddSingleton<IKeynovaCommand, RebuildIndexCommand>();
         services.AddSingleton<IKeynovaCommand, ToggleLaunchAtLoginCommand>();
         services.AddSingleton<IKeynovaCommand, QuitCommand>();

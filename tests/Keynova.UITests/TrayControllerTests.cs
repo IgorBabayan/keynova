@@ -33,7 +33,7 @@ public sealed class TrayControllerTests
         public void Shutdown() => Shutdowns++;
     }
 
-    private sealed record Fixture(TrayController Tray, RecordingLauncher Launcher, RecordingLifetime Lifetime, FakeDiscoveryService Discovery, InMemorySettingsService Settings, ApplicationCatalog Catalog) : IDisposable
+    private sealed record Fixture(TrayController Tray, RecordingLauncher Launcher, RecordingLifetime Lifetime, FakeDiscoveryService Discovery, InMemorySettingsService Settings, ApplicationCatalog Catalog, FakeSettingsWindow SettingsWindow) : IDisposable
     {
         public void Dispose()
         {
@@ -50,8 +50,9 @@ public sealed class TrayControllerTests
         var catalog = new ApplicationCatalog(discovery, new CommandRegistry([]), settings, refresher, NullLogger<ApplicationCatalog>.Instance);
         var launcher = new RecordingLauncher();
         var lifetime = new RecordingLifetime();
-        var tray = new TrayController(launcher, refresher, lifetime, settings, new AvaloniaUiDispatcher(), NullLogger<TrayController>.Instance);
-        return new Fixture(tray, launcher, lifetime, discovery, settings, catalog);
+        var settingsWindow = new FakeSettingsWindow();
+        var tray = new TrayController(launcher, refresher, lifetime, settingsWindow, settings, new AvaloniaUiDispatcher(), NullLogger<TrayController>.Instance);
+        return new Fixture(tray, launcher, lifetime, discovery, settings, catalog, settingsWindow);
     }
 
     private static NativeMenuItem Item(TrayController tray, string header) =>
@@ -64,7 +65,7 @@ public sealed class TrayControllerTests
 
         var headers = f.Tray.Menu.Items.Select(i => i is NativeMenuItemSeparator ? "-" : ((NativeMenuItem)i).Header).ToArray();
 
-        CollectionAssert.AreEqual(new[] { TrayController.OpenHeader, TrayController.ReindexHeader, "-", TrayController.QuitHeader }, headers);
+        CollectionAssert.AreEqual(new[] { TrayController.OpenHeader, TrayController.SettingsHeader, TrayController.ReindexHeader, "-", TrayController.QuitHeader }, headers);
     });
 
     [TestMethod]
@@ -75,6 +76,16 @@ public sealed class TrayControllerTests
         Item(f.Tray, TrayController.OpenHeader).Command!.Execute(null);
 
         Assert.AreEqual(1, f.Launcher.Shows);
+    });
+
+    [TestMethod]
+    public void Settings_OpensTheSettingsWindow() => HeadlessSetup.Run(() =>
+    {
+        using var f = Create();
+
+        Item(f.Tray, TrayController.SettingsHeader).Command!.Execute(null);
+
+        Assert.AreEqual(1, f.SettingsWindow.Shows);
     });
 
     [TestMethod]

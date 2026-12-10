@@ -81,10 +81,13 @@ internal static class VisualRegression
     private const double MaxDifferentPixelRatio = 0.01;
     private const int ChannelTolerance = 24;
 
-    public static void Verify(TestContext testContext, LauncherUi ui, string name, [CallerFilePath] string sourceFile = "")
+    public static void Verify(TestContext testContext, LauncherUi ui, string name, [CallerFilePath] string sourceFile = "") =>
+        Verify(testContext, ui.Window, name, sourceFile);
+
+    public static void Verify(TestContext testContext, Avalonia.Controls.Window window, string name, [CallerFilePath] string sourceFile = "")
     {
         LauncherUi.Pump();
-        using var frame = ui.Window.CaptureRenderedFrame() ?? throw new AssertFailedException("No frame was rendered.");
+        using var frame = window.CaptureRenderedFrame() ?? throw new AssertFailedException("No frame was rendered.");
         var outputDirectory = Path.Combine(testContext.TestRunResultsDirectory ?? Path.GetTempPath(), "visual");
         Directory.CreateDirectory(outputDirectory);
         var actualPath = Path.Combine(outputDirectory, name + ".png");

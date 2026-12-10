@@ -1,7 +1,7 @@
 namespace Keynova.Infrastructure;
 
 /// <summary>Per-user directories following each operating system's conventions.</summary>
-public sealed class AppPaths
+public sealed class AppPaths : Keynova.Application.Launcher.IAppDirectories
 {
     public const string SettingsFileName = "settings.json";
 

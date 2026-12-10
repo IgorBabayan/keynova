@@ -87,9 +87,10 @@ public sealed class ApplicationShortcutManager : IDisposable
     /// Describes what already uses <paramref name="shortcut"/> ("the Keynova launcher", an application name),
     /// or null when it is free. The application being edited is ignored.
     /// </summary>
-    public static string? FindConflict(KeynovaSettings settings, Shortcut shortcut, string? exceptApplicationId, Func<string, string?> displayName)
+    public static string? FindConflict(KeynovaSettings settings, Shortcut shortcut, string? exceptApplicationId, Func<string, string?> displayName, bool includeLauncher = true)
     {
-        if (settings.Shortcuts.LauncherShortcutEnabled
+        if (includeLauncher
+            && settings.Shortcuts.LauncherShortcutEnabled
             && Shortcut.TryParse(settings.Shortcuts.LauncherShortcut, out var launcher)
             && launcher == shortcut)
         {

@@ -98,6 +98,13 @@ internal sealed class FakeActivation : IWindowActivationService
     }
 }
 
+internal sealed class FakeSettingsWindow : Keynova.Application.Launcher.ISettingsWindow
+{
+    public int Shows { get; private set; }
+
+    public void Show() => Shows++;
+}
+
 internal static class TestOpeners
 {
     public static Keynova.Application.Applications.ApplicationOpener Create(FakeLauncher launcher, FakeActivation? activation = null) =>

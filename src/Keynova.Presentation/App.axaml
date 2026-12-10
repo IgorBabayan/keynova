@@ -12,7 +12,13 @@
     </ResourceDictionary>
   </Application.Resources>
   <Application.Styles>
-    <FluentTheme />
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <!-- Keynova's accent for toggles, sliders, check boxes and focus, in both themes. -->
+        <ColorPaletteResources x:Key="Dark" Accent="#7C8CF8" />
+        <ColorPaletteResources x:Key="Light" Accent="#5465E8" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
     <StyleInclude Source="avares://Keynova.Presentation/Themes/LauncherStyles.axaml" />
   </Application.Styles>
 </Application>

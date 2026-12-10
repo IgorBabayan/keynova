@@ -47,8 +47,10 @@ public sealed class InstanceRequestHandlerTests
     private readonly FakeActivation _activation = new();
     private readonly InMemorySettingsService _settings = new();
 
+    private readonly FakeSettingsWindow _settingsWindow = new();
+
     private InstanceRequestHandler Handler() =>
-        new(_window, _catalog, TestOpeners.Create(_apps, _activation), _settings, new CommandRegistry([_command]), _lifetime, NullLogger<InstanceRequestHandler>.Instance);
+        new(_window, _catalog, TestOpeners.Create(_apps, _activation), _settings, new CommandRegistry([_command]), _lifetime, _settingsWindow, NullLogger<InstanceRequestHandler>.Instance);
 
     private Task<InstanceReply> Send(InstanceAction action, string? argument = null) =>
         Handler().HandleAsync(new InstanceRequest(action, argument), CancellationToken.None);
@@ -187,18 +189,19 @@ public sealed class InstanceRequestHandlerTests
     }
 
     [TestMethod]
-    public async Task Settings_IsHonestlyUnavailable()
+    public async Task Settings_OpensTheSettingsWindow()
     {
         var reply = await Send(InstanceAction.Settings);
 
-        Assert.IsFalse(reply.Ok);
-        StringAssert.Contains(reply.Message, "not available");
+        Assert.IsTrue(reply.Ok);
+        Assert.AreEqual(1, _settingsWindow.Shows);
+        Assert.IsEmpty(_window.Calls, "the launcher stays hidden");
     }
 
     [TestMethod]
     public async Task HandlerFailures_BecomeReplies()
     {
-        var reply = await new InstanceRequestHandler(new ThrowingLauncher(), _catalog, TestOpeners.Create(_apps), _settings, new CommandRegistry([]), _lifetime, NullLogger<InstanceRequestHandler>.Instance)
+        var reply = await new InstanceRequestHandler(new ThrowingLauncher(), _catalog, TestOpeners.Create(_apps), _settings, new CommandRegistry([]), _lifetime, _settingsWindow, NullLogger<InstanceRequestHandler>.Instance)
             .HandleAsync(new InstanceRequest(InstanceAction.Show), CancellationToken.None);
 
         Assert.AreEqual(InstanceReply.Fail("boom"), reply);
@@ -231,7 +234,7 @@ public sealed class InstanceRunActivationTests
         var launcher = new FakeLauncher();
         var activation = new FakeActivation();
         activation.Running.Add("test:terminal");
-        var handler = new InstanceRequestHandler(new NoWindow(), catalog, TestOpeners.Create(launcher, activation), settings, new CommandRegistry([]), new NoLifetime(), NullLogger<InstanceRequestHandler>.Instance);
+        var handler = new InstanceRequestHandler(new NoWindow(), catalog, TestOpeners.Create(launcher, activation), settings, new CommandRegistry([]), new NoLifetime(), new FakeSettingsWindow(), NullLogger<InstanceRequestHandler>.Instance);
 
         var reply = await handler.HandleAsync(new InstanceRequest(InstanceAction.Run, "test:terminal"), CancellationToken.None);
 

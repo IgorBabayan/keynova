@@ -15,6 +15,20 @@ public interface ILauncherController
     void Toggle();
 }
 
+/// <summary>Opens the settings window. Implemented by the presentation layer; safe to call from any thread.</summary>
+public interface ISettingsWindow
+{
+    void Show();
+}
+
+/// <summary>Where Keynova keeps its files, for "open folder" style actions.</summary>
+public interface IAppDirectories
+{
+    string SettingsFile { get; }
+
+    string LogDirectory { get; }
+}
+
 /// <summary>Ends the background process (as opposed to hiding the launcher).</summary>
 public interface IAppLifetime
 {

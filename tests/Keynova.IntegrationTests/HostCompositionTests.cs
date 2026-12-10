@@ -32,6 +32,8 @@ public sealed class HostCompositionTests
             typeof(IClipboardService), typeof(LauncherViewModel), typeof(LauncherController), typeof(IIconCache),
             typeof(IWindowActivationService), typeof(IAutoStartService), typeof(Keynova.Application.Applications.ApplicationShortcutManager),
             typeof(Keynova.Application.Applications.ApplicationOpener), typeof(ShortcutRecorderViewModel), typeof(TrayController),
+            typeof(Keynova.Application.Launcher.ISettingsWindow), typeof(SettingsWindowController), typeof(Keynova.Presentation.ViewModels.Settings.SettingsViewModel),
+            typeof(Keynova.Application.Launcher.IAppDirectories),
         ];
 
         foreach (var type in required)
@@ -48,7 +50,7 @@ public sealed class HostCompositionTests
 
         var ids = host.Services.GetRequiredService<ICommandRegistry>().Commands.Select(c => c.Id).ToArray();
 
-        CollectionAssert.AreEquivalent(new[] { "keynova.reindex", "keynova.toggle-launch-at-login", "keynova.quit" }, ids);
+        CollectionAssert.AreEquivalent(new[] { "keynova.settings", "keynova.reindex", "keynova.toggle-launch-at-login", "keynova.quit" }, ids);
     }
 
     [TestMethod]

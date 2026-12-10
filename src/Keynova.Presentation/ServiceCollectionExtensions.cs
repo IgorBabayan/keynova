@@ -19,6 +19,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<LauncherViewModel>();
         services.AddSingleton<LauncherController>();
         services.AddSingleton<TrayController>();
+        services.AddTransient<ViewModels.Settings.SettingsViewModel>();
+        services.AddSingleton<SettingsWindowController>();
+        services.AddSingleton<ISettingsWindow>(sp => sp.GetRequiredService<SettingsWindowController>());
         services.AddSingleton<ILauncherController>(sp => sp.GetRequiredService<LauncherController>());
         return services;
     }
