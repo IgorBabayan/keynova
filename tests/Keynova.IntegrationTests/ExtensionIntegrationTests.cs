@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Keynova.Application.Commands;
 using Keynova.Application.Extensions;
 using Keynova.Application.Settings;
@@ -238,6 +239,26 @@ public sealed class ExtensionIntegrationTests
         {
             ExternalCommands.RunTimeout = original;
         }
+    }
+
+    [TestMethod]
+    public async Task AProgramWhoseOutputClosed_CountsAsStopped()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Needs a shell that can close its own output; the code under test is the same on Windows.");
+        }
+
+        // A crash as Keynova sees it on a busy machine: the output has closed, but the system hasn't reported the
+        // exit yet. Treated as running, the next command was written to the dead program ("isn't running") instead
+        // of starting it again. Here the program closes its output and stays, to hold that moment.
+        using var temp = new TempDirectory();
+        var environment = new Dictionary<string, string> { ["PATH"] = Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin:/bin" };
+        await using var program = ExtensionProcess.Start("Closer", "/bin/sh", ["-c", "exec >&-; sleep 30"], temp.Path, environment, (_, _, _) => Task.FromResult<JsonNode?>(null));
+
+        Assert.IsTrue(SpinWait.SpinUntil(() => program.HasExited, TimeSpan.FromSeconds(5)), "it can't answer any more, so it is stopped");
+        var refused = await Assert.ThrowsExactlyAsync<ExtensionException>(() => program.RequestAsync("hello", null, TimeSpan.FromSeconds(5), CancellationToken.None));
+        StringAssert.Contains(refused.Message, "isn't running", "refused at once rather than after the timeout");
     }
 
     [TestMethod]
