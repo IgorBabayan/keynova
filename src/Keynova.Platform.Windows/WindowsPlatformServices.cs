@@ -28,6 +28,9 @@ public sealed class WindowsCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.WindowActivation, "Activate running applications", CapabilityStatus.Available),
         new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.Available, "Per-user Run key; respects Task Manager's startup setting"),
         new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Available, "Notification area"),
+        new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, "ShellExecute"),
+        new(CapabilityIds.Power, "Lock, sleep, restart and shut down", CapabilityStatus.Available, "Apps are never force-closed"),
+        new(CapabilityIds.ClipboardHistory, "Clipboard history", CapabilityStatus.Available, "Text only; skips content password managers mark as private"),
     ];
 }
 
@@ -46,6 +49,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IAutoStartService>(sp => new WindowsAutoStartService(
             sp.GetRequiredService<IStartupRegistry>(),
             WindowsAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova.exe", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
+        services.AddSingleton<IShellService, ShellService>();
+        services.AddSingleton<ISystemPowerService, WindowsPowerService>();
+        services.AddSingleton<IClipboardMonitor, WindowsClipboardMonitor>();
+        services.AddSingleton<ISystemInfoService, WindowsSystemInfoService>();
         services.AddSingleton<IPlatformCapabilityService, WindowsCapabilityService>();
         return services;
     }

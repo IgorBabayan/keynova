@@ -83,6 +83,16 @@
     <Style Selector="Button.shortcut.recording">
       <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     </Style>
+    <Style Selector="Border.editor">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBackgroundBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14" />
+    </Style>
+    <Style Selector="TextBlock.detail.error">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    </Style>
     <Style Selector="Button.danger">
       <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
     </Style>
@@ -424,6 +434,7 @@
           <StackPanel x:Name="ExtensionsPage" IsVisible="{Binding IsExtensions}">
             <TextBlock Classes="section-title" Text="Extensions" />
             <TextBlock Classes="section-subtitle" Text="Built-in commands. Turned-off commands are hidden from search and the command line." />
+            <TextBlock Classes="group-title" Text="Commands" />
             <ItemsControl x:Name="CommandList" ItemsSource="{Binding Commands}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="s:CommandRow">
@@ -436,14 +447,146 @@
                         <TextBlock Text="{Binding Title}" />
                         <TextBlock Classes="detail" Text="{Binding CommandLine}" />
                       </StackPanel>
-                      <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" />
+                      <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" IsEnabled="{Binding IsAvailable}" />
                     </Grid>
                     <Border Classes="row-divider" />
                   </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Classes="detail" Margin="0,14,0,0" Text="Third-party extensions are not supported yet: they will run isolated, with explicit permissions." />
+
+            <!-- Search the Web -->
+            <TextBlock Classes="group-title" Text="Search the Web" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Search engine" />
+                <TextBlock Classes="detail" Text="Offered at the bottom of every search." />
+              </StackPanel>
+              <ComboBox x:Name="EngineBox" Grid.Column="1" Width="230" ItemsSource="{Binding CommandSettings.Engines}" SelectedItem="{Binding CommandSettings.SelectedEngine}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="s:EngineChoice">
+                    <TextBlock Text="{Binding Name}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+            <StackPanel IsVisible="{Binding CommandSettings.IsCustomEngine}" Spacing="6" Margin="0,0,0,10">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox x:Name="CustomSearchBox" Text="{Binding CommandSettings.CustomSearchUrl}" PlaceholderText="https://example.com/search?q={query}" />
+                <Button Grid.Column="1" Margin="8,0,0,0" Content="Save" Command="{Binding CommandSettings.SaveCustomSearchCommand}" />
+              </Grid>
+              <TextBlock Classes="detail error" Text="{Binding CommandSettings.CustomSearchError}" IsVisible="{Binding CommandSettings.HasCustomSearchError}" />
+            </StackPanel>
+
+            <!-- Quick Links -->
+            <TextBlock Classes="group-title" Text="Quick Links" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"
+                       Text="Saved links you open from the launcher by name. With {query} in the URL, type the keyword, a space and the text: “gh keynova”." />
+            <ItemsControl x:Name="QuickLinkList" ItemsSource="{Binding CommandSettings.QuickLinks}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:QuickLinkRow">
+                  <Grid ColumnDefinitions="*,Auto,Auto" MinHeight="44">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        <Border Classes="keycap" IsVisible="{Binding HasKeyword}"><TextBlock Text="{Binding Keyword}" /></Border>
+                      </StackPanel>
+                      <TextBlock Classes="detail" Text="{Binding Url}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="link" Content="Edit" Margin="12,0"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.EditLinkCommand}" CommandParameter="{Binding}" />
+                    <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Remove Quick Link"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveLinkCommand}" CommandParameter="{Binding}">
+                      <Path Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="detail" Text="No Quick Links yet." IsVisible="{Binding !CommandSettings.HasQuickLinks}" />
+            <Button x:Name="AddQuickLinkButton" Margin="0,10,0,0" Content="Add Quick Link…" Command="{Binding CommandSettings.NewLinkCommand}"
+                    IsVisible="{Binding !CommandSettings.IsEditingLink}" />
+            <Border x:Name="QuickLinkEditor" Classes="editor" IsVisible="{Binding CommandSettings.IsEditingLink}" Margin="0,10,0,0">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="group-title" Margin="0" Text="{Binding CommandSettings.LinkEditorTitle}" />
+                <TextBox x:Name="LinkNameBox" Text="{Binding CommandSettings.LinkName}" PlaceholderText="Name, e.g. GitHub" MaxLength="80" />
+                <TextBox x:Name="LinkUrlBox" Text="{Binding CommandSettings.LinkUrl}" PlaceholderText="https://github.com/search?q={query}" />
+                <TextBox x:Name="LinkKeywordBox" Text="{Binding CommandSettings.LinkKeyword}" PlaceholderText="Keyword (optional), e.g. gh" MaxLength="32" />
+                <TextBlock Classes="detail error" Text="{Binding CommandSettings.LinkError}" IsVisible="{Binding CommandSettings.HasLinkError}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                  <Button Content="Cancel" Command="{Binding CommandSettings.CancelLinkCommand}" />
+                  <Button x:Name="SaveQuickLinkButton" Classes="accent" Content="Save" Command="{Binding CommandSettings.SaveLinkCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Search Files -->
+            <TextBlock Classes="group-title" Text="Search Files" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"
+                       Text="Folders searched by name. Build output, caches and version-control folders are skipped." />
+            <TextBlock Classes="detail" Text="Your home folder (add folders to search only those)." IsVisible="{Binding CommandSettings.UsesHomeFolder}" />
+            <ItemsControl ItemsSource="{Binding CommandSettings.FileSearchFolders}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <Grid ColumnDefinitions="*,Auto" MinHeight="40">
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove folder"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveFileSearchFolderCommand}" CommandParameter="{Binding}">
+                      <Path Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Margin="0,10,0,4" Content="Add Folder…" Command="{Binding CommandSettings.AddFileSearchFolderCommand}" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Include hidden files and folders" />
+                <TextBlock Classes="detail" Text="Dot-folders and files with the hidden attribute." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding CommandSettings.IncludeHiddenFiles}" />
+            </Grid>
+
+            <!-- Clipboard History -->
+            <TextBlock Classes="group-title" Text="Clipboard History" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto" IsEnabled="{Binding CommandSettings.IsClipboardSupported}">
+              <StackPanel Classes="label">
+                <TextBlock Text="Record clipboard history" />
+                <TextBlock Classes="detail" TextWrapping="Wrap"
+                           Text="Text only, kept in memory and never saved to disk. Turning it off forgets everything. Content password managers mark as private is always skipped." />
+              </StackPanel>
+              <ToggleSwitch x:Name="ClipboardToggle" Grid.Column="1" IsChecked="{Binding CommandSettings.ClipboardHistoryEnabled}" />
+            </Grid>
+            <TextBlock Classes="detail" Text="Not available on this platform yet." IsVisible="{Binding !CommandSettings.IsClipboardSupported}" />
+            <StackPanel IsVisible="{Binding CommandSettings.ClipboardHistoryEnabled}">
+              <Border Classes="row-divider" />
+              <Grid Classes="setting" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="label"><TextBlock Text="Entries to keep" /></StackPanel>
+                <NumericUpDown Grid.Column="1" Width="140" Increment="10" FormatString="0"
+                               Minimum="{Binding CommandSettings.ClipboardMinEntries}" Maximum="{Binding CommandSettings.ClipboardMaxEntriesLimit}"
+                               Value="{Binding CommandSettings.ClipboardMaxEntries}" />
+              </Grid>
+              <TextBlock Classes="detail" Margin="0,10,0,6" Text="Never record copies from these applications:" />
+              <ItemsControl ItemsSource="{Binding CommandSettings.ExcludedApplications}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="36">
+                      <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Classes="icon" ToolTip.Tip="Remove"
+                              Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveExcludedApplicationCommand}" CommandParameter="{Binding}">
+                        <Path Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                      </Button>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                <TextBox Text="{Binding CommandSettings.NewExcludedApplication}" PlaceholderText="Executable name, e.g. KeePassXC.exe" />
+                <Button Grid.Column="1" Margin="8,0,0,0" Content="Add" Command="{Binding CommandSettings.AddExcludedApplicationCommand}" />
+              </Grid>
+            </StackPanel>
+
+            <TextBlock Classes="detail" Margin="0,18,0,0" Text="Third-party extensions are not supported yet: they will run isolated, with explicit permissions." />
           </StackPanel>
 
           <!-- Advanced -->

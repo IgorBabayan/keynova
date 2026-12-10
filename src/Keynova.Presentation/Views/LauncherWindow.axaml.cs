@@ -52,6 +52,7 @@ public partial class LauncherWindow : Window
                 FocusActiveInput();
             }
         };
+        viewModel.FocusRequested += (_, _) => FocusActiveInput();
         viewModel.Recorder.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ShortcutRecorderViewModel.IsOpen))
@@ -105,6 +106,13 @@ public partial class LauncherWindow : Window
     /// <summary>Puts keyboard focus where typing should go: the action filter or the search box.</summary>
     public void FocusActiveInput()
     {
+        if (ViewModel?.Confirmation.IsOpen == true)
+        {
+            // The prompt takes focus so nothing typed reaches the search box while it is open.
+            ConfirmPanel.Focus(NavigationMethod.Pointer);
+            return;
+        }
+
         if (ViewModel?.AliasEditor.IsOpen == true)
         {
             AliasBox.Focus(NavigationMethod.Pointer);
@@ -131,6 +139,22 @@ public partial class LauncherWindow : Window
     {
         if (ViewModel is not { } vm)
         {
+            return;
+        }
+
+        if (vm.Confirmation.IsOpen)
+        {
+            // Only Enter confirms; every other key is swallowed so nothing runs by accident.
+            if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
+            {
+                _ = vm.ConfirmAsync();
+            }
+            else if (e.Key == Key.Escape)
+            {
+                vm.Escape();
+            }
+
+            e.Handled = true;
             return;
         }
 
@@ -184,6 +208,13 @@ public partial class LauncherWindow : Window
         if (e.KeyModifiers.HasFlag(KeyModifiers.Alt) && e.Key is >= Key.D1 and <= Key.D9)
         {
             _ = vm.ExecuteNumberedAsync(e.Key - Key.D0);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Back && vm.IsInList && string.IsNullOrEmpty(vm.Query))
+        {
+            vm.ExitList();
             e.Handled = true;
             return;
         }
@@ -242,7 +273,7 @@ public partial class LauncherWindow : Window
 
     private void OnPreviewTextInput(object? sender, TextInputEventArgs e)
     {
-        if (ViewModel?.Recorder.IsOpen == true)
+        if (ViewModel?.Recorder.IsOpen == true || ViewModel?.Confirmation.IsOpen == true)
         {
             e.Handled = true;
         }

@@ -197,3 +197,145 @@ internal sealed class FakeCommand(string id, string title, string iconKey = "com
         return Task.FromResult(Result);
     }
 }
+
+internal sealed class FakeShell : IShellService
+{
+    public List<Uri> OpenedUrls { get; } = [];
+
+    public List<string> OpenedPaths { get; } = [];
+
+    public List<string> Revealed { get; } = [];
+
+    public LaunchResult NextResult { get; set; } = LaunchResult.Success;
+
+    public Task<LaunchResult> OpenUrlAsync(Uri url, CancellationToken cancellationToken)
+    {
+        OpenedUrls.Add(url);
+        return Task.FromResult(NextResult);
+    }
+
+    public Task<LaunchResult> OpenPathAsync(string path, CancellationToken cancellationToken)
+    {
+        OpenedPaths.Add(path);
+        return Task.FromResult(NextResult);
+    }
+
+    public Task<LaunchResult> RevealPathAsync(string path, CancellationToken cancellationToken)
+    {
+        Revealed.Add(path);
+        return Task.FromResult(NextResult);
+    }
+}
+
+internal sealed class FakePower(params PowerAction[] supported) : ISystemPowerService
+{
+    public List<PowerAction> Executed { get; } = [];
+
+    public bool IsSupported(PowerAction action) => supported.Contains(action);
+
+    public Task<LaunchResult> ExecuteAsync(PowerAction action, CancellationToken cancellationToken)
+    {
+        Executed.Add(action);
+        return Task.FromResult(LaunchResult.Success);
+    }
+}
+
+internal sealed class FakeClipboardMonitor(bool supported = true) : IClipboardMonitor
+{
+    public event EventHandler<ClipboardTextCopied>? TextCopied;
+
+    public bool IsSupported => supported;
+
+    public bool IsRunning { get; private set; }
+
+    public bool RefuseStart { get; set; }
+
+    public int Starts { get; private set; }
+
+    public bool Start()
+    {
+        Starts++;
+        IsRunning = supported && !RefuseStart;
+        return IsRunning;
+    }
+
+    public void Stop() => IsRunning = false;
+
+    public void Copy(string text, string? source = null) =>
+        TextCopied?.Invoke(this, new ClipboardTextCopied(text, source, DateTimeOffset.UtcNow));
+
+    public void Dispose() => Stop();
+}
+
+/// <summary>A list command whose results are set by the test; can answer synchronously or later.</summary>
+internal sealed class FakeListCommand(string id = "test.list", string title = "Test List") : Keynova.Extensions.Abstractions.IListCommand
+{
+    public List<string> Queries { get; } = [];
+
+    public int Closed { get; private set; }
+
+    public Func<string, IReadOnlyList<Keynova.Extensions.Abstractions.ListSection>> Results { get; set; } = q =>
+    [
+        new(q.Length == 0 ? "Everything" : "Matches",
+        [
+            MakeItem("first", "First " + q),
+            MakeItem("second", "Second " + q),
+        ]),
+    ];
+
+    /// <summary>When set, searches complete only when the test completes this source.</summary>
+    public TaskCompletionSource<IReadOnlyList<Keynova.Extensions.Abstractions.ListSection>>? Pending { get; set; }
+
+    public string Id => id;
+
+    public string Title => title;
+
+    public string? Subtitle => "Test";
+
+    public IReadOnlyList<string> Keywords { get; } = [];
+
+    public string IconKey => "file-search";
+
+    public bool HidesLauncher => false;
+
+    public string Placeholder => "Search the test list…";
+
+    public string EmptyMessage => "Nothing in the test list.";
+
+    public List<string> Executed { get; } = [];
+
+    public Task<CommandResult> ExecuteAsync(CancellationToken cancellationToken) => Task.FromResult(CommandResult.Done);
+
+    public ValueTask<IReadOnlyList<Keynova.Extensions.Abstractions.ListSection>> SearchAsync(string query, CancellationToken cancellationToken)
+    {
+        Queries.Add(query);
+        return Pending is { } pending
+            ? new ValueTask<IReadOnlyList<Keynova.Extensions.Abstractions.ListSection>>(pending.Task.WaitAsync(cancellationToken))
+            : ValueTask.FromResult(Results(query));
+    }
+
+    public void OnClosed() => Closed++;
+
+    public Keynova.Extensions.Abstractions.ListItem Item(string itemId, string itemTitle, bool hides = false) => new()
+    {
+        Id = itemId,
+        Title = itemTitle,
+        IconKey = "file",
+        Actions =
+        [
+            new Keynova.Extensions.Abstractions.ItemAction("run", "Use " + itemTitle, "file", _ =>
+            {
+                Executed.Add(itemId);
+                return Task.FromResult(CommandResult.Done);
+            }, hides),
+        ],
+    };
+
+    private static Keynova.Extensions.Abstractions.ListItem MakeItem(string itemId, string itemTitle) => new()
+    {
+        Id = itemId,
+        Title = itemTitle,
+        IconKey = "file",
+        Actions = [new Keynova.Extensions.Abstractions.ItemAction("run", "Use " + itemTitle, "file", _ => Task.FromResult(CommandResult.Done), false)],
+    };
+}

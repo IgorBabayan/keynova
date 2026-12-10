@@ -122,7 +122,7 @@ public sealed unsafe class WindowsWindowActivationService(ILogger<WindowsWindowA
         return 1;
     }
 
-    private static string? ProcessPath(uint pid)
+    internal static string? ProcessPath(uint pid)
     {
         var process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
         if (process == 0)

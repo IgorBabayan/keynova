@@ -7,6 +7,7 @@ using Keynova.Application.Settings;
 using Keynova.Application.Storage;
 using Keynova.Domain.Applications;
 using Keynova.Domain.Input;
+using Keynova.Extensions.Abstractions;
 using Keynova.Platform.Abstractions;
 using Keynova.Presentation.Services;
 using Microsoft.Extensions.Logging;
@@ -32,9 +33,11 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     public const int RecentCount = 5;
 
     private readonly IUsageStore _usage;
+    private readonly InlineResultService? _inline;
     private IReadOnlyList<ResultRow> _results = [];
     private string? _hotkeyWarning;
     private CancellationTokenSource? _searchCts;
+    private CancellationTokenSource? _listCts;
 
     public LauncherViewModel(
         ISearchService search,
@@ -46,8 +49,10 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         ShortcutRecorderViewModel recorder,
         ILogger<LauncherViewModel> logger,
         IUsageStore? usage = null,
-        IAliasStore? aliases = null)
+        IAliasStore? aliases = null,
+        InlineResultService? inline = null)
     {
+        _inline = inline;
         Recorder = recorder;
         _usage = usage ?? new InMemoryUsageStore();
         AliasEditor = new AliasEditorViewModel(aliases ?? new InMemoryAliasStore());
@@ -78,6 +83,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     /// <summary>Raised when the launcher must become visible again, e.g. to show a launch error.</summary>
     public event EventHandler? ShowRequested;
 
+    /// <summary>Raised when keyboard focus should move: a prompt opened or closed, or the search text was replaced.</summary>
+    public event EventHandler? FocusRequested;
+
     /// <summary>Raised after <see cref="SelectedRow"/> changes so the view can scroll it into view.</summary>
     public event EventHandler? SelectionChanged;
 
@@ -90,6 +98,32 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     public ShortcutRecorderViewModel Recorder { get; }
 
     public AliasEditorViewModel AliasEditor { get; }
+
+    public ConfirmationViewModel Confirmation { get; } = new();
+
+    /// <summary>The list command whose own list is shown (Search Files…), or null for the main search.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInList), nameof(ListTitle), nameof(ListIconKey), nameof(Placeholder), nameof(EmptyTitle), nameof(EmptyDetail), nameof(LoadingTitle), nameof(LoadingDetail), nameof(IsLoading), nameof(IsEmpty))]
+    public partial IListCommand? ActiveList { get; private set; }
+
+    /// <summary>True while a list command is still producing results for the current text.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLoading), nameof(IsEmpty))]
+    public partial bool IsSearching { get; private set; }
+
+    public bool IsInList => ActiveList is not null;
+
+    public string? ListTitle => ActiveList?.Title;
+
+    public string ListIconKey => ActiveList?.IconKey ?? "search";
+
+    public string Placeholder => ActiveList?.Placeholder ?? "Search applications and commands…";
+
+    public string LoadingTitle => IsInList ? "Searching…" : "Indexing applications…";
+
+    public string LoadingDetail => IsInList ? "The first search builds an index of names; later ones are instant." : "This only takes a moment.";
+
+    public string EmptyDetail => IsInList ? string.Empty : "Try a shorter name, an acronym such as “vsc”, or the app's executable name.";
 
     public IReadOnlyList<string> ActionShortcutParts { get; }
 
@@ -131,11 +165,13 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<ResultRow> Results => _results;
 
-    public bool IsLoading => _results.Count == 0 && !_catalog.HasIndexedOnce;
+    public bool IsLoading => _results.Count == 0 && (IsInList ? IsSearching : !_catalog.HasIndexedOnce);
 
     public bool IsEmpty => _results.Count == 0 && !IsLoading;
 
-    public string EmptyTitle => string.IsNullOrWhiteSpace(Query) ? "Nothing to show yet" : $"No results for “{Query.Trim()}”";
+    public string EmptyTitle => ActiveList is { } list
+        ? list.EmptyMessage
+        : string.IsNullOrWhiteSpace(Query) ? "Nothing to show yet" : $"No results for “{Query.Trim()}”";
 
     /// <summary>Called by the window each time it is about to be shown.</summary>
     public void OnOpening()
@@ -164,7 +200,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         // Never leave global shortcuts suspended behind a hidden recorder.
         Recorder.Cancel();
         AliasEditor.Cancel();
+        Confirmation.Cancel();
         CloseActionPanel();
+        ExitList();
     }
 
     public void OnDeactivated()
@@ -185,6 +223,13 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     /// <summary>Escape: closes the action panel first, otherwise hides the launcher.</summary>
     public void Escape()
     {
+        if (Confirmation.IsOpen)
+        {
+            Confirmation.Cancel();
+            FocusRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         if (AliasEditor.IsOpen)
         {
             AliasEditor.Cancel();
@@ -203,7 +248,100 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (IsInList)
+        {
+            ExitList();
+            return;
+        }
+
         RequestHide();
+    }
+
+    /// <summary>Opens a list command's own list in place of the main search.</summary>
+    public void EnterList(IListCommand list)
+    {
+        CloseActionPanel();
+        if (ActiveList is { } previous && !ReferenceEquals(previous, list))
+        {
+            ExitList();
+        }
+
+        ActiveList = list;
+        if (NoticeKind != NoticeKind.Warning)
+        {
+            ClearNotice();
+        }
+
+        ResetQuery();
+        FocusRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Returns to the main search.</summary>
+    public void ExitList()
+    {
+        if (ActiveList is not { } list)
+        {
+            return;
+        }
+
+        _listCts?.Cancel();
+        _listCts?.Dispose();
+        _listCts = null;
+        IsSearching = false;
+        ActiveList = null;
+        try
+        {
+            list.OnClosed();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Closing {Command} failed", list.Id);
+        }
+
+        ResetQuery();
+    }
+
+    /// <summary>Runs a command the way the launcher would: a list opens, a confirmation asks first.</summary>
+    public void Run(IKeynovaCommand command)
+    {
+        CloseActionPanel();
+        if (command is IListCommand list)
+        {
+            EnterList(list);
+            return;
+        }
+
+        var item = _catalog.FindItem(ApplicationCatalog.ItemIdFor(command)) ?? new SearchItem
+        {
+            Id = ApplicationCatalog.ItemIdFor(command),
+            Title = command.Title,
+            Kind = SearchItemKind.Command,
+            Payload = command,
+            IconKey = command.IconKey,
+        };
+        if (GetActions(item).FirstOrDefault() is { } action)
+        {
+            _ = ExecuteAsync(action);
+        }
+    }
+
+    public Task ConfirmAsync()
+    {
+        var running = Confirmation.ConfirmAsync();
+        FocusRequested?.Invoke(this, EventArgs.Empty);
+        return running;
+    }
+
+    private void ResetQuery()
+    {
+        if (Query.Length > 0)
+        {
+            Query = string.Empty;
+        }
+        else
+        {
+            Refresh();
+        }
     }
 
     public void OpenSettings()
@@ -257,7 +395,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         if (SelectedRow is { } current)
         {
             current.IsSelected = true;
-            PrimaryActionTitle = current.Item.Kind == SearchItemKind.Command ? "Run Command" : "Open Application";
+            PrimaryActionTitle = PrimaryTitle(current.Item);
         }
         else
         {
@@ -348,6 +486,44 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ResultAction> GetActions(SearchItem item)
     {
         var actions = _actions.GetActions(item).ToList();
+        if (item.Payload is IListCommand list && actions.Count > 0)
+        {
+            actions[0] = actions[0] with
+            {
+                Title = "Open Command",
+                Execute = _ =>
+                {
+                    RunOnUi(() => EnterList(list));
+                    return Task.FromResult(ActionOutcome.Done);
+                },
+                HidesLauncher = false,
+            };
+        }
+        else if (item.Payload is IKeynovaCommand { Confirmation: { } confirmation } && actions.Count > 0)
+        {
+            // Never run straight away: Enter, the action panel and the command line all ask first.
+            var run = actions[0];
+            actions[0] = run with
+            {
+                Execute = _ =>
+                {
+                    RunOnUi(() =>
+                    {
+                        CloseActionPanel();
+                        Confirmation.Ask(confirmation, () => ExecuteAsync(run));
+                        FocusRequested?.Invoke(this, EventArgs.Empty);
+                    });
+                    return Task.FromResult(ActionOutcome.Done);
+                },
+                HidesLauncher = false,
+            };
+        }
+
+        if (item.Kind == SearchItemKind.Result)
+        {
+            return actions;
+        }
+
         if (item.Payload is AppEntry app)
         {
             var assigned = _settings.Current.Shortcuts.Applications.Any(a => a.ApplicationId == app.Id);
@@ -395,6 +571,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         }
 
         ActionOutcome outcome;
+        var list = ActiveList;
         try
         {
             outcome = await action.Execute(CancellationToken.None);
@@ -421,6 +598,23 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
                     ShowNotice(outcome.Message, NoticeKind.Success);
                     break;
             }
+
+            if (outcome.Query is { } query)
+            {
+                ExitList();
+                Query = query;
+                FocusRequested?.Invoke(this, EventArgs.Empty);
+            }
+            else if (!hideFirst && outcome.Status == ActionStatus.Success && list is not null && ReferenceEquals(list, ActiveList))
+            {
+                // The action may have changed the list (a deleted clipboard entry): show it as it is now.
+                var selected = SelectedIndex;
+                Refresh();
+                if (selected >= 0 && _results.Count > 0)
+                {
+                    Select(Math.Min(selected, _results.Count - 1));
+                }
+            }
         });
     }
 
@@ -429,6 +623,8 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         _catalog.IndexChanged -= OnIndexChanged;
         _searchCts?.Cancel();
         _searchCts?.Dispose();
+        _listCts?.Cancel();
+        _listCts?.Dispose();
     }
 
     partial void OnQueryChanged(string value)
@@ -444,6 +640,12 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     /// <summary>Rebuilds the rows for the current query against the current index.</summary>
     public void Refresh()
     {
+        if (ActiveList is { } list)
+        {
+            RefreshList(list);
+            return;
+        }
+
         _searchCts?.Cancel();
         _searchCts?.Dispose();
         _searchCts = new CancellationTokenSource();
@@ -455,13 +657,112 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         {
             (rows, results) = string.IsNullOrWhiteSpace(Query)
                 ? BuildEmptyState()
-                : BuildSearchResults(_search.Search(Query, ResultLimit, token));
+                : BuildSearchResults(_search.Search(Query, ResultLimit, token), _inline?.GetResults(Query) ?? InlineResults.None);
         }
         catch (OperationCanceledException)
         {
             return;
         }
 
+        SetRows(rows, results);
+    }
+
+    private void RefreshList(IListCommand list)
+    {
+        _listCts?.Cancel();
+        _listCts?.Dispose();
+        _listCts = new CancellationTokenSource();
+        var token = _listCts.Token;
+
+        ValueTask<IReadOnlyList<ListSection>> pending;
+        try
+        {
+            pending = list.SearchAsync(Query, token);
+        }
+        catch (Exception ex)
+        {
+            ListFailed(list, ex);
+            return;
+        }
+
+        if (pending.IsCompletedSuccessfully)
+        {
+            IsSearching = false;
+            ApplyList(pending.Result);
+            return;
+        }
+
+        // Keep showing the previous rows until the new ones arrive, so typing never flickers.
+        IsSearching = true;
+        _ = CompleteListAsync(list, pending.AsTask(), token);
+    }
+
+    private async Task CompleteListAsync(IListCommand list, Task<IReadOnlyList<ListSection>> pending, CancellationToken token)
+    {
+        try
+        {
+            var sections = await pending.ConfigureAwait(false);
+            RunOnUi(() =>
+            {
+                if (!token.IsCancellationRequested && ReferenceEquals(ActiveList, list))
+                {
+                    IsSearching = false;
+                    ApplyList(sections);
+                }
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            RunOnUi(() =>
+            {
+                if (!token.IsCancellationRequested && ReferenceEquals(ActiveList, list))
+                {
+                    ListFailed(list, ex);
+                }
+            });
+        }
+    }
+
+    private void ListFailed(IListCommand list, Exception ex)
+    {
+        _logger.LogError(ex, "{Command} failed", list.Id);
+        IsSearching = false;
+        ApplyList([]);
+        ShowNotice($"{list.Title} failed: {ex.Message}", NoticeKind.Error);
+    }
+
+    private void ApplyList(IReadOnlyList<ListSection> sections)
+    {
+        var rows = new List<LauncherRow>();
+        var results = new List<ResultRow>();
+        foreach (var section in sections)
+        {
+            if (section.Items.Count == 0)
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrEmpty(section.Title))
+            {
+                rows.Add(new GroupHeaderRow(section.Title));
+            }
+
+            foreach (var item in section.Items)
+            {
+                var row = new ResultRow(SearchItems.FromListItem(item), [], item.Accessory ?? string.Empty, false);
+                rows.Add(row);
+                results.Add(row);
+            }
+        }
+
+        SetRows(rows, results);
+    }
+
+    private void SetRows(IReadOnlyList<LauncherRow> rows, List<ResultRow> results)
+    {
         for (var i = 0; i < rows.Count; i++)
         {
             if (rows[i] is ResultRow row)
@@ -545,6 +846,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
         AddGroup("Applications", SearchItemKind.Application);
         AddGroup("Commands", SearchItemKind.Command);
+        AddGroup("Quick Links", SearchItemKind.Link);
         return (rows, results);
 
         void AddGroup(string title, SearchItemKind kind)
@@ -571,16 +873,27 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         }
     }
 
-    private (IReadOnlyList<LauncherRow>, List<ResultRow>) BuildSearchResults(IReadOnlyList<SearchHit> hits)
+    private (IReadOnlyList<LauncherRow>, List<ResultRow>) BuildSearchResults(IReadOnlyList<SearchHit> hits, InlineResults inline)
     {
         var shortcutLabels = ShortcutLabels();
-        var rows = new List<LauncherRow>(hits.Count + 2);
-        var results = new List<ResultRow>(hits.Count);
+        var rows = new List<LauncherRow>(hits.Count + inline.Top.Count + inline.Fallback.Count + 4);
+        var results = new List<ResultRow>(hits.Count + inline.Top.Count + inline.Fallback.Count);
+
+        // A calculation or a typed address answers the text directly, so it comes first.
+        foreach (var item in inline.Top)
+        {
+            AddInline(item);
+        }
 
         // Groups appear in the order of their best match, so the top hit is always first.
         foreach (var group in hits.GroupBy(h => h.Item.Kind))
         {
-            rows.Add(new GroupHeaderRow(group.Key == SearchItemKind.Application ? "Applications" : "Commands"));
+            rows.Add(new GroupHeaderRow(group.Key switch
+            {
+                SearchItemKind.Application => "Applications",
+                SearchItemKind.Link => "Quick Links",
+                _ => "Commands",
+            }));
             foreach (var hit in group)
             {
                 var row = shortcutLabels.TryGetValue(hit.Item.Id, out var label)
@@ -591,10 +904,43 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             }
         }
 
+        if (inline.Fallback.Count > 0)
+        {
+            rows.Add(new GroupHeaderRow($"Use “{Shorten(Query.Trim())}” with…"));
+            foreach (var item in inline.Fallback)
+            {
+                AddInline(item);
+            }
+        }
+
         return (rows, results);
+
+        void AddInline(SearchItem item)
+        {
+            var row = new ResultRow(item, [], (item.Payload as ListItem)?.Accessory ?? string.Empty, false);
+            rows.Add(row);
+            results.Add(row);
+        }
     }
 
-    private static string KindLabel(SearchItemKind kind) => kind == SearchItemKind.Application ? "Application" : "Command";
+    private static string Shorten(string text) => text.Length <= 40 ? text : string.Concat(text.AsSpan(0, 39), "…");
+
+    private static string KindLabel(SearchItemKind kind) => kind switch
+    {
+        SearchItemKind.Application => "Application",
+        SearchItemKind.Link => "Quick Link",
+        SearchItemKind.Command => "Command",
+        _ => string.Empty,
+    };
+
+    private static string PrimaryTitle(SearchItem item) => item.Payload switch
+    {
+        IListCommand => "Open Command",
+        IKeynovaCommand => "Run Command",
+        ListItem { Actions.Count: > 0 } listItem => listItem.Actions[0].Title,
+        AppEntry => "Open Application",
+        _ => "Open",
+    };
 
     private void AttachIcon(ResultRow row)
     {

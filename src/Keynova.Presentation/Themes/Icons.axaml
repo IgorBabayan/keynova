@@ -25,6 +25,16 @@
   <StreamGeometry x:Key="Icon.chevron-up">M6,15 L12,9 L18,15</StreamGeometry>
   <StreamGeometry x:Key="Icon.chevron-down">M6,9 L12,15 L18,9</StreamGeometry>
   <StreamGeometry x:Key="Icon.tag">M3.5,12.2 L3.5,4.5 Q3.5,3.5 4.5,3.5 L12.2,3.5 L20.5,11.8 L11.8,20.5 Z M8,8 H8.1</StreamGeometry>
+  <StreamGeometry x:Key="Icon.calculator">M7,3.5 H17 Q18.5,3.5 18.5,5 V19 Q18.5,20.5 17,20.5 H7 Q5.5,20.5 5.5,19 V5 Q5.5,3.5 7,3.5 Z M8.5,6.5 H15.5 V9.5 H8.5 Z M9,13 H9.1 M12,13 H12.1 M15,13 H15.1 M9,16.5 H9.1 M12,16.5 H12.1 M15,16.5 H15.1</StreamGeometry>
+  <StreamGeometry x:Key="Icon.globe">M3.5,12 A8.5,8.5 0 1 0 20.5,12 A8.5,8.5 0 1 0 3.5,12 Z M3.5,12 H20.5 M12,3.5 C8.5,7 8.5,17 12,20.5 C15.5,17 15.5,7 12,3.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.link">M10,14 L14,10 M8.5,11.5 L6.5,13.5 A3.5,3.5 0 0 0 11.5,18.5 L13.5,16.5 M15.5,12.5 L17.5,10.5 A3.5,3.5 0 0 0 12.5,5.5 L10.5,7.5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.file">M7,3.5 H13.5 L18.5,8.5 V19 Q18.5,20.5 17,20.5 H7 Q5.5,20.5 5.5,19 V5 Q5.5,3.5 7,3.5 Z M13.5,3.5 V8.5 H18.5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.file-search">M11,20.5 H7 Q5.5,20.5 5.5,19 V5 Q5.5,3.5 7,3.5 H13.5 L18.5,8.5 V11 M13.5,3.5 V8.5 H18.5 M13,16 A2.5,2.5 0 1 0 18,16 A2.5,2.5 0 1 0 13,16 Z M17.4,17.9 L19.5,20</StreamGeometry>
+  <StreamGeometry x:Key="Icon.clipboard">M8.5,5.5 H7 Q5.5,5.5 5.5,7 V19 Q5.5,20.5 7,20.5 H17 Q18.5,20.5 18.5,19 V7 Q18.5,5.5 17,5.5 H15.5 M9,3.5 H15 V7 H9 Z M9,11.5 H15 M9,15 H13</StreamGeometry>
+  <StreamGeometry x:Key="Icon.lock">M7,10.5 H17 Q18.5,10.5 18.5,12 V18.5 Q18.5,20 17,20 H7 Q5.5,20 5.5,18.5 V12 Q5.5,10.5 7,10.5 Z M8.5,10.5 V8 A3.5,3.5 0 0 1 15.5,8 V10.5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.moon">M19.5,14.5 A8,8 0 1 1 9.5,4.5 A6.5,6.5 0 0 0 19.5,14.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.sign-out">M10,4.5 H6.5 Q5,4.5 5,6 V18 Q5,19.5 6.5,19.5 H10 M14.5,8 L18.5,12 L14.5,16 M18.5,12 H9.5</StreamGeometry>
+  <StreamGeometry x:Key="Icon.dot">M11,12 A1,1 0 1 0 13,12 A1,1 0 1 0 11,12 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.puzzle">M9,4.5 A2,2 0 0 1 13,4.5 V6 H17.5 V10.5 H19 A2,2 0 0 1 19,14.5 H17.5 V19 H13 V17.5 A2,2 0 0 0 9,17.5 V19 H4.5 V14.5 H6 A2,2 0 0 0 6,10.5 H4.5 V6 H9 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.warning">M12,4 L21,19.5 H3 Z M12,10 V14 M12,16.8 V17</StreamGeometry>
 </ResourceDictionary>

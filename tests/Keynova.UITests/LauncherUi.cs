@@ -72,10 +72,14 @@ internal sealed class SyntheticIconCache : IIconCache
 /// <summary>A launcher window wired to test doubles, shown in the headless platform.</summary>
 internal sealed class LauncherUi : IDisposable
 {
-    public LauncherUi(bool index = true, bool icons = true)
+    /// <param name="builtIns">Adds a list command, Restart (with confirmation) and the inline providers.</param>
+    public LauncherUi(bool index = true, bool icons = true, bool builtIns = false)
     {
         Command = new FakeCommand("keynova.reindex", "Rebuild Application Index", "refresh", hidesLauncher: false);
-        Catalog = new ApplicationCatalog(Discovery, new CommandRegistry([Command, new FakeCommand("keynova.quit", "Quit Keynova", "power")]),
+        IReadOnlyList<Keynova.Extensions.Abstractions.IKeynovaCommand> commands = builtIns
+            ? [Command, new FakeCommand("keynova.quit", "Quit Keynova", "power"), List, new Keynova.Extensions.BuiltIn.PowerCommand(PowerAction.Restart, Power)]
+            : [Command, new FakeCommand("keynova.quit", "Quit Keynova", "power")];
+        Catalog = new ApplicationCatalog(Discovery, new CommandRegistry(commands),
             Settings, new CatalogRefresher(), NullLogger<ApplicationCatalog>.Instance, Usage, Aliases);
         if (index)
         {
@@ -95,7 +99,14 @@ internal sealed class LauncherUi : IDisposable
             new ShortcutRecorderViewModel(Settings, Shortcuts, Catalog),
             NullLogger<LauncherViewModel>.Instance,
             Usage,
-            Aliases);
+            Aliases,
+            builtIns
+                ? new InlineResultService(
+                [
+                    new Keynova.Extensions.BuiltIn.CalculatorProvider(Clipboard),
+                    new Keynova.Extensions.BuiltIn.WebSearchProvider(Shell, Settings),
+                ], Settings)
+                : null);
         ViewModel.HideRequested += (_, _) => HideRequests++;
         Window = new LauncherWindow(ViewModel);
         ViewModel.OnOpening();
@@ -109,6 +120,14 @@ internal sealed class LauncherUi : IDisposable
     public FakeLauncher Launcher { get; } = new();
 
     public FakeActivation Activation { get; } = new();
+
+    public FakeListCommand List { get; } = new("test.files", "Search Files");
+
+    public FakePower Power { get; } = new(PowerAction.Restart);
+
+    public FakeShell Shell { get; } = new();
+
+    public FakeClipboard Clipboard { get; } = new();
 
     public Keynova.Application.Storage.InMemoryUsageStore Usage { get; } = new();
 

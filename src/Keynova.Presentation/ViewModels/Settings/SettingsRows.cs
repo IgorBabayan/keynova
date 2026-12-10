@@ -26,8 +26,8 @@ public sealed record FavoriteRow(string Id, string Title);
 
 public sealed record AliasRow(string ItemId, string Title, string Alias);
 
-/// <summary>A built-in command that can be turned off.</summary>
-public sealed partial class CommandRow(string id, string title, string iconKey) : ObservableObject
+/// <summary>A built-in command or inline result provider that can be turned off.</summary>
+public sealed partial class CommandRow(string id, string title, string iconKey, string? detail = null, bool isAvailable = true) : ObservableObject
 {
     public string Id { get; } = id;
 
@@ -35,7 +35,10 @@ public sealed partial class CommandRow(string id, string title, string iconKey) 
 
     public string IconKey { get; } = iconKey;
 
-    public string CommandLine => $"keynova --command {Id}";
+    /// <summary>The command line for commands, a short description for inline providers, or why it is unavailable.</summary>
+    public string CommandLine { get; } = detail ?? $"keynova --command {id}";
+
+    public bool IsAvailable { get; } = isAvailable;
 
     [ObservableProperty]
     public partial bool Enabled { get; set; }

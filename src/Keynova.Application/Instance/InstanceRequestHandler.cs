@@ -19,7 +19,8 @@ public sealed class InstanceRequestHandler(
     ICommandRegistry commands,
     IAppLifetime lifetime,
     ISettingsWindow settingsWindow,
-    ILogger<InstanceRequestHandler> logger)
+    ILogger<InstanceRequestHandler> logger,
+    ICommandPresenter? presenter = null)
 {
     /// <summary>How long --run waits for the first index after a cold start.</summary>
     public static TimeSpan IndexWait { get; set; } = TimeSpan.FromSeconds(15);
@@ -135,6 +136,25 @@ public sealed class InstanceRequestHandler(
         {
             var known = string.Join(", ", commands.Commands.Select(c => c.Id));
             return InstanceReply.Fail($"Unknown command '{id}'. Available: {known}.");
+        }
+
+        if (!command.IsAvailable)
+        {
+            return InstanceReply.Fail(command.UnavailableReason ?? $"'{command.Title}' is not available on this platform yet.");
+        }
+
+        if (command is IListCommand || command.Confirmation is not null)
+        {
+            // Lists are shown in the launcher; anything that needs confirmation is never run blind.
+            if (presenter is null)
+            {
+                return InstanceReply.Fail($"'{command.Title}' can only be used from the launcher.");
+            }
+
+            presenter.Present(command);
+            return new InstanceReply(true, command is IListCommand
+                ? $"Opened {command.Title} in the launcher."
+                : $"Confirm {command.Title} in the launcher.");
         }
 
         var result = await command.ExecuteAsync(cancellationToken).ConfigureAwait(false);

@@ -4,6 +4,12 @@ public enum SearchItemKind
 {
     Application,
     Command,
+
+    /// <summary>A transient row from a list command or an inline provider; the payload is a <c>ListItem</c>.</summary>
+    Result,
+
+    /// <summary>A saved link (Quick Link) from an <c>IItemSource</c>; the payload is a <c>ListItem</c>.</summary>
+    Link,
 }
 
 /// <summary>An immutable searchable entry. The payload is the <c>AppEntry</c> or <c>IKeynovaCommand</c>.</summary>
@@ -31,6 +37,22 @@ public sealed class SearchItem
     public int Boost { get; init; }
 
     public string IconKey { get; init; } = "app";
+}
+
+public static class SearchItems
+{
+    public const string ResultIdPrefix = "result:";
+
+    /// <summary>Wraps a list or inline row so it can be shown and acted on like any other result.</summary>
+    public static SearchItem FromListItem(Keynova.Extensions.Abstractions.ListItem item) => new()
+    {
+        Id = ResultIdPrefix + item.Id,
+        Title = item.Title,
+        Subtitle = item.Subtitle,
+        Kind = SearchItemKind.Result,
+        Payload = item,
+        IconKey = item.IconKey,
+    };
 }
 
 /// <param name="Highlights">Indices of matched characters in <see cref="SearchItem.Title"/>.</param>

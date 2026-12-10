@@ -15,6 +15,15 @@ public interface ILauncherController
     void Toggle();
 }
 
+/// <summary>
+/// Shows the launcher and runs a command the way the launcher would: a list command opens its list and a
+/// command that needs confirmation asks first. Implemented by the presentation layer; safe from any thread.
+/// </summary>
+public interface ICommandPresenter
+{
+    void Present(Keynova.Extensions.Abstractions.IKeynovaCommand command);
+}
+
 /// <summary>Opens the settings window. Implemented by the presentation layer; safe to call from any thread.</summary>
 public interface ISettingsWindow
 {

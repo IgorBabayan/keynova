@@ -18,6 +18,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<CatalogRefresher>();
         services.AddSingleton<ApplicationCatalog>();
         services.AddSingleton<ISearchService, SearchService>();
+        services.AddSingleton<InlineResultService>();
         services.AddSingleton<ApplicationOpener>();
         services.AddSingleton<ApplicationShortcutManager>();
         services.AddSingleton<IActionService, ActionService>();

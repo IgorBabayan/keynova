@@ -14,7 +14,7 @@ namespace Keynova.Presentation.Services;
 /// Owns the single launcher window. The window is created once and kept alive while hidden,
 /// so warm activation only has to position and show it.
 /// </summary>
-public sealed class LauncherController : ILauncherController, IDisposable
+public sealed class LauncherController : ILauncherController, ICommandPresenter, IDisposable
 {
     private readonly LauncherViewModel _viewModel;
     private readonly ISettingsService _settings;
@@ -76,6 +76,13 @@ public sealed class LauncherController : ILauncherController, IDisposable
         {
             ShowCore();
         }
+    });
+
+    public void Present(Keynova.Extensions.Abstractions.IKeynovaCommand command) => _ui.Post(() =>
+    {
+        ShowCore();
+        _viewModel.Run(command);
+        _window?.FocusActiveInput();
     });
 
     /// <summary>Idempotent: called on shutdown and again when the container is disposed.</summary>

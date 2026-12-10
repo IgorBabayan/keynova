@@ -135,6 +135,9 @@ public static class CapabilityIds
     public const string WindowActivation = "window.activation";
     public const string AutoStart = "system.autostart";
     public const string Tray = "system.tray";
+    public const string OpenFiles = "system.open-files";
+    public const string Power = "system.power";
+    public const string ClipboardHistory = "system.clipboard-history";
 }
 
 public interface IPlatformCapabilityService
@@ -142,4 +145,64 @@ public interface IPlatformCapabilityService
     string PlatformName { get; }
 
     IReadOnlyList<PlatformCapability> GetCapabilities();
+}
+
+/// <summary>Opens URLs, files and folders with the user's default applications.</summary>
+public interface IShellService
+{
+    /// <summary>Opens <paramref name="url"/> in the default handler. Callers decide which schemes are allowed.</summary>
+    Task<LaunchResult> OpenUrlAsync(Uri url, CancellationToken cancellationToken);
+
+    /// <summary>Opens an existing file with its default application, or a folder in the file manager.</summary>
+    Task<LaunchResult> OpenPathAsync(string path, CancellationToken cancellationToken);
+
+    /// <summary>Shows the file manager with <paramref name="path"/> selected where the platform allows it.</summary>
+    Task<LaunchResult> RevealPathAsync(string path, CancellationToken cancellationToken);
+}
+
+public enum PowerAction
+{
+    Lock,
+    Sleep,
+    SignOut,
+    Restart,
+    ShutDown,
+}
+
+/// <summary>Locks, suspends or ends the session. Never asks for or stores administrator credentials.</summary>
+public interface ISystemPowerService
+{
+    bool IsSupported(PowerAction action);
+
+    Task<LaunchResult> ExecuteAsync(PowerAction action, CancellationToken cancellationToken);
+}
+
+/// <param name="SourceApplication">Executable name of the clipboard owner, when the platform reports it.</param>
+public sealed record ClipboardTextCopied(string Text, string? SourceApplication, DateTimeOffset When);
+
+/// <summary>
+/// Observes text copied to the clipboard, only while started (clipboard history is opt-in). Content that
+/// password managers mark as private (the standard "exclude from clipboard history" formats) is never reported.
+/// </summary>
+public interface IClipboardMonitor : IDisposable
+{
+    bool IsSupported { get; }
+
+    bool IsRunning { get; }
+
+    /// <summary>Raised on a background thread.</summary>
+    event EventHandler<ClipboardTextCopied>? TextCopied;
+
+    /// <summary>Starts observing; false when the platform refused.</summary>
+    bool Start();
+
+    void Stop();
+}
+
+public sealed record SystemInfoEntry(string Section, string Label, string Value);
+
+public interface ISystemInfoService
+{
+    /// <summary>Collects the information; may read from disk, so call it off the UI thread.</summary>
+    IReadOnlyList<SystemInfoEntry> GetInfo();
 }

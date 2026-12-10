@@ -94,5 +94,39 @@ public sealed class FallbackCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.WindowActivation, "Activate running applications", CapabilityStatus.NotImplemented),
         new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.NotImplemented),
         new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Limited, "Shown where the desktop provides a tray; otherwise use the Quit Keynova command or keynova --quit."),
+        new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, OperatingSystem.IsMacOS() ? "open" : "xdg-open"),
+        new(CapabilityIds.Power, "Lock, sleep, restart and shut down", CapabilityStatus.NotImplemented),
+        new(CapabilityIds.ClipboardHistory, "Clipboard history", CapabilityStatus.NotImplemented),
     ];
+}
+
+public sealed class FallbackPowerService : ISystemPowerService
+{
+    public bool IsSupported(PowerAction action) => false;
+
+    public Task<LaunchResult> ExecuteAsync(PowerAction action, CancellationToken cancellationToken) =>
+        Task.FromResult(LaunchResult.Failed("System commands are not available on this platform yet."));
+}
+
+public sealed class FallbackClipboardMonitor : IClipboardMonitor
+{
+    public bool IsSupported => false;
+
+    public bool IsRunning => false;
+
+    public event EventHandler<ClipboardTextCopied>? TextCopied
+    {
+        add { }
+        remove { }
+    }
+
+    public bool Start() => false;
+
+    public void Stop()
+    {
+    }
+
+    public void Dispose()
+    {
+    }
 }

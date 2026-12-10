@@ -51,7 +51,43 @@ public sealed class HostCompositionTests
 
         var ids = host.Services.GetRequiredService<ICommandRegistry>().Commands.Select(c => c.Id).ToArray();
 
-        CollectionAssert.AreEquivalent(new[] { "keynova.settings", "keynova.reindex", "keynova.toggle-launch-at-login", "keynova.quit" }, ids);
+        CollectionAssert.AreEquivalent(
+            new[]
+            {
+                "keynova.settings", "keynova.reindex", "keynova.toggle-launch-at-login", "keynova.quit",
+                "keynova.search-files", "keynova.clipboard-history", "keynova.system-information",
+                "keynova.lock", "keynova.sleep", "keynova.sign-out", "keynova.restart", "keynova.shut-down",
+            },
+            ids);
+
+        var providers = host.Services.GetRequiredService<Keynova.Application.Search.InlineResultService>().Providers.Select(p => p.Id).ToArray();
+        CollectionAssert.AreEqual(new[] { "keynova.calculator", "keynova.open-url", "keynova.quick-links", "keynova.web-search" }, providers, "calculation first, web search last");
+        Assert.IsInstanceOfType<Keynova.Presentation.Services.LauncherController>(host.Services.GetRequiredService<Keynova.Application.Launcher.ICommandPresenter>());
+    }
+
+    [TestMethod]
+    public void OnThisPlatform_UnsupportedCommandsAreHiddenNotFaked()
+    {
+        using var temp = new TempDirectory();
+        using var host = Program.BuildHost([], new AppPaths(temp.Combine("config"), temp.Combine("data"), temp.Combine("logs")));
+        var commands = host.Services.GetRequiredService<ICommandRegistry>().Commands;
+        var catalog = host.Services.GetRequiredService<Keynova.Application.Catalog.ApplicationCatalog>();
+
+        foreach (var command in commands)
+        {
+            var indexed = catalog.FindItem(Keynova.Application.Catalog.ApplicationCatalog.ItemIdFor(command)) is not null;
+            Assert.AreEqual(command.IsAvailable, indexed, command.Id);
+            if (!command.IsAvailable)
+            {
+                Assert.IsFalse(string.IsNullOrEmpty(command.UnavailableReason), command.Id);
+            }
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.IsFalse(commands.Single(c => c.Id == "keynova.shut-down").IsAvailable, "power actions are Windows-only for now");
+            Assert.IsFalse(commands.Single(c => c.Id == "keynova.clipboard-history").IsAvailable);
+        }
     }
 
     [TestMethod]

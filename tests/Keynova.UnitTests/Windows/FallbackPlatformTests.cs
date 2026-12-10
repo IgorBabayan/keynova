@@ -23,7 +23,14 @@ public sealed class FallbackPlatformTests
         Assert.IsNull(await new FallbackIconProvider().GetIconAsync(app, 32, CancellationToken.None));
         Assert.IsNull(new FallbackWindowPlacementService().GetCursorPosition());
         var capabilities = new FallbackCapabilityService().GetCapabilities();
-        Assert.IsTrue(capabilities.Where(c => c.Id != CapabilityIds.Tray).All(c => c.Status == CapabilityStatus.NotImplemented));
+        Assert.IsTrue(capabilities.Where(c => c.Id is not CapabilityIds.Tray and not CapabilityIds.OpenFiles).All(c => c.Status == CapabilityStatus.NotImplemented));
+        Assert.AreEqual(CapabilityStatus.Available, capabilities.Single(c => c.Id == CapabilityIds.OpenFiles).Status, "the shell opens files and links everywhere");
+        var power = new FallbackPowerService();
+        Assert.IsFalse(Enum.GetValues<PowerAction>().Any(power.IsSupported));
+        Assert.AreEqual(LaunchStatus.Failed, (await power.ExecuteAsync(PowerAction.ShutDown, CancellationToken.None)).Status);
+        using var clipboard = new FallbackClipboardMonitor();
+        Assert.IsFalse(clipboard.IsSupported);
+        Assert.IsFalse(clipboard.Start());
         var tray = capabilities.Single(c => c.Id == CapabilityIds.Tray);
         Assert.AreEqual(CapabilityStatus.Limited, tray.Status);
         StringAssert.Contains(tray.Detail, "keynova --quit");

@@ -7,8 +7,11 @@ public enum CommandStatus
     Failed,
 }
 
-public readonly record struct CommandResult(CommandStatus Status, string? Message = null)
+/// <param name="Query">When set, the launcher stays open and replaces the search text with it.</param>
+public readonly record struct CommandResult(CommandStatus Status, string? Message = null, string? Query = null)
 {
+    public static CommandResult ReplaceQuery(string query) => new(CommandStatus.Success, Query: query);
+
     public static CommandResult Done { get; } = new(CommandStatus.Success);
 
     public static CommandResult Success(string message) => new(CommandStatus.Success, message);
@@ -17,7 +20,7 @@ public readonly record struct CommandResult(CommandStatus Status, string? Messag
 }
 
 /// <summary>An immediate-action command shown in launcher search. Built-ins and extensions use the same contract.</summary>
-public interface IKeynovaCommand
+public interface IKeynovaCommand : IKeynovaCommandOptions
 {
     /// <summary>Globally unique, stable identifier such as <c>keynova.reindex</c>.</summary>
     string Id { get; }
@@ -35,4 +38,104 @@ public interface IKeynovaCommand
     bool HidesLauncher { get; }
 
     Task<CommandResult> ExecuteAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Optional behaviour of a command; every member has a default so simple commands stay simple.</summary>
+public interface IKeynovaCommandOptions
+{
+    /// <summary>
+    /// When set, the launcher asks before running (for example before shutting down). The command line
+    /// shows the same prompt in the launcher instead of running straight away.
+    /// </summary>
+    CommandConfirmation? Confirmation => null;
+
+    /// <summary>False when the platform can't do this; the command is then hidden from search.</summary>
+    bool IsAvailable => true;
+
+    /// <summary>Why the command is unavailable, shown in Settings → Extensions.</summary>
+    string? UnavailableReason => null;
+}
+
+public sealed record CommandConfirmation(string Title, string Message, string ConfirmLabel);
+
+/// <summary>An action on a list or inline result. The first action is the primary one (Enter).</summary>
+public sealed record ItemAction(
+    string Id,
+    string Title,
+    string IconKey,
+    Func<CancellationToken, Task<CommandResult>> Execute,
+    bool HidesLauncher = true);
+
+/// <summary>A row shown by a list command or an inline result provider.</summary>
+public sealed record ListItem
+{
+    public required string Id { get; init; }
+
+    public required string Title { get; init; }
+
+    public string? Subtitle { get; init; }
+
+    /// <summary>Name of an icon in the Keynova icon set.</summary>
+    public string IconKey { get; init; } = "dot";
+
+    /// <summary>Short text on the right of the row, such as "Calculator" or a file size.</summary>
+    public string? Accessory { get; init; }
+
+    /// <summary>Extra words the row can be found by, when it is part of the main search index.</summary>
+    public IReadOnlyList<string> Keywords { get; init; } = [];
+
+    public required IReadOnlyList<ItemAction> Actions { get; init; }
+}
+
+public sealed record ListSection(string? Title, IReadOnlyList<ListItem> Items);
+
+/// <summary>
+/// A command that opens its own searchable list in the launcher (Search Files, Clipboard History…).
+/// Escape, or Backspace on an empty search, returns to the main search.
+/// </summary>
+public interface IListCommand : IKeynovaCommand
+{
+    string Placeholder { get; }
+
+    /// <summary>Shown when <see cref="SearchAsync"/> returns nothing.</summary>
+    string EmptyMessage => "Nothing found.";
+
+    /// <summary>
+    /// Called on the UI thread for every change of the search text, including the initial empty one.
+    /// Must not block: return a completed task for in-memory data and move any I/O to the thread pool.
+    /// The token is cancelled as soon as the text changes again.
+    /// </summary>
+    ValueTask<IReadOnlyList<ListSection>> SearchAsync(string query, CancellationToken cancellationToken);
+
+    /// <summary>The list was closed; release anything that is only needed while it is open.</summary>
+    void OnClosed()
+    {
+    }
+}
+
+public enum InlinePlacement
+{
+    /// <summary>Above the matching applications and commands (a calculation, a URL that was typed).</summary>
+    Top,
+
+    /// <summary>In the "Use with…" group at the bottom (search the web for the text).</summary>
+    Fallback,
+}
+
+public sealed record InlineResult(ListItem Item, InlinePlacement Placement);
+
+/// <summary>Answers the main search text directly, like the calculator.</summary>
+public interface IInlineResultProvider
+{
+    /// <summary>Stable identifier, also used to turn the provider off in Settings → Extensions.</summary>
+    string Id { get; }
+
+    string Title { get; }
+
+    string Description { get; }
+
+    string IconKey { get; }
+
+    /// <summary>Runs on the UI thread on every keystroke: in-memory work only, no I/O beyond a cheap path check.</summary>
+    IReadOnlyList<InlineResult> GetResults(string query);
 }

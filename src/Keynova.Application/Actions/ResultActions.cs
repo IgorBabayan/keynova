@@ -17,7 +17,7 @@ public enum ActionStatus
     Failed,
 }
 
-public readonly record struct ActionOutcome(ActionStatus Status, string? Message = null)
+public readonly record struct ActionOutcome(ActionStatus Status, string? Message = null, string? Query = null)
 {
     public static ActionOutcome Done { get; } = new(ActionStatus.Success);
 
@@ -76,8 +76,15 @@ public sealed class ActionService(
         {
             AppEntry app => GetApplicationActions(app),
             IKeynovaCommand command => GetCommandActions(command),
+            ListItem listItem => GetListItemActions(item, listItem),
             _ => [],
         };
+
+        if (item.Kind == SearchItemKind.Result)
+        {
+            // Transient rows (a calculation, a file) can't be favorites.
+            return AssignShortcuts(actions);
+        }
 
         actions.Add(IsFavorite(item.Id)
             ? new ResultAction(ActionIds.RemoveFavorite, "Remove from Favorites", "star-off", ct => SetFavoriteAsync(item.Id, false, ct), HidesLauncher: false)
@@ -146,6 +153,23 @@ public sealed class ActionService(
         }, command.HidesLauncher),
     ];
 
+    private List<ResultAction> GetListItemActions(SearchItem searchItem, ListItem item) =>
+        item.Actions
+            .Select(a => new ResultAction(a.Id, a.Title, a.IconKey, async ct =>
+            {
+                var result = await a.Execute(ct).ConfigureAwait(false);
+
+                // Opening an indexed row (a Quick Link) counts towards ranking, like opening an application.
+                if (searchItem.Kind == SearchItemKind.Link && a.HidesLauncher && result.Status == CommandStatus.Success
+                    && usage is not null && settings.Current.General.TrackUsage)
+                {
+                    usage.Record(searchItem.Id, DateTimeOffset.UtcNow);
+                }
+
+                return ToOutcome(result);
+            }, a.HidesLauncher))
+            .ToList();
+
     private bool PreferExisting => settings.Current.General.ActivationMode == ActivationMode.ActivateExisting;
 
     private async Task<ActionOutcome> OpenAsync(AppEntry app, OpenOptions options, CancellationToken cancellationToken) =>
@@ -189,7 +213,7 @@ public sealed class ActionService(
 
     private static ActionOutcome ToOutcome(CommandResult result) => result.Status switch
     {
-        CommandStatus.Success => new ActionOutcome(ActionStatus.Success, result.Message),
+        CommandStatus.Success => new ActionOutcome(ActionStatus.Success, result.Message, result.Query),
         CommandStatus.Cancelled => ActionOutcome.Cancelled,
         _ => ActionOutcome.Failed(result.Message ?? "The command failed."),
     };

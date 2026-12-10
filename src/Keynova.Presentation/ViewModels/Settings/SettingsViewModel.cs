@@ -6,6 +6,7 @@ using Keynova.Application.Applications;
 using Keynova.Application.Catalog;
 using Keynova.Application.Launcher;
 using Keynova.Application.Commands;
+using Keynova.Application.Search;
 using Keynova.Application.Settings;
 using Keynova.Application.Storage;
 using Keynova.Domain.Input;
@@ -70,13 +71,16 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ILogger<SettingsViewModel> logger,
         ICommandRegistry? commands = null,
         IUsageStore? usage = null,
-        IAliasStore? aliases = null)
+        IAliasStore? aliases = null,
+        InlineResultService? inline = null)
     {
         _usage = usage ?? new InMemoryUsageStore();
         _aliases = aliases ?? new InMemoryAliasStore();
-        foreach (var command in commands?.Commands ?? [])
+        var rows = (commands?.Commands ?? [])
+            .Select(c => new CommandRow(c.Id, c.Title, c.IconKey, c.IsAvailable ? null : c.UnavailableReason ?? "Not available on this platform yet.", c.IsAvailable))
+            .Concat((inline?.Providers ?? []).Select(p => new CommandRow(p.Id, p.Title, p.IconKey, p.Description)));
+        foreach (var row in rows)
         {
-            var row = new CommandRow(command.Id, command.Title, command.IconKey);
             row.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(CommandRow.Enabled) && !_loading)
@@ -108,6 +112,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         StatusMessage = string.Empty;
         IndexStatus = string.Empty;
         PlatformName = capabilities.PlatformName;
+        CommandSettings = new CommandSettingsViewModel(
+            settings,
+            capabilities.GetCapabilities().Any(c => c.Id == CapabilityIds.ClipboardHistory && c.Status is CapabilityStatus.Available or CapabilityStatus.Limited),
+            title => Shell?.PickFolderAsync(title) ?? Task.FromResult<string?>(null),
+            (message, error) => RunOnUi(() => ShowStatus(message, error)));
         Capabilities = capabilities.GetCapabilities()
             .Select(c => new CapabilityRow(c.Name, CapabilityLabels.For(c.Status), c.Detail, c.Status is CapabilityStatus.Available or CapabilityStatus.Limited))
             .ToArray();
@@ -448,6 +457,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     // ── Extensions ────────────────────────────────────────────────────────────
 
     public ObservableCollection<CommandRow> Commands { get; } = [];
+
+    public CommandSettingsViewModel CommandSettings { get; }
 
     [ObservableProperty]
     public partial bool IsIndexing { get; private set; }
@@ -996,6 +1007,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
 
         LoadStorageRows();
+        CommandSettings?.Load(settings);
         Replace(AdditionalDirectories, settings.AdditionalApplicationDirectories);
         Replace(Favorites, settings.Favorites.Select(id => new FavoriteRow(id, _catalog.FindItem(id)?.Title ?? id)));
         AssignableApplications = _catalog.Applications

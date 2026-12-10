@@ -17,6 +17,7 @@ public sealed class ApplicationCatalog : IDisposable
 {
     public const string ApplicationIdPrefix = "app:";
     public const string CommandIdPrefix = "cmd:";
+    public const string LinkIdPrefix = "link:";
 
     private readonly IApplicationDiscoveryService _discovery;
     private readonly ICommandRegistry _commands;
@@ -27,6 +28,7 @@ public sealed class ApplicationCatalog : IDisposable
     private readonly TimeProvider _time;
     private readonly ILogger<ApplicationCatalog> _logger;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private readonly IItemSource[] _sources;
 
     // Guards applying a result (cache or discovery). Held briefly, never across discovery itself, so the
     // cache can fill the index while the first discovery is still running.
@@ -49,8 +51,10 @@ public sealed class ApplicationCatalog : IDisposable
         IUsageStore? usage = null,
         IAliasStore? aliases = null,
         IApplicationCache? cache = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        IEnumerable<IItemSource>? sources = null)
     {
+        _sources = sources?.ToArray() ?? [];
         _discovery = discovery;
         _commands = commands;
         _settings = settings;
@@ -63,6 +67,11 @@ public sealed class ApplicationCatalog : IDisposable
         _settings.Changed += OnSettingsChanged;
         _usage.Changed += OnStoreChanged;
         _aliases.Changed += OnStoreChanged;
+        foreach (var source in _sources)
+        {
+            source.Changed += OnStoreChanged;
+        }
+
         refresher.Attach(RefreshAsync);
         RebuildIndex();
     }
@@ -175,6 +184,11 @@ public sealed class ApplicationCatalog : IDisposable
         _settings.Changed -= OnSettingsChanged;
         _usage.Changed -= OnStoreChanged;
         _aliases.Changed -= OnStoreChanged;
+        foreach (var source in _sources)
+        {
+            source.Changed -= OnStoreChanged;
+        }
+
         _refreshLock.Dispose();
     }
 
@@ -245,7 +259,7 @@ public sealed class ApplicationCatalog : IDisposable
 
         foreach (var command in _commands.Commands)
         {
-            if (disabled.Contains(command.Id))
+            if (disabled.Contains(command.Id) || !command.IsAvailable)
             {
                 continue;
             }
@@ -263,6 +277,37 @@ public sealed class ApplicationCatalog : IDisposable
                 Boost = Boost(id, favorites, usage, settings.General.TrackUsage, now),
                 IconKey = command.IconKey,
             });
+        }
+
+        foreach (var source in _sources)
+        {
+            IReadOnlyList<ListItem> sourceItems;
+            try
+            {
+                sourceItems = source.GetItems();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "An item source failed");
+                continue;
+            }
+
+            foreach (var listItem in sourceItems)
+            {
+                var id = LinkIdPrefix + listItem.Id;
+                items.Add(new SearchItem
+                {
+                    Id = id,
+                    Title = listItem.Title,
+                    Subtitle = listItem.Subtitle,
+                    Kind = SearchItemKind.Link,
+                    Payload = listItem,
+                    Alias = aliases.GetValueOrDefault(id),
+                    Keywords = listItem.Keywords,
+                    Boost = Boost(id, favorites, usage, settings.General.TrackUsage, now),
+                    IconKey = listItem.IconKey,
+                });
+            }
         }
 
         var byId = new Dictionary<string, SearchItem>(items.Count, StringComparer.Ordinal);

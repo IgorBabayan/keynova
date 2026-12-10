@@ -47,9 +47,21 @@ public sealed record KeynovaSettings
     /// <summary>Extra directories scanned for applications in addition to the platform defaults.</summary>
     public IReadOnlyList<string> AdditionalApplicationDirectories { get; set; } = [];
 
+    public WebSearchSettings WebSearch { get; set; } = new();
+
+    public IReadOnlyList<QuickLink> QuickLinks { get; set; } = [];
+
+    public FileSearchSettings FileSearch { get; set; } = new();
+
+    public ClipboardHistorySettings ClipboardHistory { get; set; } = new();
+
     /// <summary>Clamps out-of-range values and fills missing sections, e.g. after hand-editing.</summary>
     public KeynovaSettings Normalize() => this with
     {
+        WebSearch = (WebSearch ?? new WebSearchSettings()).Normalize(),
+        QuickLinks = NormalizeQuickLinks(QuickLinks),
+        FileSearch = (FileSearch ?? new FileSearchSettings()).Normalize(),
+        ClipboardHistory = (ClipboardHistory ?? new ClipboardHistorySettings()).Normalize(),
         SchemaVersion = CurrentSchemaVersion,
         General = General ?? new GeneralSettings(),
         Appearance = (Appearance ?? new AppearanceSettings()).Normalize(),
@@ -58,6 +70,33 @@ public sealed record KeynovaSettings
         AdditionalApplicationDirectories = (AdditionalApplicationDirectories ?? []).Where(d => !string.IsNullOrWhiteSpace(d)).ToArray(),
         DisabledCommands = (DisabledCommands ?? []).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.Ordinal).ToArray(),
     };
+
+    private static QuickLink[] NormalizeQuickLinks(IReadOnlyList<QuickLink>? links)
+    {
+        var keywords = new HashSet<string>(StringComparer.Ordinal);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<QuickLink>();
+        foreach (var link in links ?? [])
+        {
+            if (link is null || string.IsNullOrWhiteSpace(link.Name) || LinkTemplates.Validate(link.Url) is not null)
+            {
+                continue;
+            }
+
+            var keyword = QuickLink.NormalizeKeyword(link.Keyword);
+            var id = string.IsNullOrWhiteSpace(link.Id) || !ids.Add(link.Id) ? Guid.NewGuid().ToString("n") : link.Id;
+            ids.Add(id);
+            result.Add(link with
+            {
+                Id = id,
+                Name = link.Name.Trim(),
+                Url = link.Url.Trim(),
+                Keyword = keyword is not null && keywords.Add(keyword) ? keyword : null,
+            });
+        }
+
+        return result.ToArray();
+    }
 }
 
 public sealed record GeneralSettings

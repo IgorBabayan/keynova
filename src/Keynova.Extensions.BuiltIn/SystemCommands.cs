@@ -85,6 +85,24 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IKeynovaCommand, RebuildIndexCommand>();
         services.AddSingleton<IKeynovaCommand, ToggleLaunchAtLoginCommand>();
         services.AddSingleton<IKeynovaCommand, QuitCommand>();
+
+        services.AddSingleton<IKeynovaCommand, SearchFilesCommand>();
+        services.AddSingleton<IKeynovaCommand, ClipboardHistoryCommand>();
+        services.AddSingleton<IKeynovaCommand, SystemInformationCommand>();
+        foreach (var action in Enum.GetValues<Keynova.Platform.Abstractions.PowerAction>())
+        {
+            services.AddSingleton<IKeynovaCommand>(sp => new PowerCommand(action, sp.GetRequiredService<Keynova.Platform.Abstractions.ISystemPowerService>()));
+        }
+
+        services.AddSingleton<IInlineResultProvider, CalculatorProvider>();
+        services.AddSingleton<IInlineResultProvider, OpenTypedTargetProvider>();
+        services.AddSingleton<IInlineResultProvider, QuickLinkQueryProvider>();
+        services.AddSingleton<IInlineResultProvider, WebSearchProvider>();
+        services.AddSingleton<Keynova.Application.Catalog.IItemSource, QuickLinkSource>();
+
+        services.AddSingleton<FileIndex>();
+        services.AddSingleton<ClipboardHistory>();
+        services.AddHostedService<ClipboardHistoryStarter>();
         return services;
     }
 }
