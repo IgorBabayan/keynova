@@ -1,19 +1,20 @@
 name: Release
 
-# A release starts with a pull request from development into release (opened by hand). The whole test suite runs
-# first; only when it passes are the packages built, and they're attached to a draft GitHub release. Merging the
-# pull request publishes that draft, provided it was built from the commit that was merged.
+# A release starts with a pull request from development into release (opened by hand). Merging it starts one run:
+# the whole test suite on the merged commit, then (only when it passes) the packages, then the published GitHub
+# release. Opening or updating the pull request starts nothing here; closing it without merging skips every job.
 on:
   pull_request:
     branches: [release]
-    types: [opened, synchronize, reopened, closed]
+    types: [closed]
 
 permissions:
   contents: read
 
+# One release at a time, and a started release is never cancelled halfway.
 concurrency:
-  group: release-${{ github.event.pull_request.number }}-${{ github.event.action == 'closed' && 'publish' || 'build' }}
-  cancel-in-progress: ${{ github.event.action != 'closed' }}
+  group: release
+  cancel-in-progress: false
 
 env:
   DOTNET_NOLOGO: true
@@ -23,7 +24,7 @@ env:
 jobs:
   check:
     name: Check the pull request
-    if: github.event.action != 'closed'
+    if: github.event.pull_request.merged
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -39,6 +40,8 @@ jobs:
           fi
 
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
       - uses: actions/setup-dotnet@v5
         with:
@@ -62,6 +65,8 @@ jobs:
     name: Test
     needs: check
     uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ github.event.pull_request.merge_commit_sha }}
 
   package-windows:
     name: Package Windows (${{ matrix.rid }})
@@ -74,6 +79,8 @@ jobs:
       VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
       - uses: actions/setup-dotnet@v5
         with:
@@ -120,6 +127,8 @@ jobs:
       MAINTAINER: ${{ vars.PACKAGE_MAINTAINER || format('{0} <{0}@users.noreply.github.com>', github.repository_owner) }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
       - uses: actions/setup-dotnet@v5
         with:
@@ -169,12 +178,11 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # Both Mac builds on one runner: macOS runners (arm64 above all) are the scarcest on GitHub, and a job that waits
+  # too long for one fails without starting. If it happens anyway, "Re-run failed jobs" finishes the same release.
   package-macos:
-    name: Package macOS (${{ matrix.rid }})
+    name: Package macOS (osx-arm64, osx-x64)
     needs: [check, test]
-    strategy:
-      matrix:
-        rid: [osx-arm64, osx-x64]
     runs-on: macos-latest
     env:
       VERSION: ${{ needs.check.outputs.version }}
@@ -188,71 +196,80 @@ jobs:
       APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
 
-      - name: Publish
-        run: dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -o publish
-
-      - name: Lay out Keynova.app
-        id: names
+      - name: Set up the signing keychain
+        if: env.MACOS_CERTIFICATE != ''
         run: |
-          dotnet run --project tools/Keynova.Packaging -c Release -- macos --version "$VERSION" --rid ${{ matrix.rid }} --publish publish --out staging --repo .
-          dotnet run --project tools/Keynova.Packaging -c Release -- names --version "$VERSION" --rid ${{ matrix.rid }} >> "$GITHUB_OUTPUT"
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/certificate.p12"
 
-      - name: Sign
+      - name: Build the packaging tool
+        run: dotnet build tools/Keynova.Packaging -c Release
+
+      - name: Publish, sign and build the disk images
         run: |
-          APP=staging/dmg/Keynova.app
+          set -euo pipefail
           if [ -z "$MACOS_CERTIFICATE" ]; then
-            echo "::warning::No signing certificate: the app is ad-hoc signed and not notarized."
-            codesign --force --deep --sign - "$APP"
-          else
-            KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
-            KEYCHAIN_PASSWORD="$(uuidgen)"
-            echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-            security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-            security set-keychain-settings -lut 3600 "$KEYCHAIN"
-            security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-            security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-            security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
-            security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
-            rm -f "$RUNNER_TEMP/certificate.p12"
-            # Inside out: every native library and helper first (the .NET assemblies aren't Mach-O and are covered
-            # by the app's seal), then the app with the hardened runtime.
-            find "$APP/Contents/MacOS" -type f -print0 | while IFS= read -r -d '' FILE; do
-              if file -b "$FILE" | grep -q "Mach-O"; then
-                codesign --force --timestamp --options runtime --entitlements staging/keynova.entitlements --sign "$MACOS_SIGNING_IDENTITY" "$FILE"
-              fi
-            done
-            codesign --force --timestamp --options runtime --entitlements staging/keynova.entitlements --sign "$MACOS_SIGNING_IDENTITY" "$APP"
+            echo "::warning::No signing certificate: the apps are ad-hoc signed and not notarized."
+          elif [ -z "$APPLE_ID" ]; then
+            echo "::warning::Signed but not notarized (APPLE_ID isn't set)."
           fi
-          codesign --verify --deep --strict --verbose=2 "$APP"
-
-      - name: Build the disk image
-        run: |
           mkdir -p dist
-          DMG="dist/${{ steps.names.outputs.dmg }}"
-          hdiutil create -volname Keynova -srcfolder staging/dmg -ov -format UDZO "$DMG"
-          if [ -n "$MACOS_CERTIFICATE" ]; then
-            codesign --force --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$DMG"
-            if [ -n "$APPLE_ID" ]; then
-              xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
-              xcrun stapler staple "$DMG"
+          for RID in osx-arm64 osx-x64; do
+            echo "::group::$RID"
+            dotnet publish src/Keynova.Desktop -c Release -r "$RID" --self-contained true -o "publish/$RID"
+            dotnet run --project tools/Keynova.Packaging -c Release --no-build -- macos --version "$VERSION" --rid "$RID" --publish "publish/$RID" --out "staging/$RID" --repo .
+            DMG="dist/$(dotnet run --project tools/Keynova.Packaging -c Release --no-build -- names --version "$VERSION" --rid "$RID" | sed -n 's/^dmg=//p')"
+            APP="staging/$RID/dmg/Keynova.app"
+            ENTITLEMENTS="staging/$RID/keynova.entitlements"
+
+            if [ -z "$MACOS_CERTIFICATE" ]; then
+              codesign --force --deep --sign - "$APP"
             else
-              echo "::warning::Signed but not notarized (APPLE_ID isn't set)."
+              # Inside out: every native library and helper first (the .NET assemblies aren't Mach-O and are
+              # covered by the app's seal), then the app with the hardened runtime.
+              find "$APP/Contents/MacOS" -type f -print0 | while IFS= read -r -d '' FILE; do
+                if file -b "$FILE" | grep -q "Mach-O"; then
+                  codesign --force --timestamp --options runtime --entitlements "$ENTITLEMENTS" --sign "$MACOS_SIGNING_IDENTITY" "$FILE"
+                fi
+              done
+              codesign --force --timestamp --options runtime --entitlements "$ENTITLEMENTS" --sign "$MACOS_SIGNING_IDENTITY" "$APP"
             fi
-          fi
+            codesign --verify --deep --strict --verbose=2 "$APP"
+
+            hdiutil create -volname Keynova -srcfolder "staging/$RID/dmg" -ov -format UDZO "$DMG"
+            if [ -n "$MACOS_CERTIFICATE" ]; then
+              codesign --force --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$DMG"
+              if [ -n "$APPLE_ID" ]; then
+                xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+                xcrun stapler staple "$DMG"
+              fi
+            fi
+            echo "::endgroup::"
+          done
 
       - uses: actions/upload-artifact@v6
         with:
-          name: package-${{ matrix.rid }}
+          name: package-macos
           path: dist/*.dmg
           if-no-files-found: error
 
-  draft:
-    name: Draft the release
+  publish:
+    name: Publish the release
     needs: [check, package-windows, package-linux, package-macos]
     runs-on: ubuntu-latest
     permissions:
@@ -260,7 +277,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.check.outputs.version }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
       MAC_SIGNED: ${{ secrets.MACOS_CERTIFICATE != '' }}
       MAC_NOTARIZED: ${{ secrets.MACOS_CERTIFICATE != '' && secrets.APPLE_ID != '' }}
     steps:
@@ -274,18 +291,18 @@ jobs:
         working-directory: dist
         run: sha256sum * > SHA256SUMS.txt
 
-      - name: Create the draft
+      - name: Publish
         run: |
           TAG="v$VERSION"
           EXISTING="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)"
           if [ "$EXISTING" = "false" ]; then
-            echo "::error::$TAG is already released."
+            echo "::error::$TAG is already released. Raise <Version> in Directory.Build.props."
             exit 1
           elif [ "$EXISTING" = "true" ]; then
+            # A draft left by an earlier, unfinished release run.
             gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
           fi
           {
-            echo "<!-- keynova-build: $HEAD_SHA -->"
             echo "Windows installers aren't code-signed yet, so SmartScreen may ask before the first start."
             if [ "$MAC_NOTARIZED" = "true" ]; then
               echo "The macOS disk images are signed and notarized."
@@ -295,35 +312,5 @@ jobs:
               echo "The macOS disk images aren't signed: open Keynova with Control-click → Open the first time."
             fi
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft --title "Keynova $VERSION" \
-            --target "$HEAD_SHA" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
-
-  publish:
-    name: Publish the release
-    if: github.event.action == 'closed' && github.event.pull_request.merged && github.head_ref == 'development' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
-
-      - uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-
-      - name: Publish the draft built from the merged commit
-        run: |
-          VERSION="$(dotnet msbuild src/Keynova.Desktop/Keynova.Desktop.csproj -getProperty:Version)"
-          TAG="v$VERSION"
-          BODY="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,body --jq 'select(.isDraft) | .body' 2>/dev/null || true)"
-          if ! printf '%s' "$BODY" | grep -q "keynova-build: $HEAD_SHA"; then
-            echo "::error::No draft of $TAG built from $HEAD_SHA (the packages may still have been building, or failed). Nothing was published."
-            exit 1
-          fi
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --tag "$TAG" --target "$MERGE_SHA" --draft=false --latest
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "Keynova $VERSION" \
+            --target "$MERGE_SHA" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --latest
