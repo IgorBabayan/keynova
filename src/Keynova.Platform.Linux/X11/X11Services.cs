@@ -168,7 +168,12 @@ public sealed unsafe class X11WindowActivationService : IWindowActivationService
 
     private readonly X11Desktop _desktop;
     private readonly X11UserTime _userTime;
+    private readonly Lock _focusGate = new();
     private int _focusGeneration;
+    private bool _disposed;
+
+    /// <summary>The focus requests that may still be running against the connection.</summary>
+    private Task _focusing = Task.CompletedTask;
 
     public X11WindowActivationService(LinuxSession? session = null, X11UserTime? userTime = null)
     {
@@ -186,19 +191,28 @@ public sealed unsafe class X11WindowActivationService : IWindowActivationService
     /// </summary>
     public void FocusLauncher(nint window)
     {
-        if (window == 0 || _desktop.Connection is null)
+        if (window == 0)
         {
             return;
         }
 
-        var generation = Interlocked.Increment(ref _focusGeneration);
-        var handle = (uint)window;
-        _ = X11FocusRequest.WhenMappedAsync(
-            () => Volatile.Read(ref _focusGeneration) == generation ? _desktop.Connection : null,
-            handle,
-            x => RequestFocus(x, handle, _userTime.Last),
-            MapTimeout,
-            MapPoll);
+        lock (_focusGate)
+        {
+            if (_disposed || _desktop.Connection is null)
+            {
+                return;
+            }
+
+            var generation = Interlocked.Increment(ref _focusGeneration);
+            var handle = (uint)window;
+            var request = X11FocusRequest.WhenMappedAsync(
+                () => Volatile.Read(ref _focusGeneration) == generation ? _desktop.Connection : null,
+                handle,
+                x => RequestFocus(x, handle, _userTime.Last),
+                MapTimeout,
+                MapPoll);
+            _focusing = _focusing.IsCompleted ? request : Task.WhenAll(_focusing, request);
+        }
     }
 
     /// <summary>Records the user time on the window (or its user-time window) and asks the window manager to activate it.</summary>
@@ -245,7 +259,34 @@ public sealed unsafe class X11WindowActivationService : IWindowActivationService
         return false;
     }
 
-    public void Dispose() => _desktop.Dispose();
+    /// <summary>
+    /// Stops the focus requests, and closes the connection only once none is inside an X call: closing it under one
+    /// is a use after free that corrupts the heap.
+    /// </summary>
+    public void Dispose()
+    {
+        Task focusing;
+        lock (_focusGate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+
+            // A request stops at its next check (within one poll); it never faults.
+            Interlocked.Increment(ref _focusGeneration);
+            focusing = _focusing;
+        }
+
+        if (focusing.Wait(TimeSpan.FromSeconds(1)))
+        {
+            _desktop.Dispose();
+        }
+
+        // Otherwise the X server stopped answering: leaving the connection open is safe, closing it is not.
+    }
 
     internal static void Activate(XcbConnection x, uint window, uint userTime = 0)
     {

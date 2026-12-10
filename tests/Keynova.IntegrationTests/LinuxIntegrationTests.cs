@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Keynova.Domain.Applications;
@@ -386,6 +387,40 @@ public sealed partial class X11IntegrationTests
         Assert.IsTrue(SpinWait.SpinUntil(() => x.GetCardinal(window, "_NET_WM_USER_TIME") == 4242u, TimeSpan.FromSeconds(3)),
             "once mapped, the window carries the shortcut's time so focus-stealing prevention lets it through");
         xcb_destroy_window(x.Handle, window);
+        x.Flush();
+    }
+
+    [TestMethod]
+    public void DisposingWhileAFocusRequestIsInFlight_IsSafe()
+    {
+        // The request runs on another thread against the service's X connection; disposing closed that connection
+        // under it (use after free: the test host died with heap corruption).
+        using var x = XcbConnection.Open()!;
+        var mapped = CreateWindow(x);
+        xcb_map_window(x.Handle, mapped);
+        var unmapped = CreateWindow(x);
+        x.Flush();
+        var userTime = new X11UserTime();
+        userTime.Record(7);
+
+        for (var i = 0; i < 300; i++)
+        {
+            var activation = new X11WindowActivationService(X11, userTime);
+            activation.FocusLauncher((nint)mapped);
+            activation.FocusLauncher((nint)unmapped);
+            if (i % 3 == 0)
+            {
+                Thread.SpinWait(i * 50);
+            }
+
+            var disposing = Stopwatch.StartNew();
+            activation.Dispose();
+            Assert.IsLessThan(TimeSpan.FromSeconds(1), disposing.Elapsed, "a request still waiting for the map is abandoned");
+            activation.FocusLauncher((nint)mapped);
+        }
+
+        xcb_destroy_window(x.Handle, mapped);
+        xcb_destroy_window(x.Handle, unmapped);
         x.Flush();
     }
 
