@@ -9,67 +9,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Keynova.Platform.Linux;
 
-/// <summary>Runs a program with separate arguments (never through a shell) and returns its exit code and output.</summary>
-public interface IProcessRunner
-{
-    /// <summary>Starts and forgets (applications).</summary>
-    void Start(string program, IReadOnlyList<string> arguments, string? workingDirectory);
-
-    /// <summary>Runs to completion (system tools).</summary>
-    (int ExitCode, string Output) Run(string program, IReadOnlyList<string> arguments, TimeSpan timeout);
-}
-
-public sealed class ProcessRunner : IProcessRunner
-{
-    public void Start(string program, IReadOnlyList<string> arguments, string? workingDirectory)
-    {
-        var startInfo = new ProcessStartInfo(program) { UseShellExecute = false };
-        foreach (var argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        if (!string.IsNullOrEmpty(workingDirectory) && Directory.Exists(workingDirectory))
-        {
-            startInfo.WorkingDirectory = workingDirectory;
-        }
-
-        using var process = Process.Start(startInfo);
-    }
-
-    public (int ExitCode, string Output) Run(string program, IReadOnlyList<string> arguments, TimeSpan timeout)
-    {
-        var startInfo = new ProcessStartInfo(program)
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException($"{program} did not start.");
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(timeout))
-        {
-            try
-            {
-                process.Kill();
-            }
-            catch (InvalidOperationException)
-            {
-            }
-
-            return (-1, "Timed out.");
-        }
-
-        return (process.ExitCode, (output.Result + error.Result).Trim());
-    }
-}
-
 /// <summary>Discovers .desktop applications and watches their folders for installs and uninstalls.</summary>
 public sealed class LinuxApplicationDiscoveryService : IApplicationDiscoveryService, IDisposable
 {

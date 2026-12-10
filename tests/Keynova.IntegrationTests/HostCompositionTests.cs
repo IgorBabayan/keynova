@@ -63,7 +63,7 @@ public sealed class HostCompositionTests
         var providers = host.Services.GetRequiredService<Keynova.Application.Search.InlineResultService>().Providers.Select(p => p.Id).ToArray();
         CollectionAssert.AreEqual(new[] { "keynova.calculator", "keynova.open-url", "keynova.quick-links", "keynova.web-search" }, providers, "calculation first, web search last");
         Assert.IsInstanceOfType<Keynova.Presentation.Services.LauncherController>(host.Services.GetRequiredService<Keynova.Application.Launcher.ICommandPresenter>());
-        Assert.AreEqual(OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && Keynova.Platform.Linux.LinuxSession.Current.IsX11), host.Services.GetRequiredService<Keynova.Platform.Abstractions.IPasteService>().IsSupported);
+        Assert.AreEqual(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || (OperatingSystem.IsLinux() && Keynova.Platform.Linux.LinuxSession.Current.IsX11), host.Services.GetRequiredService<Keynova.Platform.Abstractions.IPasteService>().IsSupported);
     }
 
     [TestMethod]
@@ -86,8 +86,8 @@ public sealed class HostCompositionTests
 
         if (OperatingSystem.IsMacOS())
         {
-            Assert.IsFalse(commands.Single(c => c.Id == "keynova.shut-down").IsAvailable, "power actions aren't built for macOS yet");
-            Assert.IsFalse(commands.Single(c => c.Id == "keynova.clipboard-history").IsAvailable);
+            Assert.IsTrue(commands.Single(c => c.Id == "keynova.shut-down").IsAvailable, "asks loginwindow through osascript");
+            Assert.IsTrue(commands.Single(c => c.Id == "keynova.clipboard-history").IsAvailable);
         }
 
         if (OperatingSystem.IsLinux())
@@ -125,6 +125,12 @@ public sealed class HostCompositionTests
         {
             Assert.IsInstanceOfType<Keynova.Platform.Linux.LinuxCapabilityService>(platform);
             Assert.IsInstanceOfType<Keynova.Platform.Linux.LinuxApplicationDiscoveryService>(host.Services.GetRequiredService<IApplicationDiscoveryService>());
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.IsInstanceOfType<Keynova.Platform.MacOS.MacCapabilityService>(platform);
+            Assert.IsInstanceOfType<Keynova.Platform.MacOS.MacApplicationDiscoveryService>(host.Services.GetRequiredService<IApplicationDiscoveryService>());
         }
     }
 }

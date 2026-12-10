@@ -33,6 +33,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Keynova.UITests", "tests\Ke
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Keynova.Platform.Linux", "src\Keynova.Platform.Linux\Keynova.Platform.Linux.csproj", "{84FC358B-8449-4BB9-8633-725418C540C9}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Keynova.Platform.MacOS", "src\Keynova.Platform.MacOS\Keynova.Platform.MacOS.csproj", "{46FE6F7A-2414-4F87-84BE-1AC42D445EE3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -199,6 +201,18 @@ Global
 		{84FC358B-8449-4BB9-8633-725418C540C9}.Release|x64.Build.0 = Release|Any CPU
 		{84FC358B-8449-4BB9-8633-725418C540C9}.Release|x86.ActiveCfg = Release|Any CPU
 		{84FC358B-8449-4BB9-8633-725418C540C9}.Release|x86.Build.0 = Release|Any CPU
+		{46FE6F7A-2414-4F87-84BE-1AC42D445EE3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{46FE6F7A-2414-4F87-84BE-1AC42D445EE3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{46FE6F7A-2414-4F87-84BE-1AC42D445EE3}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{46FE6F7A-2414-4F87-84BE-1AC42D445EE3}.Debug|x64.Build.0 = Debug|Any CPU
+		{46FE6F7A-2414-4F87-84BE-1AC42D445EE3}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{46FE6F7A-2414-4F87-84BE-1AC42D445EE3}.Debug|x86.Build.0 = Debug|Any CPU
+		{46FE6F7A-2414-4F87-84BE-1AC42D445EE3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{46FE6F7A-2414-4F87-84BE-1AC42D445EE3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{46FE6F7A-2414-4F87-84BE-1AC42D445EE3}.Release|x64.ActiveCfg = Release|Any CPU
+		{46FE6F7A-2414-4F87-84BE-1AC42D445EE3}.Release|x64.Build.0 = Release|Any CPU
+		{46FE6F7A-2414-4F87-84BE-1AC42D445EE3}.Release|x86.ActiveCfg = Release|Any CPU
+		{46FE6F7A-2414-4F87-84BE-1AC42D445EE3}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -217,5 +231,6 @@ Global
 		{A3B524E9-8943-41CF-B9F9-A02B96BD507A} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{5FA2711B-1A3E-4AF8-B052-2A92D3618A43} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{84FC358B-8449-4BB9-8633-725418C540C9} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{46FE6F7A-2414-4F87-84BE-1AC42D445EE3} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

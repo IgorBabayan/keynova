@@ -10,6 +10,7 @@
     <ProjectReference Include="..\..\src\Keynova.Infrastructure\Keynova.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Keynova.Platform.Windows\Keynova.Platform.Windows.csproj" />
     <ProjectReference Include="..\..\src\Keynova.Platform.Linux\Keynova.Platform.Linux.csproj" />
+    <ProjectReference Include="..\..\src\Keynova.Platform.MacOS\Keynova.Platform.MacOS.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />

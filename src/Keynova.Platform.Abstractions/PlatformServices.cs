@@ -85,6 +85,14 @@ public interface IWindowActivationService
 
     /// <summary>Activates a top-level window of <paramref name="entry"/>; false when none is running or it cannot be activated.</summary>
     bool TryActivate(AppEntry entry);
+
+    /// <summary>
+    /// Called after the launcher hides. Where the system leaves a windowless app active (macOS),
+    /// hands focus back to the app the user was in; elsewhere the system already did.
+    /// </summary>
+    void ReturnFocus()
+    {
+    }
 }
 
 /// <summary>Starts Keynova when the user signs in. The OS registration is the source of truth.</summary>

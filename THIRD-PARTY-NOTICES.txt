@@ -16,6 +16,7 @@ Svg.Skia, Svg.Model, Svg.SceneGraph, Svg.Animation,
 ShimSkiaSharp (Linux SVG icons)                     MIT       https://github.com/wieslawsoltes/Svg.Skia
 Svg.Custom (fork of SVG.NET)                        MS-PL     https://github.com/wieslawsoltes/Svg.Skia, https://github.com/svg-net/SVG
 ExCSS                                               MIT       https://github.com/TylerBrinks/ExCSS
+SkiaSharp (also used by Avalonia; macOS icons)     MIT       https://github.com/mono/SkiaSharp
 
 Tests only
 ----------

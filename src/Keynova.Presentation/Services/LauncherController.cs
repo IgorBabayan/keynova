@@ -23,6 +23,7 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
     private readonly IIconCache _icons;
     private readonly IUiDispatcher _ui;
     private readonly ILogger<LauncherController> _logger;
+    private readonly IWindowActivationService? _activation;
     private readonly CancellationTokenSource _lifetime = new();
     private LauncherWindow? _window;
     private long _preloadedVersion = -1;
@@ -35,8 +36,10 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
         ApplicationCatalog catalog,
         IIconCache icons,
         IUiDispatcher ui,
-        ILogger<LauncherController> logger)
+        ILogger<LauncherController> logger,
+        IWindowActivationService? activation = null)
     {
+        _activation = activation;
         _viewModel = viewModel;
         _settings = settings;
         _placement = placement;
@@ -123,6 +126,7 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
         if (_window is { IsVisible: true })
         {
             _window.Hide();
+            _activation?.ReturnFocus();
         }
 
         _viewModel.OnHidden();
