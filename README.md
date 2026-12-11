@@ -2,16 +2,17 @@
   <img src="assets/keynova.png" alt="Keynova logo" width="112" />
   <h1>Keynova</h1>
   <p><strong>Your keyboard. Your workflow. One launcher.</strong></p>
-  <p>A cross-platform application launcher, command palette, and productivity tool inspired by Raycast.<br />Built with C# and Avalonia UI for Windows, Linux, and macOS.</p>
+  <p>A free, open-source Raycast alternative for Windows, Linux, and macOS.<br />A modern application launcher, command palette, and productivity tool built with C# and Avalonia UI.</p>
   <p>
-    <a href="https://github.com/IgorBabayan/keynova/releases"><img alt="GitHub releases" src="https://img.shields.io/github/v/release/IgorBabayan/keynova?color=5EA2F7&label=Release" /></a>
+    <a href="https://igorbabayan.github.io/keynova/"><img alt="Official website" src="https://img.shields.io/badge/Website-Keynova-5EA2F7?logo=github" /></a>
+    <a href="https://github.com/IgorBabayan/keynova/releases/latest"><img alt="GitHub releases" src="https://img.shields.io/github/v/release/IgorBabayan/keynova?color=5EA2F7&label=Release" /></a>
     <a href="https://github.com/IgorBabayan/keynova/actions/workflows/ci.yml?query=branch%3Adevelopment"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/IgorBabayan/keynova/ci.yml?branch=development&label=CI" /></a>
     <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white" />
     <img alt="Avalonia UI 12" src="https://img.shields.io/badge/Avalonia_UI-12-8B5CF6" />
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-green.svg" /></a>
     <img alt="Windows, Linux, macOS" src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-5865F2" />
   </p>
-  <p><a href="https://github.com/IgorBabayan/keynova/releases">Download</a> · <a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#build-from-source">Build from source</a> · <a href="https://github.com/IgorBabayan/keynova/issues">Report an issue</a></p>
+  <p><a href="https://igorbabayan.github.io/keynova/">Official Website</a> · <a href="https://github.com/IgorBabayan/keynova/releases/latest">Download</a> · <a href="https://github.com/IgorBabayan/game-dock/releases/latest">Download via GameDock</a> · <a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#build-from-source">Build from source</a> · <a href="https://github.com/IgorBabayan/keynova/issues">Report an issue</a></p>
   <img src="docs/screenshots/launcher.png" alt="Keynova application launcher with favorites and search results" width="760" />
 </div>
 
@@ -21,7 +22,7 @@ Keynova brings applications, system commands, files, calculations, and everyday 
 
 Designed as an open-source, cross-platform Raycast alternative, Keynova combines a minimal interface with customizable themes, application-specific shortcuts, and operating-system integrations. It is an independent project and is not affiliated with Raycast.
 
-> **Development status:** Keynova is currently in early development. The latest source code is available on the [`development`](https://github.com/IgorBabayan/keynova/tree/development) branch. The `release` branch is reserved for published versions. Some integrations vary by operating system and desktop session.
+> **Development status:** Keynova has published its first release and is under active development. Download the [latest release](https://github.com/IgorBabayan/keynova/releases/latest). The latest development source code is available on the [`development`](https://github.com/IgorBabayan/keynova/tree/development) branch. The `release` branch is reserved for published versions. Some integrations vary by operating system and desktop session.
 
 ## Features
 
@@ -114,9 +115,14 @@ Designed as an open-source, cross-platform Raycast alternative, Keynova combines
 
 ## Download and installation
 
-Visit the [GitHub Releases](https://github.com/IgorBabayan/keynova/releases) page for published builds. If no release is available yet, follow the [build from source](#build-from-source) instructions below.
+Download Keynova from the [official website](https://igorbabayan.github.io/keynova/) or the [latest GitHub release](https://github.com/IgorBabayan/keynova/releases/latest).
 
-The release workflow is configured to produce self-contained packages for the following platforms:
+<div align="center">
+  <a href="https://github.com/IgorBabayan/keynova/releases/latest"><img alt="Download Keynova" src="https://img.shields.io/badge/Download-Keynova-5EA2F7?style=for-the-badge&logo=github&logoColor=white" /></a>
+  <a href="https://github.com/IgorBabayan/game-dock/releases/latest"><img alt="Get GameDock" src="https://img.shields.io/badge/Download_via-GameDock-5865F2?style=for-the-badge&logo=github&logoColor=white" /></a>
+</div>
+
+Self-contained release packages are available for the following platforms:
 
 | Platform | Architecture | Package formats |
 | --- | --- | --- |
@@ -124,22 +130,26 @@ The release workflow is configured to produce self-contained packages for the fo
 | Linux | x64, ARM64 | `.AppImage`, `.deb`, `.rpm` |
 | macOS | Intel, Apple Silicon | `.dmg` |
 
-Packaged releases are designed to include the .NET runtime; a separate SDK is only required to build from source.
+Packaged releases include the .NET runtime; a separate SDK is only required to build from source. Check the release notes for platform-specific requirements and the `SHA256SUMS.txt` file for package checksums.
+
+### Download via GameDock
+
+[GameDock](https://github.com/IgorBabayan/game-dock) is a companion application launcher. You can [download GameDock](https://github.com/IgorBabayan/game-dock/releases/latest) and install Keynova through its catalog if it is listed. Alternatively, download Keynova directly from GitHub Releases.
 
 ### Windows
 
-Once a release is published, download the installer for your architecture and follow the setup instructions, or extract the portable ZIP and launch `keynova.exe`.
+Download the installer for your architecture and follow the setup instructions, or extract the portable ZIP and launch `keynova.exe`. Windows SmartScreen may show a warning for unsigned installers; check the release notes and verify the source before proceeding.
 
 ### Linux
 
 Choose the package appropriate for your distribution. For example, after downloading an AppImage:
 
 ```bash
-chmod +x ./Keynova.AppImage
-./Keynova.AppImage
+chmod +x ./keynova-0.1.0-x86_64.AppImage
+./keynova-0.1.0-x86_64.AppImage
 ```
 
-Replace `Keynova.AppImage` with the actual downloaded filename. AppImage may require FUSE support on your distribution. Debian/Ubuntu and RPM-based distributions can use their corresponding native package format.
+This example uses the v0.1.0 x64 package. Substitute the actual downloaded filename for your version and architecture. AppImage may require FUSE support on your distribution. Debian/Ubuntu and RPM-based distributions can use their corresponding native package format.
 
 ### macOS
 
@@ -261,6 +271,8 @@ Copyright © 2026 Igor Babayan. Third-party notices are available in [`THIRD-PAR
 
 <div align="center">
   <strong>Keynova — make your desktop work the way you do.</strong>
+  <br />
+  <a href="https://igorbabayan.github.io/keynova/">Official Website</a> · <a href="https://github.com/IgorBabayan/keynova/releases/latest">Download</a> · <a href="https://github.com/IgorBabayan/keynova/issues">Issues</a>
   <br />
   If you find Keynova useful, consider giving the project a star on GitHub.
 </div>
