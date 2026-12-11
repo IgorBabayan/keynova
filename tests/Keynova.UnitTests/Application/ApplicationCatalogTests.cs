@@ -41,12 +41,13 @@ public sealed class ApplicationCatalogTests
     }
 
     [TestMethod]
-    public async Task Refresh_ShowsADesktopFileComment_UnderTheName()
+    public async Task Refresh_ShowsDesktopFileAndShortcutComments_UnderTheName()
     {
         using var catalog = Create(out var discovery, out _);
         discovery.Apps =
         [
-            TestApps.Sample[0] with { Description = "Shortcut comment" },
+            TestApps.Sample[0] with { Description = "Chat for communities and friends" },
+            TestApps.Sample[1],
             DesktopApp("Files", "Access and organize files"),
         ];
 
@@ -55,7 +56,24 @@ public sealed class ApplicationCatalogTests
         var files = catalog.FindItem("app:xdg:files.desktop")!;
         Assert.AreEqual("Access and organize files", files.Caption);
         Assert.AreEqual("Access and organize files", files.Description, "the comment is still searched");
-        Assert.IsNull(catalog.FindItem("app:test:discord")!.Caption, "only .desktop entries show a caption");
+        Assert.AreEqual("Chat for communities and friends", catalog.FindItem("app:test:discord")!.Caption, "a Windows shortcut's comment");
+        Assert.IsNull(catalog.FindItem("app:test:firefox")!.Caption, "no comment, no second line");
+    }
+
+    [TestMethod]
+    [DataRow("Discord.exe")]
+    [DataRow(@"C:\Apps\Discord.exe")]
+    [DataRow("@%SystemRoot%\\system32\\shell32.dll,-22534")]
+    [DataRow("@{Microsoft.WindowsTerminal_8wekyb3d8bbwe?ms-resource://Microsoft.WindowsTerminal/Resources/AppDescription}")]
+    public void CaptionFor_ShortcutComments_ThatSayNothing_AreHidden(string comment)
+    {
+        Assert.IsNull(ApplicationCatalog.CaptionFor(TestApps.Sample[0] with { Description = comment }));
+    }
+
+    [TestMethod]
+    public void CaptionFor_AnAtSignThatIsNotAReference_IsKept()
+    {
+        Assert.AreEqual("@home helper", ApplicationCatalog.CaptionFor(TestApps.Sample[0] with { Description = "@home helper" }));
     }
 
     [TestMethod]

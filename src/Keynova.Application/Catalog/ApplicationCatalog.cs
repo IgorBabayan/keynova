@@ -97,13 +97,14 @@ public sealed class ApplicationCatalog : IDisposable
     public static string ItemIdFor(IKeynovaCommand command) => CommandIdPrefix + command.Id;
 
     /// <summary>
-    /// The line shown under an application's name: the Comment of a Linux .desktop file. Other platforms' descriptions
-    /// are only searched. Null when the comment is empty or just repeats the name.
+    /// The line shown under an application's name: the Comment of a Linux .desktop file or a Windows shortcut.
+    /// Null when there is none, when it just repeats the name or the program, or when it is an unresolved
+    /// resource reference (a shortcut cached before references were resolved).
     /// </summary>
     public static string? CaptionFor(AppEntry app)
     {
         if (app.Description is not { Length: > 0 } description
-            || !app.LaunchTarget.EndsWith(".desktop", StringComparison.Ordinal))
+            || (description.Length > 1 && description[0] == '@' && (description[1] == '{' || description.Contains(",-", StringComparison.Ordinal))))
         {
             return null;
         }
@@ -118,7 +119,11 @@ public sealed class ApplicationCatalog : IDisposable
             description = description.Trim();
         }
 
-        return description.Length == 0 || description.Equals(app.DisplayName, StringComparison.OrdinalIgnoreCase) ? null : description;
+        return description.Length == 0
+            || description.Equals(app.DisplayName, StringComparison.OrdinalIgnoreCase)
+            || (app.ExecutablePath is { } program && (description.Equals(program, StringComparison.OrdinalIgnoreCase) || description.Equals(PathNames.GetFileName(program), StringComparison.OrdinalIgnoreCase)))
+            ? null
+            : description;
     }
 
     public SearchItem? FindItem(string itemId) => _itemsById.GetValueOrDefault(itemId);

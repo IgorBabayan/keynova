@@ -33,6 +33,48 @@ public sealed class StartMenuIndexingTests
     }
 
     [TestMethod]
+    public void ResourceReferenceComments_AreResolvedOncePerScan()
+    {
+        const string Reference = @"@%SystemRoot%\system32\shell32.dll,-22534";
+        using var root = new TempDirectory();
+        root.WriteFile("Programs/System Tools/Command Prompt.lnk", ShellLinkBuilder.Build(target: @"C:\Windows\System32\cmd.exe", description: Reference));
+        root.WriteFile("Programs/Command Prompt (Admin).lnk", ShellLinkBuilder.Build(target: @"C:\Windows\System32\cmd.exe", arguments: "/k", description: Reference));
+        root.WriteFile("Programs/Unresolvable.lnk", ShellLinkBuilder.Build(target: @"C:\Tools\tool.exe", description: "@missing.dll,-1"));
+        var calls = new List<string>();
+
+        var apps = StartMenuScanner.Scan([root.Path], [], CancellationToken.None, source =>
+        {
+            calls.Add(source);
+            return source == Reference ? "Performs text-based (command-line) functions." : null;
+        });
+
+        Assert.IsTrue(apps.Where(a => a.DisplayName.StartsWith("Command Prompt", StringComparison.Ordinal)).All(a => a.Description == "Performs text-based (command-line) functions."));
+        Assert.IsNull(apps.Single(a => a.DisplayName == "Unresolvable").Description, "a reference that can't be loaded is left out, not shown raw");
+        Assert.AreEqual(1, calls.Count(c => c == Reference), "each reference is loaded once");
+    }
+
+    [TestMethod]
+    public void ResourceReferenceComments_WithoutAResolver_AreLeftOut()
+    {
+        using var root = new TempDirectory();
+        root.WriteFile("Programs/Command Prompt.lnk", ShellLinkBuilder.Build(target: @"C:\Windows\System32\cmd.exe", description: @"@%SystemRoot%\system32\shell32.dll,-22534"));
+
+        Assert.IsNull(Scan(root).Single().Description);
+    }
+
+    [TestMethod]
+    public void LoadIndirectString_OnWindows_ReturnsNullForMissingResources()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Resource references are a Windows feature.");
+            return;
+        }
+
+        Assert.IsNull(Keynova.Platform.Windows.Native.ShellNative.LoadIndirectString(@"@%SystemRoot%\system32\keynova-missing.dll,-1"));
+    }
+
+    [TestMethod]
     public void UninstallersDocumentsAndWebLinks_AreSkipped()
     {
         using var root = new TempDirectory();
