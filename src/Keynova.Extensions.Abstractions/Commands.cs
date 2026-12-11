@@ -270,3 +270,13 @@ public interface IInlineResultProvider
     /// <summary>Runs on the UI thread on every keystroke: in-memory work only, no I/O beyond a cheap path check.</summary>
     IReadOnlyList<InlineResult> GetResults(string query);
 }
+
+/// <summary>
+/// An inline provider whose answer to the same text can change later, for example when data it downloads in the
+/// background arrives. The launcher asks again (for the text currently typed) when <see cref="ResultsChanged"/> is raised.
+/// </summary>
+public interface IUpdatingInlineResultProvider : IInlineResultProvider
+{
+    /// <summary>May be raised on any thread.</summary>
+    event EventHandler? ResultsChanged;
+}

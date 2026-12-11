@@ -86,6 +86,10 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         ActionShortcutParts = KeyCaps.From(new Shortcut(ModKey, "K").ToDisplayParts(Shortcut.CurrentPlatform));
         PrimaryShortcutParts = KeyCaps.From(ActionService.PrimaryShortcut.ToDisplayParts(Shortcut.CurrentPlatform));
         _catalog.IndexChanged += OnIndexChanged;
+        if (_inline is not null)
+        {
+            _inline.Changed += OnInlineChanged;
+        }
         ActionPanel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ActionPanelViewModel.SelectedIndex))
@@ -1135,6 +1139,10 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     {
         CancelStream();
         _catalog.IndexChanged -= OnIndexChanged;
+        if (_inline is not null)
+        {
+            _inline.Changed -= OnInlineChanged;
+        }
         _searchCts?.Cancel();
         _searchCts?.Dispose();
         _listCts?.Cancel();
@@ -1506,7 +1514,21 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         NoticeKind = NoticeKind.None;
     }
 
-    private void OnIndexChanged(object? sender, EventArgs e) => RunOnUi(() =>
+    private void OnIndexChanged(object? sender, EventArgs e) => RunOnUi(RefreshKeepingSelection);
+
+    /// <summary>
+    /// An inline answer arrived in the background (exchange rates): show it for the text typed now. Lists, pages and an
+    /// empty search don't show inline answers, so they are left alone.
+    /// </summary>
+    private void OnInlineChanged(object? sender, EventArgs e) => RunOnUi(() =>
+    {
+        if (ActiveList is null && !string.IsNullOrWhiteSpace(Query))
+        {
+            RefreshKeepingSelection();
+        }
+    });
+
+    private void RefreshKeepingSelection()
     {
         var selectedId = SelectedRow?.Item.Id;
         Refresh();
@@ -1518,7 +1540,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
                 Select(index);
             }
         }
-    });
+    }
 
     private void RunOnUi(Action action)
     {

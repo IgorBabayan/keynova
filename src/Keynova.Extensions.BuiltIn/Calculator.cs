@@ -47,7 +47,12 @@ public static class ExpressionEvaluator
     /// Evaluates <paramref name="text"/> when it is a calculation (not just a number). False for anything
     /// else, including results that aren't finite (division by zero).
     /// </summary>
-    public static bool TryEvaluate(string? text, out double value)
+    public static bool TryEvaluate(string? text, out double value) => TryEvaluate(text, requireCalculation: true, out value);
+
+    /// <summary>Like <see cref="TryEvaluate(string?, out double)"/>, but a plain number ("42", "1 000,5") counts too.</summary>
+    public static bool TryEvaluateAmount(string? text, out double value) => TryEvaluate(text, requireCalculation: false, out value);
+
+    private static bool TryEvaluate(string? text, bool requireCalculation, out double value)
     {
         value = 0;
         if (string.IsNullOrWhiteSpace(text) || text.Length > MaxLength)
@@ -59,7 +64,7 @@ public static class ExpressionEvaluator
         {
             var parser = new Parser(text);
             var result = parser.ParseExpression();
-            if (!parser.AtEnd || !parser.IsCalculation)
+            if (!parser.AtEnd || (requireCalculation && !parser.IsCalculation))
             {
                 return false;
             }

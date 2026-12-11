@@ -27,6 +27,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Ai.IKeyCommandRunner, Ai.KeyCommandRunner>();
         services.AddSingleton<Ai.ApiKeyResolver>();
         services.AddSingleton<Ai.AiService>();
+        services.AddSingleton<Conversion.ExchangeRates>();
         return services;
     }
 }

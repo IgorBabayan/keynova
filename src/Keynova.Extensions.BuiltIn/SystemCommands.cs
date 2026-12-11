@@ -100,6 +100,8 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddSingleton<IInlineResultProvider, CalculatorProvider>();
+        services.AddSingleton<IInlineResultProvider, UnitConverterProvider>();
+        services.AddSingleton<IInlineResultProvider, CurrencyConverterProvider>();
         services.AddSingleton<IInlineResultProvider, OpenTypedTargetProvider>();
         services.AddSingleton<IInlineResultProvider, SearchShortcutProvider>();
         services.AddSingleton<IInlineResultProvider, QuickLinkQueryProvider>();
