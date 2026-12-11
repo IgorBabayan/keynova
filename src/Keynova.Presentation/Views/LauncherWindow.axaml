@@ -94,9 +94,13 @@
                                 Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
                         </Border>
                       </Panel>
-                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,12,0" VerticalAlignment="Center" ClipToBounds="True">
-                        <c:HighlightedTextBlock Classes="title" SourceText="{Binding Title}" Highlights="{Binding Highlights}" />
-                        <TextBlock Classes="subtitle" Text="{Binding Subtitle}" IsVisible="{Binding HasSubtitle}" />
+                      <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center" ClipToBounds="True">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <c:HighlightedTextBlock Classes="title" SourceText="{Binding Title}" Highlights="{Binding Highlights}" />
+                          <TextBlock Classes="subtitle" Text="{Binding Subtitle}" IsVisible="{Binding HasSubtitle}" />
+                        </StackPanel>
+                        <!-- Under the name: a Linux application's Comment. The row keeps its fixed height. -->
+                        <TextBlock Classes="caption" Text="{Binding Caption}" IsVisible="{Binding HasCaption}" />
                       </StackPanel>
                       <Border Grid.Column="2" Classes="accessory" Classes.shortcut="{Binding AccessoryIsShortcut}">
                         <TextBlock Text="{Binding Accessory}" />

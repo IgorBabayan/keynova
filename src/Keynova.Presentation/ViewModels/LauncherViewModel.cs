@@ -514,13 +514,18 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         UpdateAnnouncement();
     }
 
-    /// <summary>Describes a result for assistive technology: title, subtitle, kind or shortcut, and position.</summary>
+    /// <summary>Describes a result for assistive technology: title, subtitle, caption, kind or shortcut, and position.</summary>
     public static string Describe(ResultRow row, int index, int count)
     {
-        var parts = new List<string>(4) { row.Title };
+        var parts = new List<string>(5) { row.Title };
         if (row.HasSubtitle)
         {
             parts.Add(row.Subtitle!);
+        }
+
+        if (row.HasCaption)
+        {
+            parts.Add(row.Caption!);
         }
 
         if (row.Accessory.Length > 0)

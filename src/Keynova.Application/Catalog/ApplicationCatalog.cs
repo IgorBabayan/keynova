@@ -96,6 +96,31 @@ public sealed class ApplicationCatalog : IDisposable
 
     public static string ItemIdFor(IKeynovaCommand command) => CommandIdPrefix + command.Id;
 
+    /// <summary>
+    /// The line shown under an application's name: the Comment of a Linux .desktop file. Other platforms' descriptions
+    /// are only searched. Null when the comment is empty or just repeats the name.
+    /// </summary>
+    public static string? CaptionFor(AppEntry app)
+    {
+        if (app.Description is not { Length: > 0 } description
+            || !app.LaunchTarget.EndsWith(".desktop", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        // A Comment is one line in practice; an escaped \n would make the fixed-height row grow.
+        if (description.AsSpan().IndexOfAny('\n', '\r', '\t') >= 0)
+        {
+            description = string.Join(' ', description.Split(['\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+        else
+        {
+            description = description.Trim();
+        }
+
+        return description.Length == 0 || description.Equals(app.DisplayName, StringComparison.OrdinalIgnoreCase) ? null : description;
+    }
+
     public SearchItem? FindItem(string itemId) => _itemsById.GetValueOrDefault(itemId);
 
     /// <summary>Looks up an application by <see cref="AppEntry.Id"/>.</summary>
@@ -248,6 +273,7 @@ public sealed class ApplicationCatalog : IDisposable
                 Id = id,
                 Title = app.DisplayName,
                 Subtitle = aliases.GetValueOrDefault(id),
+                Caption = CaptionFor(app),
                 Alias = aliases.GetValueOrDefault(id),
                 Kind = SearchItemKind.Application,
                 Payload = app,

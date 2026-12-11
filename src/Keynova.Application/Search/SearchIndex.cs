@@ -21,6 +21,9 @@ public sealed class SearchItem
 
     public string? Subtitle { get; init; }
 
+    /// <summary>A second line under the title, e.g. a Linux application's Comment.</summary>
+    public string? Caption { get; init; }
+
     public required SearchItemKind Kind { get; init; }
 
     public required object Payload { get; init; }

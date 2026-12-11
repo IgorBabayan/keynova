@@ -31,6 +31,10 @@ public sealed partial class ResultRow : LauncherRow
 
     public bool HasSubtitle => !string.IsNullOrEmpty(Item.Subtitle);
 
+    public string? Caption => Item.Caption;
+
+    public bool HasCaption => !string.IsNullOrEmpty(Item.Caption);
+
     public IReadOnlyList<int> Highlights { get; }
 
     public string Accessory { get; }

@@ -349,6 +349,16 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
+  <Style Selector="Border.result-row TextBlock.caption">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="MaxLines" Value="1" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Border.launcher-shell.compact Border.result-row TextBlock.caption">
+    <Setter Property="FontSize" Value="11" />
+  </Style>
   <Style Selector="Border.glyph-tile">
     <Setter Property="Width" Value="{StaticResource ResultIconSize}" />
     <Setter Property="Height" Value="{StaticResource ResultIconSize}" />

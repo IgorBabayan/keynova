@@ -41,6 +41,53 @@ public sealed class ApplicationCatalogTests
     }
 
     [TestMethod]
+    public async Task Refresh_ShowsADesktopFileComment_UnderTheName()
+    {
+        using var catalog = Create(out var discovery, out _);
+        discovery.Apps =
+        [
+            TestApps.Sample[0] with { Description = "Shortcut comment" },
+            DesktopApp("Files", "Access and organize files"),
+        ];
+
+        await catalog.RefreshAsync();
+
+        var files = catalog.FindItem("app:xdg:files.desktop")!;
+        Assert.AreEqual("Access and organize files", files.Caption);
+        Assert.AreEqual("Access and organize files", files.Description, "the comment is still searched");
+        Assert.IsNull(catalog.FindItem("app:test:discord")!.Caption, "only .desktop entries show a caption");
+    }
+
+    [TestMethod]
+    [DataRow(null, null)]
+    [DataRow("", null)]
+    [DataRow("   ", null)]
+    [DataRow("files", null)]
+    [DataRow("  Browse the web  ", "Browse the web")]
+    [DataRow("Line one\nline two", "Line one line two")]
+    public void CaptionFor_NormalizesTheComment(string? comment, string? expected)
+    {
+        Assert.AreEqual(expected, ApplicationCatalog.CaptionFor(DesktopApp("Files", comment)));
+    }
+
+    [TestMethod]
+    public void CaptionFor_ManualDesktopFiles_AreShownToo()
+    {
+        var app = DesktopApp("Game", "A game") with { Source = Keynova.Domain.Applications.ApplicationSource.Manual };
+
+        Assert.AreEqual("A game", ApplicationCatalog.CaptionFor(app));
+    }
+
+    private static Keynova.Domain.Applications.AppEntry DesktopApp(string name, string? comment) => new()
+    {
+        Id = "xdg:" + name.ToLowerInvariant() + ".desktop",
+        DisplayName = name,
+        LaunchTarget = "/usr/share/applications/" + name.ToLowerInvariant() + ".desktop",
+        Description = comment,
+        Source = Keynova.Domain.Applications.ApplicationSource.DesktopEntry,
+    };
+
+    [TestMethod]
     public async Task Refresh_PassesConfiguredDirectories()
     {
         using var catalog = Create(out var discovery, out var settings);

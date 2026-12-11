@@ -37,6 +37,24 @@ public sealed class AnnouncementTests
     }
 
     [TestMethod]
+    public void Captions_AreReadAfterTheSubtitle()
+    {
+        var row = new ResultRow(new Keynova.Application.Search.SearchItem { Id = "a", Title = "Files", Subtitle = "fm", Caption = "Access and organize files", Kind = Keynova.Application.Search.SearchItemKind.Application, Payload = new object() }, [], "Application", false);
+
+        Assert.IsTrue(row.HasCaption);
+        Assert.AreEqual("Files, fm, Access and organize files, Application, 1 of 2", LauncherViewModel.Describe(row, 0, 2));
+    }
+
+    [TestMethod]
+    public void RowsWithoutACaption_HideIt()
+    {
+        var row = new ResultRow(new Keynova.Application.Search.SearchItem { Id = "a", Title = "Rider", Kind = Keynova.Application.Search.SearchItemKind.Application, Payload = new object() }, [], "Application", false);
+
+        Assert.IsFalse(row.HasCaption);
+        Assert.AreEqual("Rider, Application, 1 of 1", LauncherViewModel.Describe(row, 0, 1));
+    }
+
+    [TestMethod]
     public void NoMatches_AreAnnounced()
     {
         using var fixture = new LauncherFixture();
