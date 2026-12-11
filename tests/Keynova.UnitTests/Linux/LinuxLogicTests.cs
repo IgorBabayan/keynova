@@ -5,6 +5,7 @@ using Keynova.Platform.Linux;
 using Keynova.Platform.Linux.Desktop;
 using Keynova.Platform.Linux.Icons;
 using Keynova.Platform.Linux.X11;
+using Keynova.Tests.Shared;
 
 namespace Keynova.UnitTests.Linux;
 
@@ -408,6 +409,77 @@ public sealed class LinuxServiceTests
         CollectionAssert.AreEqual(new[] { "get", "org.gnome.desktop.a11y.interface", "high-contrast" }, runner.Ran[0].Arguments);
         Assert.IsFalse(preferences.PrefersReducedMotion, "the two settings are separate");
         Assert.IsFalse(new LinuxSystemPreferences(new Runner(), environment: key => key == "PATH" ? "/nonexistent" : null).PrefersHighContrast);
+    }
+
+    [TestMethod]
+    public void StalePreferences_AreAnsweredAtOnce_AndRefreshedInTheBackground()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Linux-only.");
+        }
+
+        using var gnome = new FakePath("gsettings");
+        var runner = new Runner { Answer = (_, _) => (0, "false\n") };
+        var time = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-11T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
+        var background = new List<Action>();
+        var preferences = new LinuxSystemPreferences(runner, time, key => key == "PATH" ? gnome.Directory : null, background.Add);
+
+        Assert.IsTrue(preferences.PrefersReducedMotion, "the first read has nothing cached, so it reads");
+        Assert.HasCount(1, runner.Ran);
+
+        // The user turns animations back on; the cache is now stale.
+        runner.Answer = (_, _) => (0, "true\n");
+        time.Advance(TimeSpan.FromMinutes(1));
+        Assert.IsTrue(preferences.PrefersReducedMotion, "a stale value is answered without starting a process here");
+        Assert.IsTrue(preferences.PrefersReducedMotion);
+        Assert.HasCount(1, runner.Ran, "nothing ran on the caller's thread");
+        Assert.HasCount(1, background, "one refresh, however often it is asked meanwhile");
+
+        background[0]();
+        Assert.HasCount(2, runner.Ran);
+        Assert.IsFalse(preferences.PrefersReducedMotion, "the refreshed value");
+        Assert.HasCount(1, background, "fresh again");
+    }
+
+    [TestMethod]
+    public void CallersDuringTheFirstRead_ShareIt()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Linux-only.");
+        }
+
+        using var gnome = new FakePath("gsettings");
+        using var release = new ManualResetEventSlim();
+        var runs = 0;
+        var runner = new BlockingRunner(() =>
+        {
+            Interlocked.Increment(ref runs);
+            release.Wait(TimeSpan.FromSeconds(10));
+            return (0, "true\n");
+        });
+        var preferences = new LinuxSystemPreferences(runner, environment: key => key == "PATH" ? gnome.Directory : null);
+
+        // The start-up warm-up and the launcher opening at the same moment.
+        var warmUp = Task.Run(() => preferences.PrefersHighContrast);
+        SpinWait.SpinUntil(() => Volatile.Read(ref runs) == 1, TimeSpan.FromSeconds(10));
+        var opening = Task.Run(() => preferences.PrefersHighContrast);
+        Assert.IsFalse(opening.Wait(TimeSpan.FromMilliseconds(100)), "waits for the read already running");
+        release.Set();
+
+        Assert.IsTrue(warmUp.Result);
+        Assert.IsTrue(opening.Result);
+        Assert.AreEqual(1, runs, "one process, not two");
+    }
+
+    private sealed class BlockingRunner(Func<(int, string)> run) : IProcessRunner
+    {
+        public void Start(string program, IReadOnlyList<string> arguments, string? workingDirectory)
+        {
+        }
+
+        public (int ExitCode, string Output) Run(string program, IReadOnlyList<string> arguments, TimeSpan timeout) => run();
     }
 
     [TestMethod]

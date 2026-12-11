@@ -120,6 +120,77 @@ public sealed class BenchmarkTests
     }
 
     [TestMethod]
+    public void SelfCommand_WithoutAKnownProcessPath_UsesDotnet()
+    {
+        var (fileName, prefix) = Cli.SelfCommand(null, "/repo/keynova-bench.dll");
+
+        Assert.AreEqual("dotnet", fileName);
+        CollectionAssert.AreEqual(new[] { "/repo/keynova-bench.dll" }, prefix);
+    }
+
+    [TestMethod]
+    public void AppCommand_StartsKeynovaFromTheToolsFolder_TheWayTheToolItselfRuns()
+    {
+        var viaDotnet = ReadyScenario.AppCommand("/usr/share/dotnet/dotnet", "/repo/bench", windows: false);
+        var viaHost = ReadyScenario.AppCommand("/repo/bench/keynova-bench", "/repo/bench", windows: false);
+        var viaWindowsHost = ReadyScenario.AppCommand(@"C:\bench\keynova-bench.exe", @"C:\bench", windows: true);
+
+        Assert.AreEqual("/usr/share/dotnet/dotnet", viaDotnet.FileName);
+        CollectionAssert.AreEqual(new[] { Path.Combine("/repo/bench", "keynova.dll") }, viaDotnet.Prefix);
+        Assert.AreEqual(Path.Combine("/repo/bench", "keynova"), viaHost.FileName);
+        Assert.IsEmpty(viaHost.Prefix);
+        Assert.AreEqual(Path.Combine(@"C:\bench", "keynova.exe"), viaWindowsHost.FileName);
+    }
+
+    [TestMethod]
+    public void ReadyTimes_AreReadFromEveryLogFile_InOrder()
+    {
+        using var temp = new TempDirectory();
+        var logs = temp.Combine("logs");
+        Assert.IsEmpty(ReadyScenario.ReadyTimes(logs), "no folder yet");
+
+        Directory.CreateDirectory(logs);
+        File.WriteAllLines(Path.Combine(logs, "keynova-20261210.log"),
+        [
+            "2026-12-10 23:59:58.000 +02:00 [INF] : Host ready in 228 ms",
+            "2026-12-10 23:59:59.000 +02:00 [INF] Keynova.Presentation.App: Ready in 1514 ms after process start",
+        ]);
+        File.WriteAllLines(Path.Combine(logs, "keynova-20261211.log"),
+        [
+            "2026-12-11 00:00:05.000 +02:00 [INF] Keynova.Presentation.App: Ready in 802 ms after process start",
+        ]);
+
+        CollectionAssert.AreEqual(new[] { 1514.0, 802.0 }, ReadyScenario.ReadyTimes(logs).ToArray());
+
+        // The app keeps its log open while it runs.
+        using var open = new FileStream(Path.Combine(logs, "keynova-20261211.log"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+        open.Write("2026-12-11 00:01:00.000 +02:00 [INF] Keynova.Presentation.App: Ready in 790 ms after process start\n"u8);
+        open.Flush();
+        Assert.AreEqual(790, ReadyScenario.ReadyTimes(logs)[^1]);
+    }
+
+    [TestMethod]
+    public void ReadyScenario_StartsTheRealApp_AndReadsWhenItWasReady()
+    {
+        // Needs a desktop session: Linux CI has Xvfb; Windows and macOS are measured by the CI step itself.
+        if (!OperatingSystem.IsLinux() || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
+        {
+            Assert.Inconclusive("Needs Linux with an X display.");
+        }
+
+        using var temp = new TempDirectory();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        Assert.AreEqual(Cli.ExitOk, Cli.Run(["measure", "ready", temp.Path], output, error), error.ToString());
+
+        var runs = new Dictionary<string, List<double>>();
+        Assert.IsTrue(Cli.TryParseMeasurements(output.ToString(), runs), output.ToString());
+        Assert.IsGreaterThan(0, runs["ready.ms"][0]);
+        Assert.HasCount(1, ReadyScenario.ReadyTimes(temp.Combine("logs")));
+    }
+
+    [TestMethod]
     public void RunOptions_ParseDefaultsAndValues()
     {
         Assert.IsTrue(RunOptions.TryParse(["run"], out var defaults, out _));

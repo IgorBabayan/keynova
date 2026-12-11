@@ -1,6 +1,7 @@
 {
   "budgets": {
     "host.ms": 2000,
+    "ready.ms": 6000,
     "index.ms": 150,
     "first-keystroke.ms": 300,
     "keystroke.p50.ms": 5,

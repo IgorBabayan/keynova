@@ -17,6 +17,7 @@ internal static class Cli
     public static readonly (string Key, string Label)[] Measures =
     [
         ("host.ms", "Host ready (process start → host started)"),
+        ("ready.ms", "App ready (process start → launcher usable)"),
         ("index.ms", "First index (2,000 apps + commands)"),
         ("first-keystroke.ms", "First keystroke (search + inline, cold)"),
         ("keystroke.p50.ms", "Keystroke p50 (warm)"),
@@ -25,6 +26,11 @@ internal static class Cli
 
     public static int Run(string[] args, TextWriter output, TextWriter error)
     {
+        if (args is ["measure", "ready", var profile])
+        {
+            return ReadyScenario.Run(profile, output, error);
+        }
+
         if (args is ["measure", var name])
         {
             var code = Scenarios.Run(name, output);
@@ -60,10 +66,33 @@ internal static class Cli
         {
             for (var run = 0; run < options.Runs; run++)
             {
-                if (!TryMeasureInChild(scenario, runs, error))
+                if (!TryMeasureInChild(["measure", scenario], runs, error))
                 {
                     return ExitFailed;
                 }
+            }
+        }
+
+        // The real app, on one profile: a first start creates it (as after installing) and is not counted.
+        var home = Path.Combine(Path.GetTempPath(), "keynova-bench-app-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            for (var run = 0; run <= options.Runs; run++)
+            {
+                if (!TryMeasureInChild(["measure", "ready", home], run == 0 ? new Dictionary<string, List<double>>() : runs, error))
+                {
+                    return ExitFailed;
+                }
+            }
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(home, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
             }
         }
 
@@ -119,15 +148,22 @@ internal static class Cli
     }
 
     /// <summary>The command that runs this tool again: the apphost directly, or "dotnet keynova-bench.dll".</summary>
-    public static (string FileName, string[] Prefix) SelfCommand(string? processPath, string assemblyPath)
+    public static (string FileName, string[] Prefix) SelfCommand(string? processPath, string assemblyPath) =>
+        processPath is null || IsDotnet(processPath) ? (processPath ?? "dotnet", [assemblyPath]) : (processPath, []);
+
+    /// <summary>True when this tool runs as "dotnet keynova-bench.dll" rather than through its app host.</summary>
+    public static bool IsDotnet(string? processPath)
     {
-        var host = processPath ?? "dotnet";
-        var name = host[(host.LastIndexOfAny(['/', '\\']) + 1)..];
-        var isDotnet = name.Equals("dotnet", StringComparison.OrdinalIgnoreCase) || name.Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase);
-        return isDotnet ? (host, [assemblyPath]) : (host, []);
+        if (processPath is null)
+        {
+            return false;
+        }
+
+        var name = processPath[(processPath.LastIndexOfAny(['/', '\\']) + 1)..];
+        return name.Equals("dotnet", StringComparison.OrdinalIgnoreCase) || name.Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool TryMeasureInChild(string scenario, Dictionary<string, List<double>> runs, TextWriter error)
+    private static bool TryMeasureInChild(string[] arguments, Dictionary<string, List<double>> runs, TextWriter error)
     {
         var (fileName, prefix) = SelfCommand(Environment.ProcessPath, typeof(Cli).Assembly.Location);
         var start = new ProcessStartInfo(fileName)
@@ -141,8 +177,12 @@ internal static class Cli
             start.ArgumentList.Add(argument);
         }
 
-        start.ArgumentList.Add("measure");
-        start.ArgumentList.Add(scenario);
+        foreach (var argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        var scenario = arguments[1];
 
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start " + fileName);
         var stderr = process.StandardError.ReadToEndAsync();
