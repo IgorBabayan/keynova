@@ -134,9 +134,6 @@ internal static unsafe partial class NativeMethods
     [LibraryImport("user32.dll")]
     public static partial short GetAsyncKeyState(int vKey);
 
-    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    public static partial nint GetModuleHandleW(string? lpModuleName);
-
     [LibraryImport("user32.dll", SetLastError = true)]
     public static partial int GetMessageW(out MSG lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
 

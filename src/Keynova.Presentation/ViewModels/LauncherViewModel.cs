@@ -585,6 +585,27 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         return action is null ? Task.CompletedTask : ExecuteAsync(action);
     }
 
+    /// <summary>Ctrl/Cmd + D adds the selected result to favorites, or removes it when it already is one.</summary>
+    public Task ToggleFavoriteSelectedAsync()
+    {
+        if (Detail.IsOpen || Form.IsOpen || SelectedRow is not { } row)
+        {
+            return Task.CompletedTask;
+        }
+
+        var actions = _actions.GetActions(row.Item);
+        for (var i = 0; i < actions.Count; i++)
+        {
+            if (actions[i].Id is ActionIds.AddFavorite or ActionIds.RemoveFavorite)
+            {
+                return ExecuteAsync(actions[i]);
+            }
+        }
+
+        // Transient rows (a calculation, a file) can't be favorites.
+        return Task.CompletedTask;
+    }
+
     /// <summary>Alt/Option + 1…9 runs the n-th visible result.</summary>
     public Task ExecuteNumberedAsync(int number)
     {
