@@ -226,6 +226,7 @@ public static class CapabilityIds
     public const string Tray = "system.tray";
     public const string OpenFiles = "system.open-files";
     public const string Power = "system.power";
+    public const string Processes = "system.processes";
     public const string ClipboardHistory = "system.clipboard-history";
     public const string Paste = "input.paste";
 }

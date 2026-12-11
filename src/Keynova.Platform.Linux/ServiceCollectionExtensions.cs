@@ -34,6 +34,7 @@ public sealed class LinuxCapabilityService(LinuxSession? session = null, ISystem
             new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, "xdg-open"),
             new(CapabilityIds.Power, "Lock, sleep, restart and shut down",
                 power?.IsSupported(PowerAction.ShutDown) == true ? CapabilityStatus.Available : CapabilityStatus.Unavailable, "systemd-logind and polkit"),
+            new(CapabilityIds.Processes, "Quit and force quit apps", CapabilityStatus.Available, "SIGTERM to quit, SIGKILL to force quit; your own processes only"),
             new(CapabilityIds.ClipboardHistory, "Clipboard history", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable,
                 x11 ? "XFixes; skips content password managers mark as secret" : x11Only),
             new(CapabilityIds.Paste, "Paste into the previous app", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable, x11 ? "XTest" : x11Only),
@@ -61,6 +62,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IWindowPlacementService>(sp => new X11WindowPlacementService(sp.GetRequiredService<LinuxSession>()));
         services.AddSingleton<IWindowActivationService>(sp => new X11WindowActivationService(sp.GetRequiredService<LinuxSession>(), sp.GetRequiredService<X11UserTime>()));
         services.AddSingleton<IWindowSwitcherService>(sp => new X11WindowSwitcherService(sp.GetRequiredService<LinuxSession>()));
+        services.AddSingleton<IProcessService, LinuxProcessService>();
         services.AddSingleton<IAutoStartService>(_ => new LinuxAutoStartService(
             LinuxAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
         services.AddSingleton<ISystemPowerService>(sp => new LinuxPowerService(

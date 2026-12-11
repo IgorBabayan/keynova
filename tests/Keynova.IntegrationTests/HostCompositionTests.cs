@@ -30,7 +30,7 @@ public sealed class HostCompositionTests
             typeof(IApplicationDiscoveryService), typeof(IApplicationLauncher), typeof(IApplicationIconProvider),
             typeof(IGlobalHotkeyService), typeof(IWindowPlacementService), typeof(IPlatformCapabilityService),
             typeof(IClipboardService), typeof(LauncherViewModel), typeof(LauncherController), typeof(IIconCache),
-            typeof(IWindowActivationService), typeof(IWindowSwitcherService), typeof(IAutoStartService), typeof(Keynova.Application.Applications.ApplicationShortcutManager),
+            typeof(IWindowActivationService), typeof(IWindowSwitcherService), typeof(IProcessService), typeof(IAutoStartService), typeof(Keynova.Application.Applications.ApplicationShortcutManager),
             typeof(Keynova.Application.Applications.ApplicationOpener), typeof(ShortcutRecorderViewModel), typeof(TrayController),
             typeof(Keynova.Application.Launcher.ISettingsWindow), typeof(SettingsWindowController), typeof(Keynova.Presentation.ViewModels.Settings.SettingsViewModel),
             typeof(Keynova.Application.Launcher.IAppDirectories), typeof(Keynova.Application.Storage.IUsageStore),
@@ -60,7 +60,7 @@ public sealed class HostCompositionTests
             {
                 "keynova.settings", "keynova.reindex", "keynova.toggle-launch-at-login", "keynova.quit",
                 "keynova.search-files", "keynova.clipboard-history", "keynova.system-information", "keynova.switch-windows",
-                "keynova.search-snippets", "keynova.create-snippet", "keynova.search-emoji",
+                "keynova.search-snippets", "keynova.create-snippet", "keynova.search-emoji", "keynova.kill-process",
                 "keynova.lock", "keynova.sleep", "keynova.sign-out", "keynova.restart", "keynova.shut-down",
                 "keynova.ask-ai",
             },
@@ -95,6 +95,7 @@ public sealed class HostCompositionTests
 
         Assert.AreEqual(OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && Keynova.Platform.Linux.LinuxSession.Current.IsX11),
             commands.Single(c => c.Id == "keynova.switch-windows").IsAvailable, "Windows and X11 only, for now");
+        Assert.AreEqual(OperatingSystem.IsWindows() || OperatingSystem.IsLinux(), commands.Single(c => c.Id == "keynova.kill-process").IsAvailable, "Windows and Linux, for now");
 
         if (OperatingSystem.IsMacOS())
         {

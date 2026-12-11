@@ -73,6 +73,16 @@ public sealed class FallbackWindowSwitcherService : IWindowSwitcherService
     public bool Close(OpenWindow window) => false;
 }
 
+public sealed class FallbackProcessService : IProcessService
+{
+    public bool IsSupported => false;
+
+    public IReadOnlyList<RunningProcess> GetProcesses() => [];
+
+    public LaunchResult Quit(IReadOnlyList<RunningProcess> processes, string name, bool force) =>
+        LaunchResult.Failed($"Ending apps is not implemented on {FallbackCapabilityService.CurrentPlatformName} yet.");
+}
+
 public sealed class FallbackAutoStartService : IAutoStartService
 {
     public bool IsSupported => false;
@@ -108,6 +118,7 @@ public sealed class FallbackCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Limited, "Shown where the desktop provides a tray; otherwise use the Quit Keynova command or keynova --quit."),
         new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, OperatingSystem.IsMacOS() ? "open" : "xdg-open"),
         new(CapabilityIds.Power, "Lock, sleep, restart and shut down", CapabilityStatus.NotImplemented),
+        new(CapabilityIds.Processes, "Quit and force quit apps", CapabilityStatus.NotImplemented),
         new(CapabilityIds.ClipboardHistory, "Clipboard history", CapabilityStatus.NotImplemented),
         new(CapabilityIds.Paste, "Paste into the previous app", CapabilityStatus.NotImplemented),
     ];

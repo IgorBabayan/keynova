@@ -89,6 +89,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IKeynovaCommand, SearchFilesCommand>();
         services.AddSingleton<IKeynovaCommand, ClipboardHistoryCommand>();
         services.AddSingleton<IKeynovaCommand, SystemInformationCommand>();
+        services.AddSingleton<IKeynovaCommand>(sp => new KillProcessCommand(
+            sp.GetRequiredService<Keynova.Platform.Abstractions.IProcessService>(),
+            sp.GetRequiredService<Keynova.Platform.Abstractions.IClipboardService>(),
+            () => sp.GetRequiredService<Keynova.Application.Catalog.ApplicationCatalog>().Applications));
         services.AddSingleton<IKeynovaCommand>(sp => new SwitchWindowsCommand(
             sp.GetRequiredService<Keynova.Platform.Abstractions.IWindowSwitcherService>(),
             () => sp.GetRequiredService<Keynova.Application.Catalog.ApplicationCatalog>().Applications));

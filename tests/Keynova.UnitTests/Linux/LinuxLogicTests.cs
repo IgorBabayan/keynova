@@ -213,6 +213,7 @@ public sealed class LinuxSessionTests
         Assert.AreEqual(CapabilityStatus.Available, x11[CapabilityIds.GlobalHotkeys].Status);
         Assert.AreEqual(CapabilityStatus.Available, x11[CapabilityIds.ClipboardHistory].Status);
         Assert.AreEqual(CapabilityStatus.Available, x11[CapabilityIds.WindowSwitcher].Status);
+        Assert.AreEqual(CapabilityStatus.Available, wayland[CapabilityIds.Processes].Status, "signals work on Wayland too");
         Assert.AreEqual(CapabilityStatus.Unavailable, wayland[CapabilityIds.WindowSwitcher].Status);
         StringAssert.Contains(wayland[CapabilityIds.WindowSwitcher].Detail, "X11");
         Assert.AreEqual(CapabilityStatus.Unavailable, x11[CapabilityIds.Elevation].Status, "never offered");

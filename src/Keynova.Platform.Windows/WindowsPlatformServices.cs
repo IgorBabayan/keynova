@@ -105,6 +105,7 @@ public sealed class WindowsCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Available, "Notification area"),
         new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, "ShellExecute"),
         new(CapabilityIds.Power, "Lock, sleep, restart and shut down", CapabilityStatus.Available, "Apps are never force-closed"),
+        new(CapabilityIds.Processes, "Quit and force quit apps", CapabilityStatus.Available, "Quit closes the app's windows; not apps running as administrator"),
         new(CapabilityIds.ClipboardHistory, "Clipboard history", CapabilityStatus.Available, "Text only; skips content password managers mark as private"),
         new(CapabilityIds.Paste, "Paste into the previous app", CapabilityStatus.Available, "Ctrl+V once the app is back in front; not into apps running as administrator"),
     ];
@@ -123,6 +124,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISystemPreferences, WindowsSystemPreferences>();
         services.AddSingleton<IWindowActivationService, WindowsWindowActivationService>();
         services.AddSingleton<IWindowSwitcherService, WindowsWindowSwitcherService>();
+        services.AddSingleton<IProcessService, WindowsProcessService>();
         services.AddSingleton<IStartupRegistry, WindowsStartupRegistry>();
         services.AddSingleton<IAutoStartService>(sp => new WindowsAutoStartService(
             sp.GetRequiredService<IStartupRegistry>(),

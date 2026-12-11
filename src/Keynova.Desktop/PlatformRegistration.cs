@@ -38,6 +38,7 @@ internal static class PlatformRegistration
         services.AddSingleton<ISystemPreferences, NoSystemPreferences>();
         services.AddSingleton<IWindowActivationService, FallbackWindowActivationService>();
         services.AddSingleton<IWindowSwitcherService, FallbackWindowSwitcherService>();
+        services.AddSingleton<IProcessService, FallbackProcessService>();
         services.AddSingleton<IAutoStartService, FallbackAutoStartService>();
         services.AddSingleton<IShellService, ShellService>();
         services.AddSingleton<ISystemPowerService, FallbackPowerService>();
