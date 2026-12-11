@@ -73,6 +73,35 @@ public sealed partial class ReleaseWorkflowTests
     }
 
     [TestMethod]
+    public void TheVersion_IsChosenNotRefused()
+    {
+        // A version that is already released is moved on to the next patch instead of failing the run.
+        var check = Jobs(Read("release.yml"))["check"];
+
+        StringAssert.Contains(check, "next-version --version \"$CONFIGURED\" --released \"$RELEASED\"");
+        StringAssert.Contains(check, "select(.draft | not)", "a draft left by an unfinished run does not take a version");
+        StringAssert.Contains(check, "--paginate", "every release counts, not only the first page");
+        Assert.IsFalse(check.Contains("::error::v$VERSION", StringComparison.Ordinal), "the check no longer fails on a released version");
+    }
+
+    [TestMethod]
+    public void EveryPublish_StampsTheChosenVersion()
+    {
+        // The app reports its version (About, update check) from the assembly, so it must match the package.
+        var release = Read("release.yml");
+        var publishes = PublishCommand().Matches(release);
+
+        Assert.AreEqual(3, publishes.Count);
+        foreach (Match publish in publishes)
+        {
+            Assert.IsTrue(publish.Value.Contains("-p:Version=$env:VERSION", StringComparison.Ordinal) || publish.Value.Contains("-p:Version=\"$VERSION\"", StringComparison.Ordinal), publish.Value);
+        }
+    }
+
+    [GeneratedRegex(@"dotnet publish [^\n]*")]
+    private static partial Regex PublishCommand();
+
+    [TestMethod]
     public void BothMacBuilds_ShareOneRunner()
     {
         // macOS runners are the scarcest on GitHub: a job that waits too long for one fails without starting.

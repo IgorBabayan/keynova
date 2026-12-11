@@ -47,19 +47,20 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Read the version
+      # <Version> in Directory.Build.props is the lowest version this release may have (raise it for a minor or
+      # major release). When it is already released, the next patch after the latest release is built instead, so a
+      # release never fails on a version that was released before. Every package and the app itself get this number.
+      - name: Choose the version
         id: version
-        run: echo "version=$(dotnet msbuild src/Keynova.Desktop/Keynova.Desktop.csproj -getProperty:Version)" >> "$GITHUB_OUTPUT"
-
-      - name: The version isn't released yet
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if [ "$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" = "false" ]; then
-            echo "::error::v$VERSION is already released. Raise <Version> in Directory.Build.props."
-            exit 1
-          fi
+          set -euo pipefail
+          CONFIGURED="$(dotnet msbuild src/Keynova.Desktop/Keynova.Desktop.csproj -getProperty:Version)"
+          RELEASED="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name')"
+          NEXT="$(dotnet run --project tools/Keynova.Packaging -c Release -- next-version --version "$CONFIGURED" --released "$RELEASED")"
+          echo "$NEXT" >> "$GITHUB_OUTPUT"
+          echo "::notice::Releasing v${NEXT#version=} (Directory.Build.props: $CONFIGURED)"
 
   test:
     name: Test
@@ -87,7 +88,7 @@ jobs:
           global-json-file: global.json
 
       - name: Publish
-        run: dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -o publish
+        run: dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -p:Version=$env:VERSION -o publish
 
       - name: Lay out the zip and the setup script
         run: dotnet run --project tools/Keynova.Packaging -c Release -- windows --version $env:VERSION --rid ${{ matrix.rid }} --publish publish --out dist --repo .
@@ -138,7 +139,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm xvfb
 
       - name: Publish
-        run: dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -o publish
+        run: dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -p:Version="$VERSION" -o publish
 
       - name: Lay out the packages
         id: names
@@ -231,7 +232,7 @@ jobs:
           mkdir -p dist
           for RID in osx-arm64 osx-x64; do
             echo "::group::$RID"
-            dotnet publish src/Keynova.Desktop -c Release -r "$RID" --self-contained true -o "publish/$RID"
+            dotnet publish src/Keynova.Desktop -c Release -r "$RID" --self-contained true -p:Version="$VERSION" -o "publish/$RID"
             dotnet run --project tools/Keynova.Packaging -c Release --no-build -- macos --version "$VERSION" --rid "$RID" --publish "publish/$RID" --out "staging/$RID" --repo .
             DMG="dist/$(dotnet run --project tools/Keynova.Packaging -c Release --no-build -- names --version "$VERSION" --rid "$RID" | sed -n 's/^dmg=//p')"
             APP="staging/$RID/dmg/Keynova.app"
@@ -296,7 +297,8 @@ jobs:
           TAG="v$VERSION"
           EXISTING="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)"
           if [ "$EXISTING" = "false" ]; then
-            echo "::error::$TAG is already released. Raise <Version> in Directory.Build.props."
+            # Only when another release was published while this run was building.
+            echo "::error::$TAG is already released. Run the release again to build the next version."
             exit 1
           elif [ "$EXISTING" = "true" ]; then
             # A draft left by an earlier, unfinished release run.

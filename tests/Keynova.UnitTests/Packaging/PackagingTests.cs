@@ -72,8 +72,53 @@ public sealed class PackagingTests
     }
 
     [TestMethod]
+    [DataRow("0.3.0", "", "0.3.0")]
+    [DataRow("0.3.0", "v0.1.0 v0.2.0", "0.3.0")]
+    [DataRow("0.2.0", "v0.1.0 v0.2.0", "0.2.1")]
+    [DataRow("0.2.0", "v0.2.0 v0.2.1 v0.1.0", "0.2.2")]
+    [DataRow("0.1.0", "v0.2.3 v0.10.0 v0.9.9", "0.10.1")]
+    [DataRow("1.0.0", "v0.9.0", "1.0.0")]
+    [DataRow("0.2.0", "v0.2.0 nightly v9.0.0-beta latest", "0.2.1")]
+    public void NextVersion_NeverRepeatsARelease(string configured, string released, string expected) =>
+        Assert.AreEqual(expected, ReleaseVersion.Next(configured, released.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+
+    [TestMethod]
+    [DataRow("0.3")]
+    [DataRow("v0.3.0")]
+    [DataRow("0.3.0-beta")]
+    public void NextVersion_RefusesAConfiguredVersionThatIsNotPlainNumbers(string configured) =>
+        Assert.ThrowsExactly<ArgumentException>(() => ReleaseVersion.Next(configured, []));
+
+    [TestMethod]
+    public void Cli_PrintsTheNextVersionForTheWorkflow()
+    {
+        var output = new StringWriter();
+
+        // The workflow passes the tags one per line, as the GitHub API lists them.
+        var code = Cli.Run(["next-version", "--version", "0.2.0", "--released", "v0.2.0\nv0.1.0\n"], output, TextWriter.Null);
+
+        Assert.AreEqual(0, code);
+        Assert.AreEqual("version=0.2.1", output.ToString().Trim());
+    }
+
+    [TestMethod]
+    public void Cli_FirstReleaseNeedsNoReleasedTags()
+    {
+        var output = new StringWriter();
+
+        Assert.AreEqual(0, Cli.Run(["next-version", "--version", "0.1.0", "--released", ""], output, TextWriter.Null));
+        Assert.AreEqual("version=0.1.0", output.ToString().Trim());
+
+        output = new StringWriter();
+        Assert.AreEqual(0, Cli.Run(["next-version", "--version", "0.1.0"], output, TextWriter.Null));
+        Assert.AreEqual("version=0.1.0", output.ToString().Trim());
+    }
+
+    [TestMethod]
     [DataRow("names", "--version", "0.4.0")]
     [DataRow("names", "--version")]
+    [DataRow("next-version", "--released", "v0.1.0")]
+    [DataRow("next-version", "--version", "0.2")]
     [DataRow("pack", "--version", "0.4.0", "--rid", "linux-x64")]
     [DataRow("linux", "--version", "0.4.0", "--rid", "linux-x64")]
     public void Cli_ReportsMistakesWithoutAStackTrace(params string[] args)
