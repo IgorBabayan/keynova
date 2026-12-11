@@ -1,6 +1,7 @@
 using Keynova.Packaging;
 
 // keynova-pack <names|windows|linux|macos> --version 1.2.3 --rid linux-x64 [--publish DIR --out DIR --repo DIR --maintainer "Name <email>"]
+// keynova-pack next-version --version 1.2.3 [--released "v1.2.3 v1.2.2 ..."]
 return Cli.Run(args, Console.Out, Console.Error);
 
 namespace Keynova.Packaging
@@ -13,10 +14,19 @@ namespace Keynova.Packaging
             {
                 if (args.Length == 0)
                 {
-                    throw new ArgumentException("Usage: keynova-pack <names|windows|linux|macos> --version X.Y.Z --rid RID [--publish DIR] [--out DIR] [--repo DIR] [--maintainer TEXT]");
+                    throw new ArgumentException("Usage: keynova-pack <names|windows|linux|macos> --version X.Y.Z --rid RID [--publish DIR] [--out DIR] [--repo DIR] [--maintainer TEXT]"
+                        + " | keynova-pack next-version --version X.Y.Z [--released TAGS]");
                 }
 
                 var options = Options(args.Skip(1).ToArray());
+                if (args[0] == "next-version")
+                {
+                    // Released tags separated by whitespace (one per line from the GitHub API); none for the first release.
+                    var released = options.TryGetValue("released", out var tags) ? tags.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) : [];
+                    output.WriteLine($"version={ReleaseVersion.Next(Required(options, "version"), released)}");
+                    return 0;
+                }
+
                 var release = new Release(Required(options, "version"), Required(options, "rid"));
                 switch (args[0])
                 {
