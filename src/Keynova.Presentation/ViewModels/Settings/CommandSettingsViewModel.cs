@@ -15,7 +15,13 @@ public sealed record QuickLinkRow(string Id, string Name, string Url, string? Ke
 /// <summary>A search shortcut as listed in Settings; <see cref="Detail"/> is the URL, or the provider and model it asks.</summary>
 public sealed record SearchShortcutRow(string Id, string Name, string Keyword, string Trigger, string Detail, bool IsAi);
 
-/// <summary>Settings of the built-in commands: web search, search shortcuts, Quick Links, Search Files and Clipboard History.</summary>
+/// <summary>A snippet as listed in Settings: its name, keyword and the first line of its text.</summary>
+public sealed record SnippetRow(string Id, string Name, string? Keyword, string Preview)
+{
+    public bool HasKeyword => Keyword is not null;
+}
+
+/// <summary>Settings of the built-in commands: web search, search shortcuts, Quick Links, snippets, Search Files and Clipboard History.</summary>
 public sealed partial class CommandSettingsViewModel : ObservableObject
 {
     private readonly ISettingsService _settings;
@@ -23,6 +29,7 @@ public sealed partial class CommandSettingsViewModel : ObservableObject
     private readonly Action<string, bool> _status;
     private string? _editingId;
     private string? _editingShortcutId;
+    private string? _editingSnippetId;
 
     public CommandSettingsViewModel(ISettingsService settings, bool clipboardSupported, Func<string, Task<string?>> pickFolder, Action<string, bool> status)
     {
@@ -36,6 +43,9 @@ public sealed partial class CommandSettingsViewModel : ObservableObject
         ShortcutName = string.Empty;
         ShortcutKeyword = string.Empty;
         ShortcutUrl = string.Empty;
+        SnippetName = string.Empty;
+        SnippetKeyword = string.Empty;
+        SnippetText = string.Empty;
         CustomSearchUrl = settings.Current.WebSearch.CustomUrl ?? string.Empty;
         Load(settings.Current);
     }
@@ -287,6 +297,91 @@ public sealed partial class CommandSettingsViewModel : ObservableObject
     [RelayCommand]
     private void RemoveLink(QuickLinkRow row) => Save(s => s with { QuickLinks = s.QuickLinks.Where(l => l.Id != row.Id).ToArray() });
 
+    // ── Snippets ──────────────────────────────────────────────────────────────
+
+    public ObservableCollection<SnippetRow> Snippets { get; } = [];
+
+    public bool HasSnippets => Snippets.Count > 0;
+
+    public string SnippetHelp => SnippetTemplate.Help;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SnippetEditorTitle))]
+    public partial bool IsEditingSnippet { get; private set; }
+
+    public string SnippetEditorTitle => _editingSnippetId is null ? "New Snippet" : "Edit Snippet";
+
+    [ObservableProperty]
+    public partial string SnippetName { get; set; }
+
+    [ObservableProperty]
+    public partial string SnippetKeyword { get; set; }
+
+    [ObservableProperty]
+    public partial string SnippetText { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSnippetError))]
+    public partial string? SnippetError { get; private set; }
+
+    public bool HasSnippetError => SnippetError is not null;
+
+    [RelayCommand]
+    private void NewSnippet() => BeginSnippetEdit(null, string.Empty, string.Empty, string.Empty);
+
+    [RelayCommand]
+    private void EditSnippet(SnippetRow row)
+    {
+        if (_settings.Current.Snippets.FirstOrDefault(s => s.Id == row.Id) is { } snippet)
+        {
+            BeginSnippetEdit(snippet.Id, snippet.Name, snippet.Keyword ?? string.Empty, snippet.Text);
+        }
+    }
+
+    [RelayCommand]
+    private void CancelSnippet()
+    {
+        IsEditingSnippet = false;
+        SnippetError = null;
+        _editingSnippetId = null;
+    }
+
+    [RelayCommand]
+    private void SaveSnippet()
+    {
+        var name = SnippetName.Trim();
+        var keyword = Snippet.NormalizeKeyword(SnippetKeyword);
+        SnippetError = Keynova.Application.Settings.Snippets.Problem(_settings.Current.Snippets, _editingSnippetId, name, SnippetKeyword, keyword, SnippetText);
+        if (SnippetError is not null)
+        {
+            return;
+        }
+
+        var existing = _editingSnippetId is { } editing ? _settings.Current.Snippets.FirstOrDefault(s => s.Id == editing) : null;
+        var snippet = existing is not null
+            ? existing with { Name = name, Keyword = keyword, Text = SnippetText }
+            : new Snippet { Id = Guid.NewGuid().ToString("n"), Name = name, Keyword = keyword, Text = SnippetText };
+        Save(s => s with
+        {
+            Snippets = s.Snippets.Any(x => x.Id == snippet.Id)
+                ? s.Snippets.Select(x => x.Id == snippet.Id ? snippet : x).ToArray()
+                : [.. s.Snippets, snippet],
+        });
+        _status(keyword is null ? $"Search for “{name}” in the launcher to paste it." : $"Type “{keyword}” in the launcher to paste {name}.", false);
+        CancelSnippet();
+    }
+
+    [RelayCommand]
+    private void RemoveSnippet(SnippetRow row)
+    {
+        if (_editingSnippetId == row.Id)
+        {
+            CancelSnippet();
+        }
+
+        Save(s => s with { Snippets = s.Snippets.Where(x => x.Id != row.Id).ToArray() });
+    }
+
     // ── Search Files ──────────────────────────────────────────────────────────
 
     public ObservableCollection<string> FileSearchFolders { get; } = [];
@@ -384,12 +479,14 @@ public sealed partial class CommandSettingsViewModel : ObservableObject
 
         Replace(QuickLinks, settings.QuickLinks.Select(l => new QuickLinkRow(l.Id, l.Name, l.Url, l.Keyword)));
         Replace(SearchShortcuts, settings.SearchShortcuts.Select(s => ShortcutRow(s, settings.Ai)));
+        Replace(Snippets, settings.Snippets.Select(s => new SnippetRow(s.Id, s.Name, s.Keyword, Keynova.Application.Settings.Snippets.Preview(s.Text))));
         Replace(FileSearchFolders, settings.FileSearch.Folders);
         Replace(ExcludedApplications, settings.ClipboardHistory.ExcludedApplications);
         OnPropertyChanged(nameof(SelectedEngine));
         OnPropertyChanged(nameof(HasQuickLinks));
         OnPropertyChanged(nameof(HasSearchShortcuts));
         OnPropertyChanged(nameof(CanRestoreDefaultShortcuts));
+        OnPropertyChanged(nameof(HasSnippets));
         OnPropertyChanged(nameof(UsesHomeFolder));
         OnPropertyChanged(nameof(IncludeHiddenFiles));
         OnPropertyChanged(nameof(ClipboardHistoryEnabled));
@@ -410,6 +507,23 @@ public sealed partial class CommandSettingsViewModel : ObservableObject
     partial void OnShortcutKeywordChanged(string value) => ShortcutError = null;
 
     partial void OnShortcutUrlChanged(string value) => ShortcutError = null;
+
+    partial void OnSnippetNameChanged(string value) => SnippetError = null;
+
+    partial void OnSnippetKeywordChanged(string value) => SnippetError = null;
+
+    partial void OnSnippetTextChanged(string value) => SnippetError = null;
+
+    private void BeginSnippetEdit(string? id, string name, string keyword, string text)
+    {
+        _editingSnippetId = id;
+        SnippetName = name;
+        SnippetKeyword = keyword;
+        SnippetText = text;
+        SnippetError = null;
+        IsEditingSnippet = true;
+        OnPropertyChanged(nameof(SnippetEditorTitle));
+    }
 
     private static SearchShortcutRow ShortcutRow(SearchShortcut shortcut, AiSettings ai) => new(
         shortcut.Id,

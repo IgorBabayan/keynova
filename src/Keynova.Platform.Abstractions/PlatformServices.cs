@@ -194,6 +194,9 @@ public sealed class NoSystemPreferences : ISystemPreferences
 public interface IClipboardService
 {
     Task SetTextAsync(string text, CancellationToken cancellationToken);
+
+    /// <summary>The clipboard's text, or null when it holds none (or can't be read here).</summary>
+    Task<string?> GetTextAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
 }
 
 public enum CapabilityStatus

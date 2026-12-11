@@ -143,3 +143,35 @@ public sealed class SearchShortcutUiTests
         Assert.IsFalse(ui.Window.FindControl<TextBox>("ShortcutUrlBox")!.IsVisible);
     });
 }
+
+[TestClass]
+public sealed class SnippetUiTests
+{
+    [TestMethod]
+    public void Snippets_CanBeAddedFromSettings() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new SettingsUi();
+        ui.Show(SettingsSection.Extensions);
+
+        var list = ui.Window.FindControl<ItemsControl>("SnippetList")!;
+        var editor = ui.Window.FindControl<Border>("SnippetEditor")!;
+        Assert.AreEqual(0, list.ItemCount);
+        Assert.IsFalse(editor.IsVisible);
+
+        ui.Window.FindControl<Button>("AddSnippetButton")!.Command!.Execute(null);
+        LauncherUi.Pump();
+        Assert.IsTrue(editor.IsVisible);
+        var text = ui.Window.FindControl<TextBox>("SnippetTextBox")!;
+        Assert.IsTrue(text.AcceptsReturn, "snippets can span lines");
+
+        ui.Window.FindControl<TextBox>("SnippetNameBox")!.Text = "Signature";
+        ui.Window.FindControl<TextBox>("SnippetKeywordBox")!.Text = "sig";
+        text.Text = "Kind regards,\nIgor";
+        ui.Window.FindControl<Button>("SaveSnippetButton")!.Command!.Execute(null);
+        LauncherUi.Pump();
+
+        Assert.AreEqual("sig", ui.Settings.Current.Snippets.Single().Keyword);
+        Assert.AreEqual(1, list.ItemCount);
+        Assert.IsFalse(editor.IsVisible);
+    });
+}

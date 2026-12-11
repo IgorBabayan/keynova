@@ -128,6 +128,8 @@ internal sealed class FakeClipboard : IClipboardService
         Text = text;
         return Task.CompletedTask;
     }
+
+    public Task<string?> GetTextAsync(CancellationToken cancellationToken) => Task.FromResult(Text);
 }
 
 internal sealed class FakeHotkeyService : IGlobalHotkeyService

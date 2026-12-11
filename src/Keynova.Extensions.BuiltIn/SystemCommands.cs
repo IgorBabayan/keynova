@@ -108,6 +108,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IInlineResultProvider, WebSearchProvider>();
         services.AddSingleton<IInlineResultProvider, AskAiProvider>();
         services.AddSingleton<Keynova.Application.Catalog.IItemSource, QuickLinkSource>();
+        services.AddSingleton(sp => new SnippetPaster(
+            sp.GetRequiredService<Keynova.Platform.Abstractions.IClipboardService>(), sp.GetService<Keynova.Platform.Abstractions.IPasteService>(), sp.GetService<TimeProvider>()));
+        services.AddSingleton<Keynova.Application.Catalog.IItemSource, SnippetSource>();
+        services.AddSingleton<IKeynovaCommand, SearchSnippetsCommand>();
+        services.AddSingleton<IKeynovaCommand, CreateSnippetCommand>();
 
         services.AddSingleton<FileIndex>();
         services.AddSingleton<ClipboardHistory>();

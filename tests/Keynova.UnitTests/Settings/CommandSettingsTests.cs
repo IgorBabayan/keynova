@@ -306,3 +306,76 @@ public sealed class CommandSettingsTests
         Assert.IsFalse(vm.CommandSettings.IsClipboardSupported, "fallback platforms have no clipboard history yet");
     }
 }
+
+[TestClass]
+public sealed class SnippetSettingsTests
+{
+    private readonly InMemorySettingsService _settings = new();
+    private readonly List<(string Message, bool Error)> _status = [];
+
+    private CommandSettingsViewModel Create()
+    {
+        var vm = new CommandSettingsViewModel(_settings, true, _ => Task.FromResult<string?>(null), (m, e) => _status.Add((m, e)));
+        _settings.Changed += (_, s) => vm.Load(s);
+        return vm;
+    }
+
+    private static async Task Settle() => await Task.Delay(20);
+
+    [TestMethod]
+    public async Task Snippets_CanBeAddedEditedAndRemoved()
+    {
+        var vm = Create();
+        Assert.IsFalse(vm.HasSnippets);
+
+        vm.NewSnippetCommand.Execute(null);
+        Assert.IsTrue(vm.IsEditingSnippet);
+        Assert.AreEqual("New Snippet", vm.SnippetEditorTitle);
+        vm.SnippetName = "Signature";
+        vm.SnippetKeyword = " SIG ";
+        vm.SnippetText = "Kind regards,\nIgor";
+        vm.SaveSnippetCommand.Execute(null);
+        await Settle();
+
+        var added = _settings.Current.Snippets.Single();
+        Assert.AreEqual(("Signature", "sig", "Kind regards,\nIgor"), (added.Name, added.Keyword, added.Text));
+        Assert.IsFalse(vm.IsEditingSnippet);
+        Assert.AreEqual(new SnippetRow(added.Id, "Signature", "sig", "Kind regards, …"), vm.Snippets.Single());
+        StringAssert.Contains(_status[^1].Message, "“sig”");
+
+        vm.EditSnippetCommand.Execute(vm.Snippets.Single());
+        Assert.AreEqual("Edit Snippet", vm.SnippetEditorTitle);
+        Assert.AreEqual("sig", vm.SnippetKeyword);
+        vm.SnippetText = "Regards, {date}";
+        vm.SaveSnippetCommand.Execute(null);
+        await Settle();
+        Assert.AreEqual(("Regards, {date}", added.Id), (_settings.Current.Snippets.Single().Text, _settings.Current.Snippets.Single().Id));
+
+        vm.RemoveSnippetCommand.Execute(vm.Snippets.Single());
+        await Settle();
+        Assert.AreEqual(0, _settings.Current.Snippets.Count);
+        Assert.IsFalse(vm.HasSnippets);
+    }
+
+    [TestMethod]
+    public async Task ASnippetThatCouldNotWork_IsNotSaved()
+    {
+        var vm = Create();
+        vm.NewSnippetCommand.Execute(null);
+        vm.SnippetName = "Greeting";
+        vm.SnippetText = "Hello {name}";
+        vm.SaveSnippetCommand.Execute(null);
+        await Settle();
+
+        Assert.IsTrue(vm.HasSnippetError);
+        StringAssert.Contains(vm.SnippetError, "{name}");
+        Assert.IsTrue(vm.IsEditingSnippet, "the editor stays open to fix it");
+        Assert.AreEqual(0, _settings.Current.Snippets.Count);
+
+        vm.SnippetText = "Hello";
+        Assert.IsFalse(vm.HasSnippetError, "editing clears the message");
+        vm.CancelSnippetCommand.Execute(null);
+        Assert.IsFalse(vm.IsEditingSnippet);
+        StringAssert.Contains(vm.SnippetHelp, "{clipboard}");
+    }
+}

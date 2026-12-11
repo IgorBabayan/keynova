@@ -36,6 +36,7 @@ public sealed class HostCompositionTests
             typeof(Keynova.Application.Launcher.IAppDirectories), typeof(Keynova.Application.Storage.IUsageStore),
             typeof(Keynova.Application.Storage.IAliasStore), typeof(Keynova.Application.Storage.IApplicationCache),
             typeof(ISecretStore), typeof(Keynova.Application.Ai.AiService), typeof(Keynova.Application.Ai.ApiKeyResolver),
+            typeof(Keynova.Extensions.BuiltIn.SnippetPaster),
             typeof(Keynova.Application.Conversion.ExchangeRates), typeof(Keynova.Application.Conversion.IExchangeRateSource),
             typeof(Keynova.Application.Ai.IAiClient), typeof(Keynova.Application.Ai.IKeePassXCClient), typeof(Keynova.Application.Ai.IKeyCommandRunner),
         ];
@@ -59,6 +60,7 @@ public sealed class HostCompositionTests
             {
                 "keynova.settings", "keynova.reindex", "keynova.toggle-launch-at-login", "keynova.quit",
                 "keynova.search-files", "keynova.clipboard-history", "keynova.system-information", "keynova.switch-windows",
+                "keynova.search-snippets", "keynova.create-snippet",
                 "keynova.lock", "keynova.sleep", "keynova.sign-out", "keynova.restart", "keynova.shut-down",
                 "keynova.ask-ai",
             },

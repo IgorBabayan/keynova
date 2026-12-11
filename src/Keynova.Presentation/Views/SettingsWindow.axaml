@@ -689,6 +689,52 @@
               </StackPanel>
             </Border>
 
+            <!-- Snippets -->
+            <TextBlock Classes="group-title" Text="Snippets" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"
+                       Text="Saved text you paste from the launcher: type its name or keyword and press Enter. Search Snippets lists them all." />
+            <ItemsControl x:Name="SnippetList" ItemsSource="{Binding CommandSettings.Snippets}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:SnippetRow">
+                  <Grid ColumnDefinitions="*,Auto,Auto" MinHeight="44">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        <Border Classes="keycap" IsVisible="{Binding HasKeyword}"><TextBlock Text="{Binding Keyword}" /></Border>
+                      </StackPanel>
+                      <TextBlock Classes="detail" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="link" Content="Edit" Margin="12,0" AutomationProperties.Name="{Binding Name, StringFormat='Edit {0}'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.EditSnippetCommand}" CommandParameter="{Binding}" />
+                    <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Remove snippet" AutomationProperties.Name="{Binding Name, StringFormat='Remove snippet {0}'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveSnippetCommand}" CommandParameter="{Binding}">
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="detail" Text="No snippets yet." IsVisible="{Binding !CommandSettings.HasSnippets}" />
+            <Button x:Name="AddSnippetButton" Margin="0,10,0,0" Content="Add Snippet…" Command="{Binding CommandSettings.NewSnippetCommand}"
+                    IsVisible="{Binding !CommandSettings.IsEditingSnippet}" />
+            <Border x:Name="SnippetEditor" Classes="editor" IsVisible="{Binding CommandSettings.IsEditingSnippet}" Margin="0,10,0,0">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="group-title" Margin="0" Text="{Binding CommandSettings.SnippetEditorTitle}" />
+                <TextBox x:Name="SnippetNameBox" Text="{Binding CommandSettings.SnippetName}" PlaceholderText="Name, e.g. Email signature" MaxLength="80"
+                         AutomationProperties.Name="Snippet name" />
+                <TextBox x:Name="SnippetKeywordBox" Text="{Binding CommandSettings.SnippetKeyword}" PlaceholderText="Keyword (optional), e.g. sig" MaxLength="32"
+                         AutomationProperties.Name="Snippet keyword" />
+                <TextBox x:Name="SnippetTextBox" Text="{Binding CommandSettings.SnippetText}" PlaceholderText="Text to paste" AcceptsReturn="True" TextWrapping="Wrap"
+                         MinHeight="96" MaxHeight="240" MaxLength="20000" AutomationProperties.Name="Snippet text" />
+                <TextBlock Classes="detail" TextWrapping="Wrap" Text="{Binding CommandSettings.SnippetHelp}" />
+                <TextBlock Classes="detail error" TextWrapping="Wrap" Text="{Binding CommandSettings.SnippetError}" IsVisible="{Binding CommandSettings.HasSnippetError}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                  <Button Content="Cancel" Command="{Binding CommandSettings.CancelSnippetCommand}" />
+                  <Button x:Name="SaveSnippetButton" Classes="accent" Content="Save" Command="{Binding CommandSettings.SaveSnippetCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
             <!-- Search Files -->
             <TextBlock Classes="group-title" Text="Search Files" />
             <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"
