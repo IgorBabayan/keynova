@@ -98,6 +98,7 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IInlineResultProvider, CalculatorProvider>();
         services.AddSingleton<IInlineResultProvider, OpenTypedTargetProvider>();
+        services.AddSingleton<IInlineResultProvider, SearchShortcutProvider>();
         services.AddSingleton<IInlineResultProvider, QuickLinkQueryProvider>();
         services.AddSingleton<IInlineResultProvider, WebSearchProvider>();
         services.AddSingleton<IInlineResultProvider, AskAiProvider>();

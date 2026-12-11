@@ -98,3 +98,48 @@ public sealed class AskAiUiTests
         Assert.IsTrue(ui.Settings.Current.Ai.OpenAI.IsKeyCommandApproved);
     });
 }
+
+[TestClass]
+public sealed class SearchShortcutUiTests
+{
+    [TestMethod]
+    public void SearchShortcuts_AreListed_AndCanBeAddedFromSettings() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new SettingsUi();
+        ui.Show(SettingsSection.Extensions);
+
+        var list = ui.Window.FindControl<ItemsControl>("SearchShortcutList")!;
+        Assert.AreEqual(SearchShortcuts.Defaults.Count, list.ItemCount);
+        var editor = ui.Window.FindControl<Border>("SearchShortcutEditor")!;
+        Assert.IsFalse(editor.IsVisible);
+        Assert.IsFalse(ui.Window.FindControl<Button>("RestoreSearchShortcutsButton")!.IsVisible, "nothing to restore yet");
+
+        ui.Window.FindControl<Button>("AddSearchShortcutButton")!.Command!.Execute(null);
+        LauncherUi.Pump();
+        Assert.IsTrue(editor.IsVisible);
+        Assert.IsTrue(ui.Window.FindControl<TextBox>("ShortcutUrlBox")!.IsVisible);
+
+        ui.Window.FindControl<TextBox>("ShortcutNameBox")!.Text = "YouTube";
+        ui.Window.FindControl<TextBox>("ShortcutKeywordBox")!.Text = "yt";
+        ui.Window.FindControl<TextBox>("ShortcutUrlBox")!.Text = "https://www.youtube.com/results?search_query={query}";
+        ui.Window.FindControl<Button>("SaveSearchShortcutButton")!.Command!.Execute(null);
+        LauncherUi.Pump();
+
+        Assert.AreEqual("yt", ui.Settings.Current.SearchShortcuts[^1].Keyword);
+        Assert.AreEqual(SearchShortcuts.Defaults.Count + 1, list.ItemCount);
+        Assert.IsFalse(editor.IsVisible);
+    });
+
+    [TestMethod]
+    public void EditingAnAiShortcut_HidesTheUrl() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new SettingsUi();
+        ui.Show(SettingsSection.Extensions);
+
+        ui.ViewModel.CommandSettings.EditShortcutCommand.Execute(ui.ViewModel.CommandSettings.SearchShortcuts.Single(r => r.Keyword == "gpt"));
+        LauncherUi.Pump();
+
+        Assert.IsTrue(ui.Window.FindControl<Border>("SearchShortcutEditor")!.IsVisible);
+        Assert.IsFalse(ui.Window.FindControl<TextBox>("ShortcutUrlBox")!.IsVisible);
+    });
+}

@@ -9,15 +9,20 @@ namespace Keynova.Extensions.BuiltIn;
 /// <summary>Builds the page an AI answer is written on, with what can be done with the answer.</summary>
 public sealed class AiAnswers(AiService ai, IClipboardService clipboard, ISettingsWindow settingsWindow, IPasteService? paste = null)
 {
-    public StreamingDetailView Create(string prompt) => new()
+    /// <summary>The answer page; <paramref name="provider"/> is the one asked, the one chosen in Settings when null.</summary>
+    public StreamingDetailView Create(string prompt, AiProvider? provider = null)
     {
-        Title = Results.Shorten(prompt, 90),
-        Metadata = [new DetailMetadata("Model", ai.Model), new DetailMetadata("Provider", AiSettings.ProviderName(ai.Provider))],
-        Stream = ct => ai.AskAsync(prompt, ct),
-        Actions = answer => Actions(prompt, answer),
-    };
+        var asked = provider ?? ai.Provider;
+        return new StreamingDetailView
+        {
+            Title = Results.Shorten(prompt, 90),
+            Metadata = [new DetailMetadata("Model", ai.ModelOf(asked)), new DetailMetadata("Provider", AiSettings.ProviderName(asked))],
+            Stream = ct => ai.AskAsync(prompt, provider, ct),
+            Actions = answer => Actions(prompt, provider, answer),
+        };
+    }
 
-    private List<ItemAction> Actions(string prompt, string answer)
+    private List<ItemAction> Actions(string prompt, AiProvider? provider, string answer)
     {
         var actions = new List<ItemAction>();
         var text = answer.Trim();
@@ -34,7 +39,7 @@ public sealed class AiAnswers(AiService ai, IClipboardService clipboard, ISettin
             }
         }
 
-        actions.Add(new ItemAction("ask-again", "Ask Again", "refresh", _ => Task.FromResult(CommandResult.OpenPage(Create(prompt))), HidesLauncher: false));
+        actions.Add(new ItemAction("ask-again", "Ask Again", "refresh", _ => Task.FromResult(CommandResult.OpenPage(Create(prompt, provider))), HidesLauncher: false));
         actions.Add(new ItemAction("copy-question", "Copy Question", "copy", ct => Results.CopyAsync(clipboard, prompt, ct)));
         actions.Add(new ItemAction("ai-settings", "Open AI Settings", "settings", _ =>
         {
@@ -104,7 +109,7 @@ public sealed class AskAiProvider(ISettingsService settings, AiAnswers answers) 
     public IReadOnlyList<InlineResult> GetResults(string query)
     {
         var ai = settings.Current.Ai;
-        if (!ai.Enabled || !ai.OfferForSearches || query.Length < MinQueryLength)
+        if (!ai.Enabled || !ai.OfferForSearches || query.Length < MinQueryLength || SearchShortcutProvider.Handles(settings.Current, query))
         {
             return [];
         }

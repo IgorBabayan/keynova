@@ -601,6 +601,52 @@
               <TextBlock Classes="detail error" Text="{Binding CommandSettings.CustomSearchError}" IsVisible="{Binding CommandSettings.HasCustomSearchError}" />
             </StackPanel>
 
+            <!-- Search Shortcuts -->
+            <TextBlock Classes="group-title" Text="Search Shortcuts" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"
+                       Text="Type the shortcut and the text in the launcher: “!g:keynova” searches Google. Typing “!” lists them. AI shortcuts work once Ask AI is on." />
+            <ItemsControl x:Name="SearchShortcutList" ItemsSource="{Binding CommandSettings.SearchShortcuts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:SearchShortcutRow">
+                  <Grid ColumnDefinitions="*,Auto,Auto" MinHeight="44">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        <Border Classes="keycap"><TextBlock Text="{Binding Trigger}" /></Border>
+                      </StackPanel>
+                      <TextBlock Classes="detail" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="link" Content="Edit" Margin="12,0" AutomationProperties.Name="{Binding Name, StringFormat='Edit {0}'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.EditShortcutCommand}" CommandParameter="{Binding}" />
+                    <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Remove search shortcut" AutomationProperties.Name="{Binding Name, StringFormat='Remove search shortcut {0}'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveShortcutCommand}" CommandParameter="{Binding}">
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="detail" Text="No search shortcuts." IsVisible="{Binding !CommandSettings.HasSearchShortcuts}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0" IsVisible="{Binding !CommandSettings.IsEditingShortcut}">
+              <Button x:Name="AddSearchShortcutButton" Content="Add Search Shortcut…" Command="{Binding CommandSettings.NewShortcutCommand}" />
+              <Button x:Name="RestoreSearchShortcutsButton" Content="Restore Defaults" Command="{Binding CommandSettings.RestoreDefaultShortcutsCommand}"
+                      IsVisible="{Binding CommandSettings.CanRestoreDefaultShortcuts}" />
+            </StackPanel>
+            <Border x:Name="SearchShortcutEditor" Classes="editor" IsVisible="{Binding CommandSettings.IsEditingShortcut}" Margin="0,10,0,0">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="group-title" Margin="0" Text="{Binding CommandSettings.ShortcutEditorTitle}" />
+                <TextBox x:Name="ShortcutNameBox" Text="{Binding CommandSettings.ShortcutName}" PlaceholderText="Name, e.g. YouTube" MaxLength="80" />
+                <TextBox x:Name="ShortcutKeywordBox" Text="{Binding CommandSettings.ShortcutKeyword}" PlaceholderText="Keyword, e.g. yt (typed as “!yt:”)" MaxLength="22" />
+                <TextBox x:Name="ShortcutUrlBox" Text="{Binding CommandSettings.ShortcutUrl}" PlaceholderText="https://www.youtube.com/results?search_query={query}"
+                         IsVisible="{Binding !CommandSettings.IsEditingAiShortcut}" />
+                <TextBlock Classes="detail error" Text="{Binding CommandSettings.ShortcutError}" IsVisible="{Binding CommandSettings.HasShortcutError}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                  <Button Content="Cancel" Command="{Binding CommandSettings.CancelShortcutCommand}" />
+                  <Button x:Name="SaveSearchShortcutButton" Classes="accent" Content="Save" Command="{Binding CommandSettings.SaveShortcutCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
             <!-- Quick Links -->
             <TextBlock Classes="group-title" Text="Quick Links" />
             <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"

@@ -19,9 +19,17 @@ public sealed class AiService(ISettingsService settings, ApiKeyResolver keys, IA
 
     public string Model => settings.Current.Ai.For(Provider).Model;
 
-    /// <summary>Yields the answer as it's written.</summary>
+    /// <summary>The model <paramref name="provider"/> is asked with.</summary>
+    public string ModelOf(AiProvider provider) => settings.Current.Ai.For(provider).Model;
+
+    /// <summary>Asks the provider chosen in Settings; yields the answer as it's written.</summary>
     /// <exception cref="AiException">Ask AI is off, there is no key, or the provider refused.</exception>
-    public async IAsyncEnumerable<string> AskAsync(string prompt, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public IAsyncEnumerable<string> AskAsync(string prompt, CancellationToken cancellationToken) =>
+        AskAsync(prompt, provider: null, cancellationToken);
+
+    /// <summary>Asks <paramref name="provider"/> (the one chosen in Settings when null) with its model; yields the answer as it's written.</summary>
+    /// <exception cref="AiException">Ask AI is off, there is no key, or the provider refused.</exception>
+    public async IAsyncEnumerable<string> AskAsync(string prompt, AiProvider? provider, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var ai = settings.Current.Ai;
         if (!ai.Enabled)
@@ -40,9 +48,9 @@ public sealed class AiService(ISettingsService settings, ApiKeyResolver keys, IA
             throw new AiException(AiErrorKind.Failed, $"The question is too long (at most {MaxPromptLength:N0} characters).");
         }
 
-        var provider = ai.Provider;
-        var key = await keys.GetKeyAsync(provider, cancellationToken).ConfigureAwait(false);
-        var request = new AiRequest(provider, ai.For(provider).Model, prompt, Instructions);
+        var asked = provider ?? ai.Provider;
+        var key = await keys.GetKeyAsync(asked, cancellationToken).ConfigureAwait(false);
+        var request = new AiRequest(asked, ai.For(asked).Model, prompt, Instructions);
         await using var answer = client.StreamAsync(request, key, cancellationToken).GetAsyncEnumerator(cancellationToken);
         while (true)
         {
@@ -54,7 +62,7 @@ public sealed class AiService(ISettingsService settings, ApiKeyResolver keys, IA
             catch (AiException ex) when (ex.Kind == AiErrorKind.Unauthorized)
             {
                 // A command or KeePassXC may give a new key next time.
-                keys.Forget(provider);
+                keys.Forget(asked);
                 throw;
             }
 

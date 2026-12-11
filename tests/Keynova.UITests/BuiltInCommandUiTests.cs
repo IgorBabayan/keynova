@@ -20,6 +20,32 @@ public sealed class BuiltInCommandUiTests
     });
 
     [TestMethod]
+    public void SearchShortcuts_AreTheFirstResult_AndEnterOpensTheSite() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        ui.Type("!");
+        Assert.AreEqual("Search Google", ui.ViewModel.SelectedRow!.Title, "typing “!” lists the shortcuts");
+
+        ui.Type("w:kyiv");
+        Assert.AreEqual("Search Wikipedia for “kyiv”", ui.ViewModel.SelectedRow!.Title);
+        ui.Press(PhysicalKey.Enter);
+
+        SpinWait.SpinUntil(() => ui.Shell.OpenedUrls.Count > 0, TimeSpan.FromSeconds(2));
+        Assert.AreEqual("https://en.wikipedia.org/wiki/Special:Search?search=kyiv", ui.Shell.OpenedUrls.Single().AbsoluteUri);
+    });
+
+    [TestMethod]
+    public void ChoosingAListedShortcut_TypesIt() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        ui.Type("!b");
+        ui.Press(PhysicalKey.Enter);
+
+        Assert.AreEqual("!b:", ui.ViewModel.Query);
+        Assert.AreEqual(0, ui.HideRequests);
+    });
+
+    [TestMethod]
     public void ListCommands_OpenAndCloseFromTheKeyboard() => HeadlessSetup.Run(() =>
     {
         using var ui = new LauncherUi(builtIns: true);

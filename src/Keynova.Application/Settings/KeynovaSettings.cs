@@ -108,6 +108,9 @@ public sealed record KeynovaSettings
 
     public IReadOnlyList<QuickLink> QuickLinks { get; set; } = [];
 
+    /// <summary>"!g:text" style shortcuts; a settings file without them gets <see cref="Settings.SearchShortcuts.Defaults"/>.</summary>
+    public IReadOnlyList<SearchShortcut> SearchShortcuts { get; set; } = Settings.SearchShortcuts.Defaults;
+
     public FileSearchSettings FileSearch { get; set; } = new();
 
     public ClipboardHistorySettings ClipboardHistory { get; set; } = new();
@@ -125,6 +128,7 @@ public sealed record KeynovaSettings
     {
         WebSearch = (WebSearch ?? new WebSearchSettings()).Normalize(),
         QuickLinks = NormalizeQuickLinks(QuickLinks),
+        SearchShortcuts = Settings.SearchShortcuts.Normalize(SearchShortcuts),
         FileSearch = (FileSearch ?? new FileSearchSettings()).Normalize(),
         ClipboardHistory = (ClipboardHistory ?? new ClipboardHistorySettings()).Normalize(),
         Diagnostics = (Diagnostics ?? new DiagnosticsSettings()).Normalize(),
