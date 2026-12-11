@@ -62,6 +62,17 @@ public sealed class FallbackWindowActivationService : IWindowActivationService
     public bool TryActivate(AppEntry entry) => false;
 }
 
+public sealed class FallbackWindowSwitcherService : IWindowSwitcherService
+{
+    public bool IsSupported => false;
+
+    public IReadOnlyList<OpenWindow> GetWindows() => [];
+
+    public bool Activate(OpenWindow window) => false;
+
+    public bool Close(OpenWindow window) => false;
+}
+
 public sealed class FallbackAutoStartService : IAutoStartService
 {
     public bool IsSupported => false;
@@ -92,6 +103,7 @@ public sealed class FallbackCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.GlobalHotkeys, "Global shortcuts", CapabilityStatus.NotImplemented),
         new(CapabilityIds.CursorMonitor, "Open on the cursor's monitor", CapabilityStatus.NotImplemented),
         new(CapabilityIds.WindowActivation, "Activate running applications", CapabilityStatus.NotImplemented),
+        new(CapabilityIds.WindowSwitcher, "Switch between open windows", CapabilityStatus.NotImplemented),
         new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.NotImplemented),
         new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Limited, "Shown where the desktop provides a tray; otherwise use the Quit Keynova command or keynova --quit."),
         new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, OperatingSystem.IsMacOS() ? "open" : "xdg-open"),

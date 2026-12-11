@@ -27,6 +27,8 @@ public sealed class LinuxCapabilityService(LinuxSession? session = null, ISystem
             new(CapabilityIds.CursorMonitor, "Open on the cursor's monitor", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable, x11 ? null : x11Only),
             new(CapabilityIds.WindowActivation, "Activate running applications", x11 ? CapabilityStatus.Limited : CapabilityStatus.Unavailable,
                 x11 ? "Matches windows by program; Flatpak and Snap apps open a new window" : x11Only),
+            new(CapabilityIds.WindowSwitcher, "Switch between open windows", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable,
+                x11 ? "_NET_CLIENT_LIST; needs an EWMH window manager" : x11Only),
             new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.Available, "~/.config/autostart"),
             new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Limited, "StatusNotifier; GNOME needs the AppIndicator extension"),
             new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, "xdg-open"),
@@ -58,6 +60,7 @@ public static class ServiceCollectionExtensions
             sp.GetService<Microsoft.Extensions.Logging.ILogger<X11HotkeyService>>(), sp.GetRequiredService<LinuxSession>(), userTime: sp.GetRequiredService<X11UserTime>()));
         services.AddSingleton<IWindowPlacementService>(sp => new X11WindowPlacementService(sp.GetRequiredService<LinuxSession>()));
         services.AddSingleton<IWindowActivationService>(sp => new X11WindowActivationService(sp.GetRequiredService<LinuxSession>(), sp.GetRequiredService<X11UserTime>()));
+        services.AddSingleton<IWindowSwitcherService>(sp => new X11WindowSwitcherService(sp.GetRequiredService<LinuxSession>()));
         services.AddSingleton<IAutoStartService>(_ => new LinuxAutoStartService(
             LinuxAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
         services.AddSingleton<ISystemPowerService>(sp => new LinuxPowerService(

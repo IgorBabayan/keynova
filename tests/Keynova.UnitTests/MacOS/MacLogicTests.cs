@@ -278,6 +278,7 @@ public sealed class MacServiceLogicTests
         Assert.AreEqual(CapabilityStatus.Unavailable, trusted[CapabilityIds.Elevation].Status, "never offered");
         Assert.AreEqual(CapabilityStatus.Limited, untrusted[CapabilityIds.Power].Status);
         Assert.AreEqual(CapabilityStatus.Unavailable, trusted[CapabilityIds.Power].Status, "no power service, nothing promised");
+        Assert.AreEqual(CapabilityStatus.NotImplemented, trusted[CapabilityIds.WindowSwitcher].Status, "reported, not faked");
         Assert.AreEqual("macOS", new MacCapabilityService().PlatformName);
     }
 }

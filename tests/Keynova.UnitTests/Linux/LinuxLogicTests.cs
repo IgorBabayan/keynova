@@ -212,6 +212,9 @@ public sealed class LinuxSessionTests
         StringAssert.Contains(wayland[CapabilityIds.GlobalHotkeys].Detail, "keynova --toggle");
         Assert.AreEqual(CapabilityStatus.Available, x11[CapabilityIds.GlobalHotkeys].Status);
         Assert.AreEqual(CapabilityStatus.Available, x11[CapabilityIds.ClipboardHistory].Status);
+        Assert.AreEqual(CapabilityStatus.Available, x11[CapabilityIds.WindowSwitcher].Status);
+        Assert.AreEqual(CapabilityStatus.Unavailable, wayland[CapabilityIds.WindowSwitcher].Status);
+        StringAssert.Contains(wayland[CapabilityIds.WindowSwitcher].Detail, "X11");
         Assert.AreEqual(CapabilityStatus.Unavailable, x11[CapabilityIds.Elevation].Status, "never offered");
         Assert.AreEqual("Linux (Wayland)", new LinuxCapabilityService(new LinuxSession(true, false, [])).PlatformName);
     }

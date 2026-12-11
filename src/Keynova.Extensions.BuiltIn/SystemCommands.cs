@@ -89,6 +89,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IKeynovaCommand, SearchFilesCommand>();
         services.AddSingleton<IKeynovaCommand, ClipboardHistoryCommand>();
         services.AddSingleton<IKeynovaCommand, SystemInformationCommand>();
+        services.AddSingleton<IKeynovaCommand>(sp => new SwitchWindowsCommand(
+            sp.GetRequiredService<Keynova.Platform.Abstractions.IWindowSwitcherService>(),
+            () => sp.GetRequiredService<Keynova.Application.Catalog.ApplicationCatalog>().Applications));
         services.AddSingleton<AiAnswers>();
         services.AddSingleton<IKeynovaCommand, AskAiCommand>();
         foreach (var action in Enum.GetValues<Keynova.Platform.Abstractions.PowerAction>())

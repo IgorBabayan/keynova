@@ -114,6 +114,34 @@ public interface IWindowActivationService
     }
 }
 
+/// <summary>A top-level window of another application, as listed by the window switcher.</summary>
+/// <param name="Handle">The platform's window handle (HWND on Windows, the window id on X11).</param>
+/// <param name="Title">The window's title; never empty.</param>
+/// <param name="ProcessId">The process that owns the window.</param>
+/// <param name="ExecutablePath">The owning program, when it can be read.</param>
+/// <param name="ApplicationName">A short name for the owning program (file name, X11 window class), when known.</param>
+/// <param name="IsMinimized">Minimized (Windows) or hidden (X11).</param>
+public sealed record OpenWindow(nint Handle, string Title, int ProcessId, string? ExecutablePath, string? ApplicationName, bool IsMinimized = false);
+
+/// <summary>Lists the windows the user can switch to, brings one to the front or asks it to close.</summary>
+public interface IWindowSwitcherService
+{
+    /// <summary>Cheap: never opens a connection or enumerates anything.</summary>
+    bool IsSupported { get; }
+
+    /// <summary>
+    /// The windows a taskbar would show, most recently used first, without Keynova's own.
+    /// Talks to the window system: call it off the UI thread.
+    /// </summary>
+    IReadOnlyList<OpenWindow> GetWindows();
+
+    /// <summary>Restores the window if it is minimized and brings it to the front; false when it is gone or the system refused.</summary>
+    bool Activate(OpenWindow window);
+
+    /// <summary>Asks the window to close, as its close button does; the application may still ask to save first.</summary>
+    bool Close(OpenWindow window);
+}
+
 /// <summary>Starts Keynova when the user signs in. The OS registration is the source of truth.</summary>
 public interface IAutoStartService
 {
@@ -190,6 +218,7 @@ public static class CapabilityIds
     public const string GlobalHotkeys = "input.global-hotkeys";
     public const string CursorMonitor = "window.cursor-monitor";
     public const string WindowActivation = "window.activation";
+    public const string WindowSwitcher = "window.switcher";
     public const string AutoStart = "system.autostart";
     public const string Tray = "system.tray";
     public const string OpenFiles = "system.open-files";

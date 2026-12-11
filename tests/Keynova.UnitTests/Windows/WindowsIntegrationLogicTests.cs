@@ -95,6 +95,8 @@ public sealed class WindowsIntegrationLogicTests
         StringAssert.Contains(capabilities[CapabilityIds.Paste].Detail, "administrator", "the UIPI limit is stated");
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.AutoStart].Status);
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.WindowActivation].Status);
+        Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.WindowSwitcher].Status);
+        StringAssert.Contains(capabilities[CapabilityIds.WindowSwitcher].Detail, "administrator", "the UIPI limit is stated");
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.Tray].Status);
     }
 }
