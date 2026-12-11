@@ -68,7 +68,7 @@ public sealed class HostCompositionTests
 
         var providers = host.Services.GetRequiredService<Keynova.Application.Search.InlineResultService>().Providers.Select(p => p.Id).ToArray();
         CollectionAssert.AreEqual(
-            new[] { "keynova.calculator", "keynova.unit-converter", "keynova.currency-converter", "keynova.emoji-shortcodes", "keynova.timers", "keynova.open-url", "keynova.search-shortcuts", "keynova.quick-links", "keynova.web-search", "keynova.ask-ai-search" },
+            new[] { "keynova.calculator", "keynova.unit-converter", "keynova.currency-converter", "keynova.emoji-shortcodes", "keynova.timers", "keynova.colors", "keynova.open-url", "keynova.search-shortcuts", "keynova.quick-links", "keynova.web-search", "keynova.ask-ai-search" },
             providers,
             "calculation first, then unit and currency conversions and emoji shortcodes; search shortcuts before Quick Links; the web search stays the first fallback, Ask AI comes after it");
         Assert.IsInstanceOfType<Keynova.Presentation.Services.LauncherController>(host.Services.GetRequiredService<Keynova.Application.Launcher.ICommandPresenter>());

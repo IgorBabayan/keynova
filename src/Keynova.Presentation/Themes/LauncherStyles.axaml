@@ -357,6 +357,13 @@
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
+  <!-- A color result: the color fills the tile, inset so light colors still show an edge. -->
+  <Style Selector="Border.swatch-tile">
+    <Setter Property="Padding" Value="3" />
+  </Style>
+  <Style Selector="Border.swatch-tile > Border.swatch">
+    <Setter Property="CornerRadius" Value="5" />
+  </Style>
   <Style Selector="Border.accessory">
     <Setter Property="Padding" Value="6,2" />
     <Setter Property="CornerRadius" Value="{StaticResource KeyCapCornerRadius}" />

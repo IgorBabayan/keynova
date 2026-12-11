@@ -37,6 +37,9 @@ public sealed class SearchItem
     public int Boost { get; init; }
 
     public string IconKey { get; init; } = "app";
+
+    /// <summary>A color tile shown in place of the icon ("#RRGGBB" or "#RRGGBBAA").</summary>
+    public string? Swatch { get; init; }
 }
 
 public static class SearchItems
@@ -52,6 +55,7 @@ public static class SearchItems
         Kind = SearchItemKind.Result,
         Payload = item,
         IconKey = item.IconKey,
+        Swatch = item.Swatch,
     };
 }
 

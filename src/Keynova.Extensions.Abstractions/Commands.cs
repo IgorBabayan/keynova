@@ -98,6 +98,9 @@ public sealed record ListItem
     /// <summary>Short text on the right of the row, such as "Calculator" or a file size.</summary>
     public string? Accessory { get; init; }
 
+    /// <summary>A color ("#RRGGBB" or "#RRGGBBAA") drawn as a tile in place of the icon, such as a color result.</summary>
+    public string? Swatch { get; init; }
+
     /// <summary>Extra words the row can be found by, when it is part of the main search index.</summary>
     public IReadOnlyList<string> Keywords { get; init; } = [];
 

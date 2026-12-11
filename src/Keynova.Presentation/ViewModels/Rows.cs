@@ -1,4 +1,5 @@
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Keynova.Application.Actions;
 using Keynova.Application.Search;
@@ -38,13 +39,43 @@ public sealed partial class ResultRow : LauncherRow
 
     public string IconKey => Item.IconKey;
 
+    /// <summary>The color tile drawn in place of the icon, when the result is a color; made once per row.</summary>
+    public IBrush? SwatchBrush => _swatch ??= Item.Swatch is { } swatch && TryParseSwatch(swatch, out var color) ? new ImmutableSolidColorBrush(color) : null;
+
+    /// <summary>
+    /// "#RRGGBB" or CSS-style "#RRGGBBAA". Avalonia's own parser reads eight digits as #AARRGGBB, which would turn
+    /// orange purple, so the CSS order is read here.
+    /// </summary>
+    public static bool TryParseSwatch(string text, out Color color)
+    {
+        color = default;
+        var hex = text.AsSpan();
+        if (hex.Length is not (7 or 9) || hex[0] != '#'
+            || !uint.TryParse(hex[1..], System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out var value))
+        {
+            return false;
+        }
+
+        var rgba = hex.Length == 7 ? (value << 8) | 0xFF : value;
+        color = Color.FromArgb((byte)rgba, (byte)(rgba >> 24), (byte)(rgba >> 16), (byte)(rgba >> 8));
+        return true;
+    }
+
+    public bool HasSwatch => SwatchBrush is not null;
+
+    /// <summary>The icon-set glyph shows when there is neither an application icon nor a swatch.</summary>
+    public bool ShowsGlyph => !HasIcon && !HasSwatch;
+
     public bool IsCommand => Item.Kind == SearchItemKind.Command;
 
     /// <summary>Position in <see cref="LauncherViewModel.Rows"/>; used to scroll the row into view.</summary>
     public int RowIndex { get; internal set; }
 
+    private IBrush? _swatch;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasIcon))]
+    [NotifyPropertyChangedFor(nameof(ShowsGlyph))]
     public partial IImage? Icon { get; set; }
 
     public bool HasIcon => Icon is not null;

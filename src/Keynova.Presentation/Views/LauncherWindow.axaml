@@ -86,7 +86,10 @@
                     <Grid Classes="row-content" ColumnDefinitions="Auto,*,Auto">
                       <Panel Classes="result-icon" AutomationProperties.AccessibilityView="Raw">
                         <Image Source="{Binding Icon}" IsVisible="{Binding HasIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
-                        <Border Classes="glyph-tile" IsVisible="{Binding !HasIcon}">
+                        <Border Classes="glyph-tile swatch-tile" IsVisible="{Binding HasSwatch}">
+                          <Border Classes="swatch" Background="{Binding SwatchBrush}" />
+                        </Border>
+                        <Border Classes="glyph-tile" IsVisible="{Binding ShowsGlyph}">
                           <c:IconPath Classes="icon" Classes.accent="{Binding IsCommand}" Width="15" Height="15"
                                 Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
                         </Border>

@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia.Input;
 using Avalonia.Styling;
 using Keynova.Platform.Abstractions;
@@ -139,5 +140,24 @@ public sealed class BuiltInCommandVisualTests
         ui.Type("restart");
         ui.Press(PhysicalKey.Enter);
         VisualRegression.Verify(TestContext, ui, "launcher-dark-confirm");
+    });
+}
+
+[TestClass]
+public sealed class ColorUiTests
+{
+    [TestMethod]
+    public void AColor_ShowsItsSwatchInTheRow() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+
+        ui.ViewModel.Query = "#ff8800";
+        LauncherUi.Pump();
+
+        var row = ui.ViewModel.SelectedRow!;
+        Assert.AreEqual("#FF8800", row.Title);
+        var swatch = ui.Window.GetVisualDescendants().OfType<Avalonia.Controls.Border>()
+            .Single(b => b.Classes.Contains("swatch") && b.IsEffectivelyVisible);
+        Assert.AreEqual(Avalonia.Media.Color.Parse("#FF8800"), ((Avalonia.Media.ISolidColorBrush)swatch.Background!).Color);
     });
 }

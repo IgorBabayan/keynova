@@ -108,6 +108,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IInlineResultProvider, CurrencyConverterProvider>();
         services.AddSingleton<IInlineResultProvider, EmojiShortcodeProvider>();
         services.AddSingleton<IInlineResultProvider, ReminderProvider>();
+        services.AddSingleton<IInlineResultProvider, ColorProvider>();
         services.AddSingleton<IInlineResultProvider, OpenTypedTargetProvider>();
         services.AddSingleton<IInlineResultProvider, SearchShortcutProvider>();
         services.AddSingleton<IInlineResultProvider, QuickLinkQueryProvider>();
