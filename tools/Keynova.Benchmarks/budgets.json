@@ -1,0 +1,9 @@
+{
+  "budgets": {
+    "host.ms": 2000,
+    "index.ms": 150,
+    "first-keystroke.ms": 300,
+    "keystroke.p50.ms": 5,
+    "keystroke.p95.ms": 15
+  }
+}

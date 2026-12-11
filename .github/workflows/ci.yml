@@ -55,6 +55,19 @@ jobs:
           XDG_SESSION_TYPE: x11
         run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dotnet test Keynova.sln -c Release --no-build --logger trx --results-directory TestResults
 
+      # Startup, first index, first keystroke (each cold, in fresh processes) and warm typing, against
+      # tools/Keynova.Benchmarks/budgets.json. The table goes to the run summary; the numbers to TestResults.
+      - name: Performance
+        if: runner.os != 'Linux'
+        shell: bash
+        run: dotnet tools/Keynova.Benchmarks/bin/Release/net10.0/keynova-bench.dll run --summary "$GITHUB_STEP_SUMMARY" --json TestResults/benchmarks.json
+
+      - name: Performance (with Xvfb)
+        if: runner.os == 'Linux'
+        env:
+          XDG_SESSION_TYPE: x11
+        run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dotnet tools/Keynova.Benchmarks/bin/Release/net10.0/keynova-bench.dll run --summary "$GITHUB_STEP_SUMMARY" --json TestResults/benchmarks.json
+
       - name: Upload test results and rendered frames
         if: always()
         uses: actions/upload-artifact@v6
