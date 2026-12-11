@@ -50,4 +50,6 @@
   <StreamGeometry x:Key="Icon.dot">M11,12 A1,1 0 1 0 13,12 A1,1 0 1 0 11,12 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.puzzle">M9,4.5 A2,2 0 0 1 13,4.5 V6 H17.5 V10.5 H19 A2,2 0 0 1 19,14.5 H17.5 V19 H13 V17.5 A2,2 0 0 0 9,17.5 V19 H4.5 V14.5 H6 A2,2 0 0 0 6,10.5 H4.5 V6 H9 Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.warning">M12,4 L21,19.5 H3 Z M12,10 V14 M12,16.8 V17</StreamGeometry>
+  <StreamGeometry x:Key="Icon.sparkle">M12,3.5 L14,10 L20.5,12 L14,14 L12,20.5 L10,14 L3.5,12 L10,10 Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.stop">M8,6.5 H16 Q17.5,6.5 17.5,8 V16 Q17.5,17.5 16,17.5 H8 Q6.5,17.5 6.5,16 V8 Q6.5,6.5 8,6.5 Z</StreamGeometry>
 </ResourceDictionary>

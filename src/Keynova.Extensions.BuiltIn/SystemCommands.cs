@@ -89,6 +89,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IKeynovaCommand, SearchFilesCommand>();
         services.AddSingleton<IKeynovaCommand, ClipboardHistoryCommand>();
         services.AddSingleton<IKeynovaCommand, SystemInformationCommand>();
+        services.AddSingleton<AiAnswers>();
+        services.AddSingleton<IKeynovaCommand, AskAiCommand>();
         foreach (var action in Enum.GetValues<Keynova.Platform.Abstractions.PowerAction>())
         {
             services.AddSingleton<IKeynovaCommand>(sp => new PowerCommand(action, sp.GetRequiredService<Keynova.Platform.Abstractions.ISystemPowerService>()));
@@ -98,6 +100,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IInlineResultProvider, OpenTypedTargetProvider>();
         services.AddSingleton<IInlineResultProvider, QuickLinkQueryProvider>();
         services.AddSingleton<IInlineResultProvider, WebSearchProvider>();
+        services.AddSingleton<IInlineResultProvider, AskAiProvider>();
         services.AddSingleton<Keynova.Application.Catalog.IItemSource, QuickLinkSource>();
 
         services.AddSingleton<FileIndex>();

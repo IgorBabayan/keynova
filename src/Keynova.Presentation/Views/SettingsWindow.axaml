@@ -709,6 +709,112 @@
               </Grid>
             </StackPanel>
 
+            <!-- Ask AI -->
+            <TextBlock Classes="group-title" Text="Ask AI" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"
+                       Text="Ask ChatGPT or Claude from the launcher with your own API key (billed by the provider; a ChatGPT or Claude subscription doesn't include API use). Nothing is sent until you ask." />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Turn on Ask AI" />
+                <TextBlock Classes="detail" Text="The Ask AI command, and answers on a page in the launcher." />
+              </StackPanel>
+              <ToggleSwitch x:Name="AiEnabledToggle" Grid.Column="1" IsChecked="{Binding Ai.Enabled}" AutomationProperties.Name="Turn on Ask AI" />
+            </Grid>
+            <StackPanel x:Name="AiOptions" IsVisible="{Binding Ai.Enabled}">
+              <Border Classes="row-divider" />
+              <Grid Classes="setting" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="label">
+                  <TextBlock Text="Offer it for every search" />
+                  <TextBlock Classes="detail" Text="“Ask AI” at the bottom of the results, after the web search." />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding Ai.OfferForSearches}" AutomationProperties.Name="Offer Ask AI for every search" />
+              </Grid>
+              <Border Classes="row-divider" />
+              <Grid Classes="setting" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="label"><TextBlock Text="Provider" /></StackPanel>
+                <ComboBox x:Name="AiProviderBox" Grid.Column="1" Width="230" ItemsSource="{Binding Ai.Providers}" SelectedItem="{Binding Ai.SelectedProvider}"
+                          AutomationProperties.Name="AI provider" />
+              </Grid>
+              <Border Classes="row-divider" />
+              <Grid Classes="setting" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="label">
+                  <TextBlock Text="Model" />
+                  <TextBlock Classes="detail" Text="{Binding Ai.DefaultModel, StringFormat='The model name from the provider’s documentation; {0} is fast and inexpensive.'}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <TextBox x:Name="AiModelBox" Width="170" Text="{Binding Ai.Model}" MaxLength="100" AutomationProperties.Name="Model" />
+                  <Button Content="Save" Command="{Binding Ai.SaveModelCommand}" />
+                </StackPanel>
+              </Grid>
+              <Border Classes="row-divider" />
+              <Grid Classes="setting" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="label">
+                  <TextBlock Text="API key from" />
+                  <TextBlock Classes="detail" Text="Read the first time you ask, then kept in memory only until Keynova exits." />
+                </StackPanel>
+                <ComboBox x:Name="AiKeySourceBox" Grid.Column="1" Width="230" ItemsSource="{Binding Ai.KeySources}" SelectedItem="{Binding Ai.SelectedKeySource}"
+                          AutomationProperties.Name="API key source" />
+              </Grid>
+
+              <Border x:Name="AiCredentialStorePanel" Classes="editor" Margin="0,8,0,0" IsVisible="{Binding Ai.IsCredentialStore}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="detail" TextWrapping="Wrap" Text="{Binding Ai.CredentialStoreName, StringFormat='Saved in {0}, for your account only. Paste a key to add or replace it.'}" />
+                  <TextBlock Classes="detail error" Text="Not available on this computer: choose another source." IsVisible="{Binding !Ai.CredentialStoreSupported}" />
+                  <Grid ColumnDefinitions="*,Auto,Auto" IsEnabled="{Binding Ai.CredentialStoreSupported}">
+                    <TextBox x:Name="AiKeyBox" Text="{Binding Ai.NewKey}" PasswordChar="•" PlaceholderText="API key" AutomationProperties.Name="API key" />
+                    <Button Grid.Column="1" Margin="8,0,0,0" Classes="accent" Content="Save Key" Command="{Binding Ai.SaveKeyCommand}" />
+                    <Button Grid.Column="2" Margin="8,0,0,0" Content="Remove" Command="{Binding Ai.RemoveKeyCommand}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="editor" Margin="0,8,0,0" IsVisible="{Binding Ai.IsEnvironmentVariable}">
+                <TextBlock Classes="detail" TextWrapping="Wrap"
+                           Text="{Binding Ai.EnvironmentVariableName, StringFormat='Keynova reads {0} from its environment: set it before Keynova starts (restart Keynova after changing it).'}" />
+              </Border>
+
+              <Border x:Name="AiCommandPanel" Classes="editor" Margin="0,8,0,0" IsVisible="{Binding Ai.IsCommand}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="detail" TextWrapping="Wrap"
+                             Text="A program that prints the key, such as a password manager's command-line tool: pass-cli (Proton Pass), op read (1Password), bw get password (Bitwarden), keepassxc-cli. It runs directly, never through a shell, for at most 20 seconds; the first line it prints is the key." />
+                  <TextBox x:Name="AiCommandBox" Text="{Binding Ai.KeyCommand}" PlaceholderText="pass-cli item view --vault-name &quot;Personal&quot; --item-title &quot;OpenAI&quot; --field &quot;password&quot;"
+                           MaxLength="2000" TextWrapping="Wrap" AutomationProperties.Name="Key command" />
+                  <TextBlock Classes="detail error" TextWrapping="Wrap" IsVisible="{Binding Ai.CommandNeedsApproval}"
+                             Text="This command came from an imported file and won't run until you save it here." />
+                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Content="Use Proton Pass" Command="{Binding Ai.UseProtonPassCommand}" />
+                    <Button x:Name="AiSaveCommandButton" Classes="accent" Content="Save and Allow" Command="{Binding Ai.SaveCommandCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <Border x:Name="AiKeePassPanel" Classes="editor" Margin="0,8,0,0" IsVisible="{Binding Ai.IsKeePassXC}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="detail" TextWrapping="Wrap"
+                             Text="Keynova asks the running KeePassXC (Settings → Browser Integration on) for the password of the entry with this URL. It never sees your master password or database file." />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBox x:Name="AiKeePassUrlBox" Text="{Binding Ai.KeePassXCUrl}" PlaceholderText="https://api.openai.com" AutomationProperties.Name="KeePassXC entry URL" />
+                    <Button Grid.Column="1" Margin="8,0,0,0" Content="Save" Command="{Binding Ai.SaveKeePassXCUrlCommand}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="detail" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Ai.KeePassXCStatus}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                      <Button Content="Disconnect" Command="{Binding Ai.DisconnectKeePassXCCommand}" IsVisible="{Binding Ai.IsKeePassXCConnected}" />
+                      <Button x:Name="AiConnectKeePassButton" Classes="accent" Content="Connect to KeePassXC" Command="{Binding Ai.ConnectKeePassXCCommand}"
+                              IsVisible="{Binding !Ai.IsKeePassXCConnected}" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+                <TextBlock x:Name="AiKeyStatus" Classes="detail" Classes.error="{Binding Ai.KeyStatusIsError}" VerticalAlignment="Center" TextWrapping="Wrap"
+                           Text="{Binding Ai.KeyStatus}" IsVisible="{Binding Ai.HasKeyStatus}" AutomationProperties.LiveSetting="Polite" />
+                <Button x:Name="AiTestKeyButton" Grid.Column="1" Margin="8,0,0,0" Content="Test" Command="{Binding Ai.TestKeyCommand}"
+                        IsEnabled="{Binding !Ai.IsBusy}" ToolTip.Tip="Finds the key and shows its first and last characters; nothing is sent to the provider." />
+              </Grid>
+            </StackPanel>
+
             <TextBlock Classes="detail" Margin="0,18,0,0" Text="Third-party extensions are not supported yet: they will run isolated, with explicit permissions." />
           </StackPanel>
 

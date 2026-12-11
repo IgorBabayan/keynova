@@ -129,6 +129,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISystemPowerService, WindowsPowerService>();
         services.AddSingleton<IClipboardMonitor, WindowsClipboardMonitor>();
         services.AddSingleton<IPasteService, WindowsPasteService>();
+        services.AddSingleton<ISecretStore, WindowsSecretStore>();
         services.AddSingleton<ISystemInfoService, WindowsSystemInfoService>();
         services.AddSingleton<IPlatformCapabilityService, WindowsCapabilityService>();
         return services;

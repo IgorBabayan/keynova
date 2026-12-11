@@ -54,6 +54,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISystemPowerService>(sp => new MacPowerService(sp.GetRequiredService<IProcessRunner>(), sp.GetService<ILogger<MacPowerService>>()));
         services.AddSingleton<IClipboardMonitor>(sp => new MacClipboardMonitor(sp.GetService<ILogger<MacClipboardMonitor>>()));
         services.AddSingleton<IPasteService, MacPasteService>();
+        services.AddSingleton<ISecretStore, MacSecretStore>();
         services.AddSingleton<ISystemPreferences>(_ => new MacSystemPreferences());
         services.AddSingleton<ISystemInfoService, MacSystemInfoService>();
         services.AddSingleton<IPlatformCapabilityService>(sp => new MacCapabilityService(() => MacPasteService.IsTrusted, sp.GetRequiredService<ISystemPowerService>()));

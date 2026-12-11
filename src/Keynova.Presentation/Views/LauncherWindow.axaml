@@ -123,9 +123,10 @@
                 AutomationProperties.Name="{Binding Detail.Title}">
           <Grid RowDefinitions="Auto,*" ColumnDefinitions="*,Auto">
             <TextBlock Grid.ColumnSpan="2" Classes="page-title" Text="{Binding Detail.Title}" />
-            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="DetailScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
               <StackPanel Margin="20,0,20,16" Spacing="8">
                 <TextBlock Classes="state-detail" Text="Loading…" IsVisible="{Binding Detail.IsLoading}" />
+                <TextBlock x:Name="DetailWriting" Classes="state-detail" Text="Writing…" IsVisible="{Binding Detail.IsStreaming}" />
                 <TextBlock Classes="page-error" Text="{Binding Detail.Error}" IsVisible="{Binding Detail.HasError}" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Assertive" />
                 <SelectableTextBlock x:Name="DetailText" Classes="page-text" Classes.mono="{Binding Detail.Monospace}"

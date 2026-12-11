@@ -29,6 +29,9 @@ public partial class LauncherWindow : Window
     }
 
     private readonly SlidingSelection? _resultsSelection;
+
+    /// <summary>Scroll the detail page to the end as its text grows (the user hasn't scrolled away).</summary>
+    private bool _followDetail;
     private readonly SlidingSelection? _actionsSelection;
 
     /// <summary>The highlight behind the results (for tests).</summary>
@@ -78,6 +81,27 @@ public partial class LauncherWindow : Window
             }
         };
         viewModel.FocusRequested += (_, _) => FocusActiveInput();
+
+        // While an answer arrives, keep its end in view unless the user scrolled up to read.
+        DetailScroll.ScrollChanged += (_, e) =>
+        {
+            if (e.OffsetDelta.Y != 0)
+            {
+                _followDetail = DetailScroll.Offset.Y + DetailScroll.Viewport.Height >= DetailScroll.Extent.Height - 24;
+            }
+        };
+        viewModel.Detail.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DetailViewModel.IsStreaming) && viewModel.Detail.IsStreaming)
+            {
+                _followDetail = true;
+                DetailScroll.Offset = default;
+            }
+            else if (e.PropertyName == nameof(DetailViewModel.Text) && _followDetail && viewModel.Detail.IsStreaming)
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => DetailScroll.ScrollToEnd(), Avalonia.Threading.DispatcherPriority.Loaded);
+            }
+        };
         viewModel.Recorder.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ShortcutRecorderViewModel.IsOpen))

@@ -275,3 +275,30 @@ public interface ISystemInfoService
     /// <summary>Collects the information; may read from disk, so call it off the UI thread.</summary>
     IReadOnlyList<SystemInfoEntry> GetInfo();
 }
+
+/// <summary>A secret could not be read, saved or removed (the store is locked, missing or refused).</summary>
+public sealed class SecretStoreException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>
+/// The operating system's store for secrets of the signed-in user: Windows Credential Manager, the Secret Service
+/// (GNOME Keyring, KWallet, KeePassXC) or the macOS Keychain. Calls may block on an unlock prompt: never call them on the
+/// UI thread.
+/// </summary>
+public interface ISecretStore
+{
+    /// <summary>Shown to the user, e.g. "Windows Credential Manager".</summary>
+    string Name { get; }
+
+    bool IsSupported { get; }
+
+    /// <summary>The secret saved under <paramref name="name"/>, or null when there is none.</summary>
+    /// <exception cref="SecretStoreException">The store couldn't be read.</exception>
+    Task<string?> GetAsync(string name, CancellationToken cancellationToken);
+
+    /// <exception cref="SecretStoreException">The secret couldn't be saved.</exception>
+    Task SetAsync(string name, string secret, CancellationToken cancellationToken);
+
+    /// <summary>Removes the secret; true when there was one.</summary>
+    /// <exception cref="SecretStoreException">The secret couldn't be removed.</exception>
+    Task<bool> DeleteAsync(string name, CancellationToken cancellationToken);
+}

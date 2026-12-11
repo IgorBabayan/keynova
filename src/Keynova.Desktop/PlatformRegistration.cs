@@ -42,6 +42,7 @@ internal static class PlatformRegistration
         services.AddSingleton<ISystemPowerService, FallbackPowerService>();
         services.AddSingleton<IClipboardMonitor, FallbackClipboardMonitor>();
         services.AddSingleton<IPasteService, FallbackPasteService>();
+        services.AddSingleton<ISecretStore, FallbackSecretStore>();
         services.AddSingleton<ISystemInfoService, SystemInfoService>();
         services.AddSingleton<IPlatformCapabilityService, FallbackCapabilityService>();
         return services;

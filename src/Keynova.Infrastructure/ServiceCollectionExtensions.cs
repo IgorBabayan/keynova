@@ -17,6 +17,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<KeynovaDatabase>();
         services.AddSingleton<Keynova.Application.Updates.IUpdateChecker, Updates.GitHubUpdateChecker>();
         services.AddSingleton<Keynova.Application.Updates.UpdateService>();
+        services.AddSingleton<Keynova.Application.Ai.IAiClient, Ai.AiClient>();
+        services.AddSingleton<Keynova.Application.Ai.IKeePassXCClient, Ai.KeePassXCClient>();
         services.AddHostedService<Updates.UpdateScheduler>();
         services.AddHostedService<Logging.LogLevelSync>();
         services.AddSingleton<IUsageStore>(sp => sp.GetRequiredService<KeynovaDatabase>());

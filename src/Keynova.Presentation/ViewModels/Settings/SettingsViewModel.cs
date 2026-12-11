@@ -64,6 +64,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     /// <summary>Settings → Extensions → Installed.</summary>
     public ExtensionsSettingsViewModel Extensions { get; }
 
+    /// <summary>Settings → Extensions → Ask AI.</summary>
+    public AiSettingsViewModel Ai { get; }
+
     /// <summary>"Keynova" plus the dark colour schemes extensions add.</summary>
     public IReadOnlyList<Choice<string>> DarkSchemes => SchemeChoices(dark: true);
 
@@ -128,7 +131,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         InlineResultService? inline = null,
         Keynova.Application.Updates.UpdateService? updates = null,
         Keynova.Application.Extensions.IExtensionManager? extensions = null,
-        IColorSchemeProvider? schemes = null)
+        IColorSchemeProvider? schemes = null,
+        ISecretStore? secrets = null,
+        Keynova.Application.Ai.ApiKeyResolver? keys = null,
+        Keynova.Application.Ai.IKeePassXCClient? keePass = null)
     {
         _updates = updates;
         _schemes = schemes;
@@ -172,6 +178,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
 
         _settings = settings;
+        secrets ??= new Keynova.Platform.Abstractions.Fallback.FallbackSecretStore();
+        keePass ??= new AiSettingsViewModel.UnavailableKeePassXC();
+        Ai = new AiSettingsViewModel(
+            settings,
+            secrets,
+            keys ?? new Keynova.Application.Ai.ApiKeyResolver(settings, secrets, new Keynova.Application.Ai.KeyCommandRunner(), keePass),
+            keePass,
+            RunOnUi);
         _autoStart = autoStart;
         _catalog = catalog;
         _refresher = refresher;
@@ -888,7 +902,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        await _settings.UpdateAsync(_ => imported);
+        await _settings.UpdateAsync(current => imported with { Ai = imported.Ai.KeepApprovalsFrom(current.Ai) });
         ShowStatus("Settings imported.");
         return true;
     }
@@ -928,6 +942,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         _settings.Changed -= OnSettingsChanged;
         Extensions.Dispose();
+        Ai.Dispose();
         if (_schemes is not null)
         {
             _schemes.Changed -= OnSchemesChanged;

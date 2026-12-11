@@ -13,6 +13,10 @@ public sealed partial class DetailViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsLoading { get; private set; }
 
+    /// <summary>The text is still arriving (an AI answer).</summary>
+    [ObservableProperty]
+    public partial bool IsStreaming { get; private set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
     public partial string? Error { get; private set; }
@@ -63,10 +67,35 @@ public sealed partial class DetailViewModel : ObservableObject
         IsLoading = false;
     }
 
+    /// <summary>Opens an empty page whose text arrives through <see cref="UpdateStream"/>; <paramref name="stop"/> is its only action meanwhile.</summary>
+    public void BeginStream(string title, IReadOnlyList<DetailMetadata> metadata, ItemAction stop)
+    {
+        Show(new DetailView { Title = title, Metadata = metadata, Actions = [stop] });
+        IsStreaming = true;
+    }
+
+    public void UpdateStream(string text)
+    {
+        if (IsOpen && IsStreaming)
+        {
+            Text = text;
+        }
+    }
+
+    /// <summary>The text is complete (or stopped, or failed with <paramref name="error"/>): show it all with its actions.</summary>
+    public void EndStream(string text, IReadOnlyList<ItemAction> actions, string? error)
+    {
+        Text = text;
+        Actions = actions;
+        Error = error;
+        IsStreaming = false;
+    }
+
     public void Close()
     {
         IsOpen = false;
         IsLoading = false;
+        IsStreaming = false;
         Actions = [];
     }
 }

@@ -8,9 +8,12 @@ public enum CommandStatus
 }
 
 /// <param name="Query">When set, the launcher stays open and replaces the search text with it.</param>
-public readonly record struct CommandResult(CommandStatus Status, string? Message = null, string? Query = null)
+/// <param name="Page">When set, the launcher stays open and shows this page while its text arrives.</param>
+public readonly record struct CommandResult(CommandStatus Status, string? Message = null, string? Query = null, StreamingDetailView? Page = null)
 {
     public static CommandResult ReplaceQuery(string query) => new(CommandStatus.Success, Query: query);
+
+    public static CommandResult OpenPage(StreamingDetailView page) => new(CommandStatus.Success, Page: page);
 
     public static CommandResult Done { get; } = new(CommandStatus.Success);
 
@@ -112,6 +115,23 @@ public sealed record DetailView
     public IReadOnlyList<DetailMetadata> Metadata { get; init; } = [];
 
     public IReadOnlyList<ItemAction> Actions { get; init; } = [];
+}
+
+/// <summary>
+/// A detail page whose text arrives while it is shown, such as an AI answer. Closing the page (Escape) cancels it;
+/// the launcher shows the text at most a few times a second however fast the pieces come.
+/// </summary>
+public sealed record StreamingDetailView
+{
+    public required string Title { get; init; }
+
+    public IReadOnlyList<DetailMetadata> Metadata { get; init; } = [];
+
+    /// <summary>Produces the text in pieces. Runs off the UI thread; the token is cancelled when the page closes or is stopped.</summary>
+    public required Func<CancellationToken, IAsyncEnumerable<string>> Stream { get; init; }
+
+    /// <summary>The page's actions once the text is complete (or stopped, or failed), given the text received.</summary>
+    public Func<string, IReadOnlyList<ItemAction>> Actions { get; init; } = static _ => [];
 }
 
 /// <summary>A command that opens a detail page.</summary>

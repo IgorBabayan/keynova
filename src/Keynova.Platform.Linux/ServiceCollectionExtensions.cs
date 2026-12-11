@@ -65,6 +65,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IClipboardMonitor>(sp => new X11ClipboardMonitor(
             sp.GetService<Microsoft.Extensions.Logging.ILogger<X11ClipboardMonitor>>(), sp.GetRequiredService<LinuxSession>()));
         services.AddSingleton<IPasteService>(sp => new X11PasteService(sp.GetRequiredService<LinuxSession>()));
+        services.AddSingleton<ISecretStore, LinuxSecretStore>();
         services.AddSingleton<ISystemPreferences>(sp => new LinuxSystemPreferences(sp.GetRequiredService<IProcessRunner>()));
         services.AddSingleton<ISystemInfoService, SystemInfoService>();
         services.AddSingleton<IPlatformCapabilityService>(sp => new LinuxCapabilityService(sp.GetRequiredService<LinuxSession>(), sp.GetRequiredService<ISystemPowerService>()));

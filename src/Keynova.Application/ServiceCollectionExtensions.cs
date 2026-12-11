@@ -24,6 +24,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IActionService, ActionService>();
         services.AddSingleton<LauncherHotkeyCoordinator>();
         services.AddSingleton<InstanceRequestHandler>();
+        services.AddSingleton<Ai.IKeyCommandRunner, Ai.KeyCommandRunner>();
+        services.AddSingleton<Ai.ApiKeyResolver>();
+        services.AddSingleton<Ai.AiService>();
         return services;
     }
 }

@@ -139,3 +139,17 @@ public sealed class FallbackPasteService : IPasteService
     public Task<LaunchResult> PasteAsync(CancellationToken cancellationToken) =>
         Task.FromResult(LaunchResult.Failed("Pasting into other apps is not available on this platform yet."));
 }
+
+public sealed class FallbackSecretStore : ISecretStore
+{
+    public string Name => "Credential store";
+
+    public bool IsSupported => false;
+
+    public Task<string?> GetAsync(string name, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
+    public Task SetAsync(string name, string secret, CancellationToken cancellationToken) =>
+        Task.FromException(new SecretStoreException("Saving secrets is not available on this platform yet."));
+
+    public Task<bool> DeleteAsync(string name, CancellationToken cancellationToken) => Task.FromResult(false);
+}

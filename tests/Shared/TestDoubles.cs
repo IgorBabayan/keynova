@@ -427,3 +427,106 @@ internal sealed class FakeFormCommand(bool hidesLauncher = false) : IFormCommand
         return Task.FromResult(Result);
     }
 }
+
+internal sealed class FakeSecretStore(bool supported = true) : ISecretStore
+{
+    public Dictionary<string, string> Secrets { get; } = new(StringComparer.Ordinal);
+
+    public int Reads { get; private set; }
+
+    public Exception? Failure { get; set; }
+
+    public string Name => "Test Store";
+
+    public bool IsSupported => supported;
+
+    public Task<string?> GetAsync(string name, CancellationToken cancellationToken)
+    {
+        Reads++;
+        return Failure is { } failure ? Task.FromException<string?>(failure) : Task.FromResult(Secrets.GetValueOrDefault(name));
+    }
+
+    public Task SetAsync(string name, string secret, CancellationToken cancellationToken)
+    {
+        if (Failure is { } failure)
+        {
+            return Task.FromException(failure);
+        }
+
+        Secrets[name] = secret;
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> DeleteAsync(string name, CancellationToken cancellationToken) => Task.FromResult(Secrets.Remove(name));
+}
+
+internal sealed class FakeKeyCommandRunner : Keynova.Application.Ai.IKeyCommandRunner
+{
+    public List<Keynova.Application.Ai.CommandLine> Runs { get; } = [];
+
+    public Keynova.Application.Ai.CommandOutput Output { get; set; } = new(0, "sk-from-command\n", string.Empty);
+
+    public Exception? Failure { get; set; }
+
+    public Task<Keynova.Application.Ai.CommandOutput> RunAsync(Keynova.Application.Ai.CommandLine command, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        Runs.Add(command);
+        return Failure is { } failure ? Task.FromException<Keynova.Application.Ai.CommandOutput>(failure) : Task.FromResult(Output);
+    }
+}
+
+internal sealed class FakeKeePassXC : Keynova.Application.Ai.IKeePassXCClient
+{
+    public Dictionary<string, string> Passwords { get; } = new(StringComparer.Ordinal);
+
+    public List<string> Requests { get; } = [];
+
+    public Exception? Failure { get; set; }
+
+    public KeePassXCAssociation Association { get; set; } = new() { Id = "Keynova laptop", Key = "aWRlbnRpdHk=" };
+
+    public Task<KeePassXCAssociation> AssociateAsync(CancellationToken cancellationToken) =>
+        Failure is { } failure ? Task.FromException<KeePassXCAssociation>(failure) : Task.FromResult(Association);
+
+    public Task<string?> GetPasswordAsync(string url, KeePassXCAssociation association, CancellationToken cancellationToken)
+    {
+        Requests.Add(url);
+        return Failure is { } failure ? Task.FromException<string?>(failure) : Task.FromResult(Passwords.GetValueOrDefault(url));
+    }
+}
+
+/// <summary>Answers with the pieces given, or fails after them; records what was asked and with which key.</summary>
+internal sealed class FakeAiClient : Keynova.Application.Ai.IAiClient
+{
+    public List<(Keynova.Application.Ai.AiRequest Request, string Key)> Requests { get; } = [];
+
+    public IReadOnlyList<string> Pieces { get; set; } = ["Hello", ", ", "world."];
+
+    public Exception? FailAfterPieces { get; set; }
+
+    /// <summary>When set, the stream waits on it after the pieces (to test stopping).</summary>
+    public TaskCompletionSource? Hold { get; set; }
+
+    public async IAsyncEnumerable<string> StreamAsync(
+        Keynova.Application.Ai.AiRequest request,
+        string apiKey,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        Requests.Add((request, apiKey));
+        foreach (var piece in Pieces)
+        {
+            await Task.Yield();
+            yield return piece;
+        }
+
+        if (Hold is { } hold)
+        {
+            await hold.Task.WaitAsync(cancellationToken);
+        }
+
+        if (FailAfterPieces is { } failure)
+        {
+            throw failure;
+        }
+    }
+}
