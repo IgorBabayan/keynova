@@ -37,11 +37,14 @@ internal static class PlatformRegistration
         services.AddSingleton<IWindowPlacementService, FallbackWindowPlacementService>();
         services.AddSingleton<ISystemPreferences, NoSystemPreferences>();
         services.AddSingleton<IWindowActivationService, FallbackWindowActivationService>();
+        services.AddSingleton<IWindowSwitcherService, FallbackWindowSwitcherService>();
+        services.AddSingleton<IProcessService, FallbackProcessService>();
         services.AddSingleton<IAutoStartService, FallbackAutoStartService>();
         services.AddSingleton<IShellService, ShellService>();
         services.AddSingleton<ISystemPowerService, FallbackPowerService>();
         services.AddSingleton<IClipboardMonitor, FallbackClipboardMonitor>();
         services.AddSingleton<IPasteService, FallbackPasteService>();
+        services.AddSingleton<ISecretStore, FallbackSecretStore>();
         services.AddSingleton<ISystemInfoService, SystemInfoService>();
         services.AddSingleton<IPlatformCapabilityService, FallbackCapabilityService>();
         return services;

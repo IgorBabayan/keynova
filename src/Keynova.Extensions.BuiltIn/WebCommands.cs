@@ -175,8 +175,9 @@ public sealed class WebSearchProvider(IShellService shell, ISettingsService sett
 
     public IReadOnlyList<InlineResult> GetResults(string query)
     {
-        var engine = settings.Current.WebSearch;
-        if (LinkTemplates.Build(engine.Template, query) is not { } url)
+        var current = settings.Current;
+        var engine = current.WebSearch;
+        if (SearchShortcutProvider.Handles(current, query) || LinkTemplates.Build(engine.Template, query) is not { } url)
         {
             return [];
         }
@@ -255,12 +256,15 @@ public sealed class QuickLinkQueryProvider(IShellService shell, IClipboardServic
 
     public IReadOnlyList<InlineResult> GetResults(string query)
     {
-        var links = settings.Current.QuickLinks;
+        var current = settings.Current;
+        var links = current.QuickLinks;
         if (links.Count == 0)
         {
             return [];
         }
 
+        // "!g:…" belongs to the search shortcuts: no "Search <link> for “!g:…”" fallbacks.
+        var offerFallbacks = !SearchShortcutProvider.Handles(current, query);
         var results = new List<InlineResult>();
         foreach (var link in links)
         {
@@ -280,7 +284,7 @@ public sealed class QuickLinkQueryProvider(IShellService shell, IClipboardServic
                     results.Insert(0, new InlineResult(keywordItem, InlinePlacement.Top));
                 }
             }
-            else if (Item(link, query, "fallback") is { } fallback)
+            else if (offerFallbacks && Item(link, query, "fallback") is { } fallback)
             {
                 results.Add(new InlineResult(fallback, InlinePlacement.Fallback));
             }

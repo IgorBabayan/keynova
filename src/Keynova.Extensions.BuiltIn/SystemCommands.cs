@@ -89,20 +89,47 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IKeynovaCommand, SearchFilesCommand>();
         services.AddSingleton<IKeynovaCommand, ClipboardHistoryCommand>();
         services.AddSingleton<IKeynovaCommand, SystemInformationCommand>();
+        services.AddSingleton<IKeynovaCommand>(sp => new KillProcessCommand(
+            sp.GetRequiredService<Keynova.Platform.Abstractions.IProcessService>(),
+            sp.GetRequiredService<Keynova.Platform.Abstractions.IClipboardService>(),
+            () => sp.GetRequiredService<Keynova.Application.Catalog.ApplicationCatalog>().Applications));
+        services.AddSingleton<IKeynovaCommand>(sp => new SwitchWindowsCommand(
+            sp.GetRequiredService<Keynova.Platform.Abstractions.IWindowSwitcherService>(),
+            () => sp.GetRequiredService<Keynova.Application.Catalog.ApplicationCatalog>().Applications));
+        services.AddSingleton<AiAnswers>();
+        services.AddSingleton<IKeynovaCommand, AskAiCommand>();
         foreach (var action in Enum.GetValues<Keynova.Platform.Abstractions.PowerAction>())
         {
             services.AddSingleton<IKeynovaCommand>(sp => new PowerCommand(action, sp.GetRequiredService<Keynova.Platform.Abstractions.ISystemPowerService>()));
         }
 
         services.AddSingleton<IInlineResultProvider, CalculatorProvider>();
+        services.AddSingleton<IInlineResultProvider, UnitConverterProvider>();
+        services.AddSingleton<IInlineResultProvider, CurrencyConverterProvider>();
+        services.AddSingleton<IInlineResultProvider, EmojiShortcodeProvider>();
+        services.AddSingleton<IInlineResultProvider, ReminderProvider>();
+        services.AddSingleton<IInlineResultProvider, ColorProvider>();
         services.AddSingleton<IInlineResultProvider, OpenTypedTargetProvider>();
+        services.AddSingleton<IInlineResultProvider, SearchShortcutProvider>();
         services.AddSingleton<IInlineResultProvider, QuickLinkQueryProvider>();
         services.AddSingleton<IInlineResultProvider, WebSearchProvider>();
+        services.AddSingleton<IInlineResultProvider, AskAiProvider>();
         services.AddSingleton<Keynova.Application.Catalog.IItemSource, QuickLinkSource>();
+        services.AddSingleton(sp => new SnippetPaster(
+            sp.GetRequiredService<Keynova.Platform.Abstractions.IClipboardService>(), sp.GetService<Keynova.Platform.Abstractions.IPasteService>(), sp.GetService<TimeProvider>()));
+        services.AddSingleton<Keynova.Application.Catalog.IItemSource, SnippetSource>();
+        services.AddSingleton<IKeynovaCommand, SearchSnippetsCommand>();
+        services.AddSingleton<IKeynovaCommand, CreateSnippetCommand>();
+        services.AddSingleton(sp => new EmojiLibrary(
+            sp.GetRequiredService<Keynova.Platform.Abstractions.IClipboardService>(), sp.GetRequiredService<Keynova.Application.Settings.ISettingsService>(),
+            sp.GetService<Keynova.Platform.Abstractions.IPasteService>(), sp.GetService<Keynova.Application.Storage.IUsageStore>(), sp.GetService<TimeProvider>()));
+        services.AddSingleton<IKeynovaCommand, SearchEmojiCommand>();
 
         services.AddSingleton<FileIndex>();
         services.AddSingleton<ClipboardHistory>();
         services.AddHostedService<ClipboardHistoryStarter>();
+        services.AddHostedService<RemindersStarter>();
+        services.AddSingleton<IKeynovaCommand, TimersCommand>();
         return services;
     }
 }

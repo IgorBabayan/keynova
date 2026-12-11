@@ -22,7 +22,18 @@ public sealed class InlineResultService
         _providers = providers.ToArray();
         _settings = settings;
         _logger = logger ?? NullLogger<InlineResultService>.Instance;
+        foreach (var provider in _providers)
+        {
+            if (provider is IUpdatingInlineResultProvider updating)
+            {
+                // The sender may be whatever the provider forwards; the provider itself decides whether it is enabled.
+                updating.ResultsChanged += (_, _) => OnProviderChanged(updating);
+            }
+        }
     }
+
+    /// <summary>A provider may now answer the same text differently; raised on the provider's thread.</summary>
+    public event EventHandler? Changed;
 
     public IReadOnlyList<IInlineResultProvider> Providers => _providers;
 
@@ -63,5 +74,15 @@ public sealed class InlineResultService
         }
 
         return top is null && fallback is null ? InlineResults.None : new InlineResults(top ?? [], fallback ?? []);
+    }
+
+    private void OnProviderChanged(IInlineResultProvider provider)
+    {
+        if (_settings.Current.DisabledCommands.Contains(provider.Id, StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 }

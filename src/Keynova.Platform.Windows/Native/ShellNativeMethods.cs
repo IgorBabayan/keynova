@@ -113,6 +113,18 @@ internal static partial class ShellNative
     /// <summary>System.AppUserModel.ID</summary>
     public static readonly PROPERTYKEY PKEY_AppUserModel_ID = new() { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
 
+    [LibraryImport("shlwapi.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static unsafe partial int SHLoadIndirectString(string pszSource, char* pszOutBuf, uint cchOutBuf, nint ppvReserved);
+
+    /// <summary>The text of "@file.dll,-id" or "@{Package?ms-resource://…}", in the user's language; null when it can't be loaded.</summary>
+    public static unsafe string? LoadIndirectString(string source)
+    {
+        const int Capacity = 1024;
+        var buffer = stackalloc char[Capacity];
+        buffer[0] = '\0';
+        return SHLoadIndirectString(source, buffer, Capacity, 0) < 0 ? null : new string(buffer);
+    }
+
     [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial int SHCreateItemFromParsingName(string pszPath, nint pbc, in Guid riid, out IShellItem2? ppv);
 

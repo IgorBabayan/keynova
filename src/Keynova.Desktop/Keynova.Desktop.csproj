@@ -36,5 +36,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Keynova.IntegrationTests" />
+    <InternalsVisibleTo Include="keynova-bench" />
   </ItemGroup>
 </Project>

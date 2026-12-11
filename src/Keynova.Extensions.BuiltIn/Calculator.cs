@@ -1,4 +1,5 @@
 using System.Globalization;
+using Keynova.Domain.Text;
 using Keynova.Extensions.Abstractions;
 using Keynova.Platform.Abstractions;
 
@@ -8,7 +9,8 @@ namespace Keynova.Extensions.BuiltIn;
 /// Evaluates arithmetic typed into the search box. Supports + - * / ^ (also × ÷ and "x" between numbers),
 /// parentheses, implicit multiplication ("2(3+4)", "2pi"), percentages ("20% of 50", "80 + 15%"),
 /// functions (sqrt, abs, round, floor, ceil, sin, cos, tan, asin, acos, atan, ln, log, log2, exp) and the
-/// constants pi, e and tau. A comma works as the decimal point too.
+/// constants pi, e and tau. A comma works as the decimal point too, and digit groups may be separated the way the
+/// search box groups them ("1 000 000"; see <see cref="NumberGrouping"/>).
 /// </summary>
 public static class ExpressionEvaluator
 {
@@ -45,7 +47,12 @@ public static class ExpressionEvaluator
     /// Evaluates <paramref name="text"/> when it is a calculation (not just a number). False for anything
     /// else, including results that aren't finite (division by zero).
     /// </summary>
-    public static bool TryEvaluate(string? text, out double value)
+    public static bool TryEvaluate(string? text, out double value) => TryEvaluate(text, requireCalculation: true, out value);
+
+    /// <summary>Like <see cref="TryEvaluate(string?, out double)"/>, but a plain number ("42", "1 000,5") counts too.</summary>
+    public static bool TryEvaluateAmount(string? text, out double value) => TryEvaluate(text, requireCalculation: false, out value);
+
+    private static bool TryEvaluate(string? text, bool requireCalculation, out double value)
     {
         value = 0;
         if (string.IsNullOrWhiteSpace(text) || text.Length > MaxLength)
@@ -57,7 +64,7 @@ public static class ExpressionEvaluator
         {
             var parser = new Parser(text);
             var result = parser.ParseExpression();
-            if (!parser.AtEnd || !parser.IsCalculation)
+            if (!parser.AtEnd || (requireCalculation && !parser.IsCalculation))
             {
                 return false;
             }
@@ -294,18 +301,47 @@ public static class ExpressionEvaluator
         {
             var start = _position;
             var separators = 0;
-            while (_position < text.Length && (char.IsAsciiDigit(text[_position]) || text[_position] is '.' or ','))
+            var grouped = false;
+            while (_position < text.Length)
             {
-                if (text[_position] is '.' or ',' && ++separators > 1)
+                var c = text[_position];
+                if (c is '.' or ',')
                 {
-                    throw new FormatException("A number has one decimal point.");
+                    if (++separators > 1)
+                    {
+                        throw new FormatException("A number has one decimal point.");
+                    }
+                }
+                else if (NumberGrouping.IsGroupSeparator(c))
+                {
+                    // Only between digits of the whole part: "1 000", not "1 ", "1,5 000" or "1  000".
+                    if (separators > 0 || !char.IsAsciiDigit(PeekAt(-1)) || !char.IsAsciiDigit(PeekAt(1)))
+                    {
+                        break;
+                    }
+
+                    grouped = true;
+                }
+                else if (!char.IsAsciiDigit(c))
+                {
+                    break;
                 }
 
                 _position++;
             }
 
-            var number = text[start.._position].Replace(',', '.');
-            return double.Parse(number, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
+            var token = text.AsSpan(start, _position - start);
+            Span<char> number = stackalloc char[token.Length];
+            var length = 0;
+            foreach (var c in token)
+            {
+                if (!grouped || !NumberGrouping.IsGroupSeparator(c))
+                {
+                    number[length++] = c == ',' ? '.' : c;
+                }
+            }
+
+            return double.Parse(number[..length], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
         }
 
         private bool MatchWord(string word)
@@ -332,7 +368,7 @@ public static class ExpressionEvaluator
 
         private char Peek() => _position < text.Length ? text[_position] : '\0';
 
-        private char PeekAt(int offset) => _position + offset < text.Length ? text[_position + offset] : '\0';
+        private char PeekAt(int offset) => _position + offset is var i && i >= 0 && i < text.Length ? text[i] : '\0';
 
         private static bool IsLetter(char c) => char.IsAsciiLetter(c);
     }

@@ -23,8 +23,7 @@ public static class WindowMatcher
 
         foreach (var window in windows)
         {
-            if (window is { IsVisible: true, HasOwner: false, IsToolWindow: false, IsCloaked: false, HasTitle: true }
-                && string.Equals(window.ProcessPath, entry.ExecutablePath, StringComparison.OrdinalIgnoreCase))
+            if (IsSwitchable(window) && string.Equals(window.ProcessPath, entry.ExecutablePath, StringComparison.OrdinalIgnoreCase))
             {
                 return window.Handle;
             }
@@ -32,6 +31,10 @@ public static class WindowMatcher
 
         return null;
     }
+
+    /// <summary>Whether the taskbar (and Alt+Tab) would show <paramref name="window"/>.</summary>
+    public static bool IsSwitchable(TopLevelWindow window) =>
+        window is { IsVisible: true, HasOwner: false, IsToolWindow: false, IsCloaked: false, HasTitle: true };
 }
 
 /// <summary>Activates the most recently used window of a running application.</summary>
@@ -47,8 +50,25 @@ public sealed unsafe class WindowsWindowActivationService(ILogger<WindowsWindowA
             return false;
         }
 
-        var handle = WindowMatcher.Choose(EnumerateWindows(), entry);
+        var handle = WindowMatcher.Choose(EnumerateWindows().Select(w => w.Window), entry);
         if (handle is not { } window)
+        {
+            return false;
+        }
+
+        var activated = BringToFront(window);
+        if (!activated)
+        {
+            logger.LogDebug("Windows refused to activate {App}", entry.DisplayName);
+        }
+
+        return activated;
+    }
+
+    /// <summary>Restores <paramref name="window"/> when it is minimized and asks for it to be the foreground window.</summary>
+    internal static bool BringToFront(nint window)
+    {
+        if (!IsWindow(window))
         {
             return false;
         }
@@ -58,16 +78,13 @@ public sealed unsafe class WindowsWindowActivationService(ILogger<WindowsWindowA
             ShowWindow(window, SW_RESTORE);
         }
 
-        var activated = SetForegroundWindow(window);
-        if (!activated)
-        {
-            logger.LogDebug("Windows refused to activate {App}", entry.DisplayName);
-        }
-
-        return activated;
+        return SetForegroundWindow(window);
     }
 
-    private static List<TopLevelWindow> EnumerateWindows()
+    /// <summary>Visible top-level windows in Z-order, topmost first, with the owning process id.</summary>
+    /// <param name="processPaths">Process paths already looked up, by process id; filled as new ones are read.</param>
+    /// <param name="skipProcess">A process whose windows are left out without reading anything else about them.</param>
+    internal static List<(TopLevelWindow Window, uint ProcessId)> EnumerateWindows(Dictionary<uint, string?>? processPaths = null, uint skipProcess = 0)
     {
         var handles = new List<nint>();
         var state = GCHandle.Alloc(handles);
@@ -80,8 +97,8 @@ public sealed unsafe class WindowsWindowActivationService(ILogger<WindowsWindowA
             state.Free();
         }
 
-        var windows = new List<TopLevelWindow>();
-        var paths = new Dictionary<uint, string?>();
+        var windows = new List<(TopLevelWindow, uint)>();
+        var paths = processPaths ?? [];
         foreach (var handle in handles)
         {
             if (!IsWindowVisible(handle))
@@ -90,20 +107,25 @@ public sealed unsafe class WindowsWindowActivationService(ILogger<WindowsWindowA
             }
 
             GetWindowThreadProcessId(handle, out var pid);
+            if (pid == skipProcess && skipProcess != 0)
+            {
+                continue;
+            }
+
             if (!paths.TryGetValue(pid, out var path))
             {
                 path = ProcessPath(pid);
                 paths[pid] = path;
             }
 
-            windows.Add(new TopLevelWindow(
+            windows.Add((new TopLevelWindow(
                 handle,
                 path,
                 IsVisible: true,
                 HasOwner: GetWindow(handle, GW_OWNER) != 0,
                 IsToolWindow: (GetWindowLongPtr(handle, GWL_EXSTYLE) & (nint)WS_EX_TOOLWINDOW) != 0,
                 IsCloaked: IsCloaked(handle),
-                HasTitle: GetWindowTextLengthW(handle) > 0));
+                HasTitle: GetWindowTextLengthW(handle) > 0), pid));
         }
 
         return windows;

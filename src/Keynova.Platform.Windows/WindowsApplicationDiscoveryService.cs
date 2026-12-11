@@ -49,7 +49,7 @@ public sealed class WindowsApplicationDiscoveryService : IApplicationDiscoverySe
     {
         // Both scans run at the same time; a failing Store scan never hides the Start Menu apps.
         var packaged = PackagedAppScanner.ScanAsync(_logger, cancellationToken);
-        var startMenu = await Task.Run(() => StartMenuScanner.Scan(StartMenuRoots, additionalDirectories, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var startMenu = await Task.Run(() => StartMenuScanner.Scan(StartMenuRoots, additionalDirectories, cancellationToken, Native.ShellNative.LoadIndirectString), cancellationToken).ConfigureAwait(false);
         IReadOnlyList<AppEntry> store;
         try
         {

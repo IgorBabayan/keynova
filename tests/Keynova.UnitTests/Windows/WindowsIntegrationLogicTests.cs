@@ -55,6 +55,43 @@ public sealed class WindowsIntegrationLogicTests
     }
 
     [TestMethod]
+    [DataRow(null, null)]
+    [DataRow("   ", null)]
+    [DataRow("  Browse the web ", "Browse the web")]
+    [DataRow("@home helper", "@home helper")]
+    [DataRow(@"@%SystemRoot%\system32\shell32.dll,-22534", "Performs text-based (command-line) functions.")]
+    [DataRow("@{Pkg_8wekyb3d8bbwe?ms-resource://Pkg/Resources/Description}", "Packaged description")]
+    [DataRow(@"@%SystemRoot%\system32\missing.dll,-1", null)]
+    public void ShortcutComments_AreTrimmed_AndResourceReferencesResolved(string? description, string? expected)
+    {
+        var resolved = new Dictionary<string, string>
+        {
+            [@"@%SystemRoot%\system32\shell32.dll,-22534"] = " Performs text-based (command-line) functions. ",
+            ["@{Pkg_8wekyb3d8bbwe?ms-resource://Pkg/Resources/Description}"] = "Packaged description",
+        };
+
+        Assert.AreEqual(expected, StartMenuScanner.ShortcutComment(description, s => resolved.GetValueOrDefault(s)));
+    }
+
+    [TestMethod]
+    public void ResourceReferences_WithoutAResolver_AreLeftOut()
+    {
+        Assert.IsNull(StartMenuScanner.ShortcutComment(@"@%SystemRoot%\system32\shell32.dll,-22534", null));
+        Assert.AreEqual("Plain", StartMenuScanner.ShortcutComment("Plain", null));
+    }
+
+    [TestMethod]
+    [DataRow("@shell32.dll,-1", true)]
+    [DataRow("@{Pkg?ms-resource://x}", true)]
+    [DataRow("@home", false)]
+    [DataRow("@", false)]
+    [DataRow("Comment, -1", false)]
+    public void IndirectStrings_AreRecognised(string text, bool expected)
+    {
+        Assert.AreEqual(expected, StartMenuScanner.IsIndirectString(text));
+    }
+
+    [TestMethod]
     [DataRow("Uninstall Firefox", null, true)]
     [DataRow("Firefox", @"C:\Program Files\Mozilla\uninstall\helper.exe", true)]
     [DataRow("Notepad++", @"C:\Program Files\Notepad++\unins000.exe", true)]
@@ -95,6 +132,10 @@ public sealed class WindowsIntegrationLogicTests
         StringAssert.Contains(capabilities[CapabilityIds.Paste].Detail, "administrator", "the UIPI limit is stated");
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.AutoStart].Status);
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.WindowActivation].Status);
+        Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.WindowSwitcher].Status);
+        Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.Processes].Status);
+        StringAssert.Contains(capabilities[CapabilityIds.Processes].Detail, "administrator");
+        StringAssert.Contains(capabilities[CapabilityIds.WindowSwitcher].Detail, "administrator", "the UIPI limit is stated");
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.Tray].Status);
     }
 }

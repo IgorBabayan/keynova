@@ -21,6 +21,9 @@ public sealed class SearchItem
 
     public string? Subtitle { get; init; }
 
+    /// <summary>A second line under the title, e.g. a Linux application's Comment.</summary>
+    public string? Caption { get; init; }
+
     public required SearchItemKind Kind { get; init; }
 
     public required object Payload { get; init; }
@@ -37,6 +40,9 @@ public sealed class SearchItem
     public int Boost { get; init; }
 
     public string IconKey { get; init; } = "app";
+
+    /// <summary>A color tile shown in place of the icon ("#RRGGBB" or "#RRGGBBAA").</summary>
+    public string? Swatch { get; init; }
 }
 
 public static class SearchItems
@@ -52,6 +58,7 @@ public static class SearchItems
         Kind = SearchItemKind.Result,
         Payload = item,
         IconKey = item.IconKey,
+        Swatch = item.Swatch,
     };
 }
 

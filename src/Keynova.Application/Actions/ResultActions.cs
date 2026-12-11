@@ -17,7 +17,7 @@ public enum ActionStatus
     Failed,
 }
 
-public readonly record struct ActionOutcome(ActionStatus Status, string? Message = null, string? Query = null)
+public readonly record struct ActionOutcome(ActionStatus Status, string? Message = null, string? Query = null, StreamingDetailView? Page = null, IFormCommand? Form = null)
 {
     public static ActionOutcome Done { get; } = new(ActionStatus.Success);
 
@@ -27,7 +27,7 @@ public readonly record struct ActionOutcome(ActionStatus Status, string? Message
 
     public static ActionOutcome From(CommandResult result) => result.Status switch
     {
-        CommandStatus.Success => new ActionOutcome(ActionStatus.Success, result.Message, result.Query),
+        CommandStatus.Success => new ActionOutcome(ActionStatus.Success, result.Message, result.Query, result.Page, result.Form),
         CommandStatus.Cancelled => Cancelled,
         _ => Failed(result.Message ?? "The command failed."),
     };

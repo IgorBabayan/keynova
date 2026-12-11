@@ -36,6 +36,12 @@ public sealed class CalculatorTests
     [DataRow("2,5 * 2", 5)]
     [DataRow(".5 + .25", 0.75)]
     [DataRow("  1 + 1  ", 2)]
+    [DataRow("1\u00A0000 + 1", 1001, DisplayName = "digit groups from the search box")]
+    [DataRow("1\u202F000\u202F000,5 * 2", 2000001)]
+    [DataRow("1\u2009234.5 - 0.5", 1234)]
+    [DataRow("1'000 / 4", 250)]
+    [DataRow("12\u2019345 + 5", 12350)]
+    [DataRow("10\u00A0000%", 100)]
     public void Calculations_Evaluate(string expression, double expected)
     {
         Assert.IsTrue(ExpressionEvaluator.TryEvaluate(expression, out var value), expression);
@@ -58,6 +64,10 @@ public sealed class CalculatorTests
     [DataRow("2 of 3")]
     [DataRow("")]
     [DataRow("   ")]
+    [DataRow("1\u00A0000", DisplayName = "a grouped number alone is not a calculation")]
+    [DataRow("1,5\u00A0000 + 1", DisplayName = "groups belong to the whole part")]
+    [DataRow("1\u00A0\u00A0000 + 1")]
+    [DataRow("1''000 + 1")]
     public void NonCalculations_AreIgnored(string text)
     {
         Assert.IsFalse(ExpressionEvaluator.TryEvaluate(text, out _), text);

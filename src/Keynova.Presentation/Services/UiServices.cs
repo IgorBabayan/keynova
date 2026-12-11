@@ -145,6 +145,13 @@ public sealed class AvaloniaClipboardService : IClipboardService
             await clipboard.SetTextAsync(text);
         });
     }
+
+    public async Task<string?> GetTextAsync(CancellationToken cancellationToken) =>
+        await Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            var window = (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows.FirstOrDefault();
+            return window?.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null;
+        });
 }
 
 /// <summary>Ends the process from any thread.</summary>

@@ -45,6 +45,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _searchCts;
     private CancellationTokenSource? _listCts;
 
+    /// <summary>The streaming page's text, if one is arriving. Only touched on the UI thread.</summary>
+    private CancellationTokenSource? _streamCts;
+
     public LauncherViewModel(
         ISearchService search,
         ApplicationCatalog catalog,
@@ -83,6 +86,10 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         ActionShortcutParts = KeyCaps.From(new Shortcut(ModKey, "K").ToDisplayParts(Shortcut.CurrentPlatform));
         PrimaryShortcutParts = KeyCaps.From(ActionService.PrimaryShortcut.ToDisplayParts(Shortcut.CurrentPlatform));
         _catalog.IndexChanged += OnIndexChanged;
+        if (_inline is not null)
+        {
+            _inline.Changed += OnInlineChanged;
+        }
         ActionPanel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ActionPanelViewModel.SelectedIndex))
@@ -507,13 +514,18 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         UpdateAnnouncement();
     }
 
-    /// <summary>Describes a result for assistive technology: title, subtitle, kind or shortcut, and position.</summary>
+    /// <summary>Describes a result for assistive technology: title, subtitle, caption, kind or shortcut, and position.</summary>
     public static string Describe(ResultRow row, int index, int count)
     {
-        var parts = new List<string>(4) { row.Title };
+        var parts = new List<string>(5) { row.Title };
         if (row.HasSubtitle)
         {
             parts.Add(row.Subtitle!);
+        }
+
+        if (row.HasCaption)
+        {
+            parts.Add(row.Caption!);
         }
 
         if (row.Accessory.Length > 0)
@@ -534,7 +546,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         }
         else if (Detail.IsOpen && !IsActionPanelOpen)
         {
-            text = Detail.IsLoading ? $"Loading {Detail.Title}" : string.Join(". ", new[] { Detail.Title, Detail.Text.Length > 300 ? Detail.Text[..300] : Detail.Text }.Where(t => t.Length > 0));
+            text = Detail.IsLoading ? $"Loading {Detail.Title}"
+                : Detail.IsStreaming ? $"{Detail.Title}. Writing the answer; Enter stops it."
+                : string.Join(". ", new[] { Detail.Title, Detail.Text.Length > 300 ? Detail.Text[..300] : Detail.Text }.Where(t => t.Length > 0));
         }
         else if (IsActionPanelOpen)
         {
@@ -650,6 +664,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     public async Task OpenDetailAsync(IDetailCommand command)
     {
         CloseActionPanel();
+        CancelStream();
         Form.Close();
         Detail.BeginLoading(command.Title);
         OnPageChanged();
@@ -676,6 +691,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     public void ShowDetail(DetailView view)
     {
         CloseActionPanel();
+        CancelStream();
         Form.Close();
         Detail.Show(view);
         OnPageChanged();
@@ -684,14 +700,152 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     public void OpenForm(IFormCommand command)
     {
         CloseActionPanel();
+        CancelStream();
         Detail.Close();
         Form.Open(command);
         OnPageChanged();
     }
 
+    /// <summary>How often the text of a streaming page is redrawn while it arrives.</summary>
+    public static TimeSpan StreamRefreshInterval { get; set; } = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>
+    /// Shows a page whose text arrives piece by piece. The pieces are read off the UI thread and the page is redrawn at
+    /// most every <see cref="StreamRefreshInterval"/>, so a fast stream never floods the UI. Closing the page cancels it.
+    /// </summary>
+    public async Task OpenStreamAsync(StreamingDetailView view)
+    {
+        CloseActionPanel();
+        Form.Close();
+        CancelStream();
+        var cts = new CancellationTokenSource();
+        _streamCts = cts;
+        var stop = new ItemAction("stop", "Stop", "stop", _ =>
+        {
+            cts.Cancel();
+            return Task.FromResult(CommandResult.Done);
+        }, HidesLauncher: false);
+        Detail.BeginStream(view.Title, view.Metadata, stop);
+        OnPageChanged();
+
+        var text = new System.Text.StringBuilder();
+        var gate = new Lock();
+        var received = 0;
+        string? error = null;
+        using var stopRefreshing = new CancellationTokenSource();
+
+        // Redraws on a timer rather than per piece: a burst of pieces is one redraw, and the last piece before a pause
+        // still shows without waiting for the next one.
+        var refreshing = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(StreamRefreshInterval);
+            var shown = 0;
+            try
+            {
+                while (await timer.WaitForNextTickAsync(stopRefreshing.Token).ConfigureAwait(false))
+                {
+                    string? snapshot = null;
+                    lock (gate)
+                    {
+                        if (received != shown)
+                        {
+                            shown = received;
+                            snapshot = text.ToString();
+                        }
+                    }
+
+                    if (snapshot is not null)
+                    {
+                        RunOnUi(() =>
+                        {
+                            if (ReferenceEquals(_streamCts, cts))
+                            {
+                                Detail.UpdateStream(snapshot);
+                            }
+                        });
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // The text is complete.
+            }
+        });
+
+        try
+        {
+            await Task.Run(async () =>
+            {
+                await foreach (var piece in view.Stream(cts.Token).WithCancellation(cts.Token).ConfigureAwait(false))
+                {
+                    lock (gate)
+                    {
+                        text.Append(piece);
+                        received++;
+                    }
+                }
+            }, cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            // Stopped (or the page was closed): keep what arrived.
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogWarning(ex, "Streaming {Title} failed", view.Title);
+            error = ex.Message;
+        }
+        finally
+        {
+            await stopRefreshing.CancelAsync().ConfigureAwait(false);
+            await refreshing.ConfigureAwait(false);
+        }
+
+        string final;
+        lock (gate)
+        {
+            final = text.ToString();
+        }
+
+        RunOnUi(() =>
+        {
+            if (!ReferenceEquals(_streamCts, cts))
+            {
+                return;
+            }
+
+            _streamCts = null;
+            IReadOnlyList<ItemAction> actions;
+            try
+            {
+                actions = view.Actions(final);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "The actions of {Title} failed", view.Title);
+                actions = [];
+            }
+
+            CloseActionPanel();
+            Detail.EndStream(final, actions, error);
+            OnPageChanged();
+        });
+    }
+
+    /// <summary>Cancels the text of a streaming page, if one is arriving. The source isn't disposed: it holds no timer, and the reader may still check it.</summary>
+    private void CancelStream()
+    {
+        if (_streamCts is { } cts)
+        {
+            _streamCts = null;
+            cts.Cancel();
+        }
+    }
+
     /// <summary>Closes the page or form and returns to the results.</summary>
     public void ClosePage()
     {
+        CancelStream();
         Detail.Close();
         Form.Close();
         OnPageChanged();
@@ -740,7 +894,15 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            if (result.Query is { } query)
+            if (result.Page is { } page)
+            {
+                _ = OpenStreamAsync(page);
+            }
+            else if (result.Form is { } form)
+            {
+                OpenForm(form);
+            }
+            else if (result.Query is { } query)
             {
                 ExitList();
                 Query = query;
@@ -959,7 +1121,15 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
                     break;
             }
 
-            if (outcome.Query is { } query)
+            if (outcome.Page is { } page && !hideFirst)
+            {
+                _ = OpenStreamAsync(page);
+            }
+            else if (outcome.Form is { } form && !hideFirst)
+            {
+                OpenForm(form);
+            }
+            else if (outcome.Query is { } query)
             {
                 ExitList();
                 Query = query;
@@ -980,7 +1150,12 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        CancelStream();
         _catalog.IndexChanged -= OnIndexChanged;
+        if (_inline is not null)
+        {
+            _inline.Changed -= OnInlineChanged;
+        }
         _searchCts?.Cancel();
         _searchCts?.Dispose();
         _listCts?.Cancel();
@@ -1352,7 +1527,21 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         NoticeKind = NoticeKind.None;
     }
 
-    private void OnIndexChanged(object? sender, EventArgs e) => RunOnUi(() =>
+    private void OnIndexChanged(object? sender, EventArgs e) => RunOnUi(RefreshKeepingSelection);
+
+    /// <summary>
+    /// An inline answer arrived in the background (exchange rates): show it for the text typed now. Lists, pages and an
+    /// empty search don't show inline answers, so they are left alone.
+    /// </summary>
+    private void OnInlineChanged(object? sender, EventArgs e) => RunOnUi(() =>
+    {
+        if (ActiveList is null && !string.IsNullOrWhiteSpace(Query))
+        {
+            RefreshKeepingSelection();
+        }
+    });
+
+    private void RefreshKeepingSelection()
     {
         var selectedId = SelectedRow?.Item.Id;
         Refresh();
@@ -1364,7 +1553,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
                 Select(index);
             }
         }
-    });
+    }
 
     private void RunOnUi(Action action)
     {

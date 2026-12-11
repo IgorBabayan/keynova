@@ -601,6 +601,52 @@
               <TextBlock Classes="detail error" Text="{Binding CommandSettings.CustomSearchError}" IsVisible="{Binding CommandSettings.HasCustomSearchError}" />
             </StackPanel>
 
+            <!-- Search Shortcuts -->
+            <TextBlock Classes="group-title" Text="Search Shortcuts" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"
+                       Text="Type the shortcut and the text in the launcher: “!g:keynova” searches Google. Typing “!” lists them. AI shortcuts work once Ask AI is on." />
+            <ItemsControl x:Name="SearchShortcutList" ItemsSource="{Binding CommandSettings.SearchShortcuts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:SearchShortcutRow">
+                  <Grid ColumnDefinitions="*,Auto,Auto" MinHeight="44">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        <Border Classes="keycap"><TextBlock Text="{Binding Trigger}" /></Border>
+                      </StackPanel>
+                      <TextBlock Classes="detail" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="link" Content="Edit" Margin="12,0" AutomationProperties.Name="{Binding Name, StringFormat='Edit {0}'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.EditShortcutCommand}" CommandParameter="{Binding}" />
+                    <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Remove search shortcut" AutomationProperties.Name="{Binding Name, StringFormat='Remove search shortcut {0}'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveShortcutCommand}" CommandParameter="{Binding}">
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="detail" Text="No search shortcuts." IsVisible="{Binding !CommandSettings.HasSearchShortcuts}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0" IsVisible="{Binding !CommandSettings.IsEditingShortcut}">
+              <Button x:Name="AddSearchShortcutButton" Content="Add Search Shortcut…" Command="{Binding CommandSettings.NewShortcutCommand}" />
+              <Button x:Name="RestoreSearchShortcutsButton" Content="Restore Defaults" Command="{Binding CommandSettings.RestoreDefaultShortcutsCommand}"
+                      IsVisible="{Binding CommandSettings.CanRestoreDefaultShortcuts}" />
+            </StackPanel>
+            <Border x:Name="SearchShortcutEditor" Classes="editor" IsVisible="{Binding CommandSettings.IsEditingShortcut}" Margin="0,10,0,0">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="group-title" Margin="0" Text="{Binding CommandSettings.ShortcutEditorTitle}" />
+                <TextBox x:Name="ShortcutNameBox" Text="{Binding CommandSettings.ShortcutName}" PlaceholderText="Name, e.g. YouTube" MaxLength="80" />
+                <TextBox x:Name="ShortcutKeywordBox" Text="{Binding CommandSettings.ShortcutKeyword}" PlaceholderText="Keyword, e.g. yt (typed as “!yt:”)" MaxLength="22" />
+                <TextBox x:Name="ShortcutUrlBox" Text="{Binding CommandSettings.ShortcutUrl}" PlaceholderText="https://www.youtube.com/results?search_query={query}"
+                         IsVisible="{Binding !CommandSettings.IsEditingAiShortcut}" />
+                <TextBlock Classes="detail error" Text="{Binding CommandSettings.ShortcutError}" IsVisible="{Binding CommandSettings.HasShortcutError}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                  <Button Content="Cancel" Command="{Binding CommandSettings.CancelShortcutCommand}" />
+                  <Button x:Name="SaveSearchShortcutButton" Classes="accent" Content="Save" Command="{Binding CommandSettings.SaveShortcutCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
             <!-- Quick Links -->
             <TextBlock Classes="group-title" Text="Quick Links" />
             <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"
@@ -639,6 +685,52 @@
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                   <Button Content="Cancel" Command="{Binding CommandSettings.CancelLinkCommand}" />
                   <Button x:Name="SaveQuickLinkButton" Classes="accent" Content="Save" Command="{Binding CommandSettings.SaveLinkCommand}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Snippets -->
+            <TextBlock Classes="group-title" Text="Snippets" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"
+                       Text="Saved text you paste from the launcher: type its name or keyword and press Enter. Search Snippets lists them all." />
+            <ItemsControl x:Name="SnippetList" ItemsSource="{Binding CommandSettings.Snippets}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:SnippetRow">
+                  <Grid ColumnDefinitions="*,Auto,Auto" MinHeight="44">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        <Border Classes="keycap" IsVisible="{Binding HasKeyword}"><TextBlock Text="{Binding Keyword}" /></Border>
+                      </StackPanel>
+                      <TextBlock Classes="detail" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="link" Content="Edit" Margin="12,0" AutomationProperties.Name="{Binding Name, StringFormat='Edit {0}'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.EditSnippetCommand}" CommandParameter="{Binding}" />
+                    <Button Grid.Column="2" Classes="icon" ToolTip.Tip="Remove snippet" AutomationProperties.Name="{Binding Name, StringFormat='Remove snippet {0}'}"
+                            Command="{Binding $parent[ItemsControl].((s:SettingsViewModel)DataContext).CommandSettings.RemoveSnippetCommand}" CommandParameter="{Binding}">
+                      <c:IconPath Classes="icon" Width="14" Height="14" Data="{StaticResource Icon.trash}" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="detail" Text="No snippets yet." IsVisible="{Binding !CommandSettings.HasSnippets}" />
+            <Button x:Name="AddSnippetButton" Margin="0,10,0,0" Content="Add Snippet…" Command="{Binding CommandSettings.NewSnippetCommand}"
+                    IsVisible="{Binding !CommandSettings.IsEditingSnippet}" />
+            <Border x:Name="SnippetEditor" Classes="editor" IsVisible="{Binding CommandSettings.IsEditingSnippet}" Margin="0,10,0,0">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="group-title" Margin="0" Text="{Binding CommandSettings.SnippetEditorTitle}" />
+                <TextBox x:Name="SnippetNameBox" Text="{Binding CommandSettings.SnippetName}" PlaceholderText="Name, e.g. Email signature" MaxLength="80"
+                         AutomationProperties.Name="Snippet name" />
+                <TextBox x:Name="SnippetKeywordBox" Text="{Binding CommandSettings.SnippetKeyword}" PlaceholderText="Keyword (optional), e.g. sig" MaxLength="32"
+                         AutomationProperties.Name="Snippet keyword" />
+                <TextBox x:Name="SnippetTextBox" Text="{Binding CommandSettings.SnippetText}" PlaceholderText="Text to paste" AcceptsReturn="True" TextWrapping="Wrap"
+                         MinHeight="96" MaxHeight="240" MaxLength="20000" AutomationProperties.Name="Snippet text" />
+                <TextBlock Classes="detail" TextWrapping="Wrap" Text="{Binding CommandSettings.SnippetHelp}" />
+                <TextBlock Classes="detail error" TextWrapping="Wrap" Text="{Binding CommandSettings.SnippetError}" IsVisible="{Binding CommandSettings.HasSnippetError}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                  <Button Content="Cancel" Command="{Binding CommandSettings.CancelSnippetCommand}" />
+                  <Button x:Name="SaveSnippetButton" Classes="accent" Content="Save" Command="{Binding CommandSettings.SaveSnippetCommand}" />
                 </StackPanel>
               </StackPanel>
             </Border>
@@ -706,6 +798,112 @@
               <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
                 <TextBox Text="{Binding CommandSettings.NewExcludedApplication}" PlaceholderText="Executable name, e.g. KeePassXC.exe" />
                 <Button Grid.Column="1" Margin="8,0,0,0" Content="Add" Command="{Binding CommandSettings.AddExcludedApplicationCommand}" />
+              </Grid>
+            </StackPanel>
+
+            <!-- Ask AI -->
+            <TextBlock Classes="group-title" Text="Ask AI" />
+            <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"
+                       Text="Ask ChatGPT or Claude from the launcher with your own API key (billed by the provider; a ChatGPT or Claude subscription doesn't include API use). Nothing is sent until you ask." />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Turn on Ask AI" />
+                <TextBlock Classes="detail" Text="The Ask AI command, and answers on a page in the launcher." />
+              </StackPanel>
+              <ToggleSwitch x:Name="AiEnabledToggle" Grid.Column="1" IsChecked="{Binding Ai.Enabled}" AutomationProperties.Name="Turn on Ask AI" />
+            </Grid>
+            <StackPanel x:Name="AiOptions" IsVisible="{Binding Ai.Enabled}">
+              <Border Classes="row-divider" />
+              <Grid Classes="setting" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="label">
+                  <TextBlock Text="Offer it for every search" />
+                  <TextBlock Classes="detail" Text="“Ask AI” at the bottom of the results, after the web search." />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding Ai.OfferForSearches}" AutomationProperties.Name="Offer Ask AI for every search" />
+              </Grid>
+              <Border Classes="row-divider" />
+              <Grid Classes="setting" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="label"><TextBlock Text="Provider" /></StackPanel>
+                <ComboBox x:Name="AiProviderBox" Grid.Column="1" Width="230" ItemsSource="{Binding Ai.Providers}" SelectedItem="{Binding Ai.SelectedProvider}"
+                          AutomationProperties.Name="AI provider" />
+              </Grid>
+              <Border Classes="row-divider" />
+              <Grid Classes="setting" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="label">
+                  <TextBlock Text="Model" />
+                  <TextBlock Classes="detail" Text="{Binding Ai.DefaultModel, StringFormat='The model name from the provider’s documentation; {0} is fast and inexpensive.'}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <TextBox x:Name="AiModelBox" Width="170" Text="{Binding Ai.Model}" MaxLength="100" AutomationProperties.Name="Model" />
+                  <Button Content="Save" Command="{Binding Ai.SaveModelCommand}" />
+                </StackPanel>
+              </Grid>
+              <Border Classes="row-divider" />
+              <Grid Classes="setting" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="label">
+                  <TextBlock Text="API key from" />
+                  <TextBlock Classes="detail" Text="Read the first time you ask, then kept in memory only until Keynova exits." />
+                </StackPanel>
+                <ComboBox x:Name="AiKeySourceBox" Grid.Column="1" Width="230" ItemsSource="{Binding Ai.KeySources}" SelectedItem="{Binding Ai.SelectedKeySource}"
+                          AutomationProperties.Name="API key source" />
+              </Grid>
+
+              <Border x:Name="AiCredentialStorePanel" Classes="editor" Margin="0,8,0,0" IsVisible="{Binding Ai.IsCredentialStore}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="detail" TextWrapping="Wrap" Text="{Binding Ai.CredentialStoreName, StringFormat='Saved in {0}, for your account only. Paste a key to add or replace it.'}" />
+                  <TextBlock Classes="detail error" Text="Not available on this computer: choose another source." IsVisible="{Binding !Ai.CredentialStoreSupported}" />
+                  <Grid ColumnDefinitions="*,Auto,Auto" IsEnabled="{Binding Ai.CredentialStoreSupported}">
+                    <TextBox x:Name="AiKeyBox" Text="{Binding Ai.NewKey}" PasswordChar="•" PlaceholderText="API key" AutomationProperties.Name="API key" />
+                    <Button Grid.Column="1" Margin="8,0,0,0" Classes="accent" Content="Save Key" Command="{Binding Ai.SaveKeyCommand}" />
+                    <Button Grid.Column="2" Margin="8,0,0,0" Content="Remove" Command="{Binding Ai.RemoveKeyCommand}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Border Classes="editor" Margin="0,8,0,0" IsVisible="{Binding Ai.IsEnvironmentVariable}">
+                <TextBlock Classes="detail" TextWrapping="Wrap"
+                           Text="{Binding Ai.EnvironmentVariableName, StringFormat='Keynova reads {0} from its environment: set it before Keynova starts (restart Keynova after changing it).'}" />
+              </Border>
+
+              <Border x:Name="AiCommandPanel" Classes="editor" Margin="0,8,0,0" IsVisible="{Binding Ai.IsCommand}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="detail" TextWrapping="Wrap"
+                             Text="A program that prints the key, such as a password manager's command-line tool: pass-cli (Proton Pass), op read (1Password), bw get password (Bitwarden), keepassxc-cli. It runs directly, never through a shell, for at most 20 seconds; the first line it prints is the key." />
+                  <TextBox x:Name="AiCommandBox" Text="{Binding Ai.KeyCommand}" PlaceholderText="pass-cli item view --vault-name &quot;Personal&quot; --item-title &quot;OpenAI&quot; --field &quot;password&quot;"
+                           MaxLength="2000" TextWrapping="Wrap" AutomationProperties.Name="Key command" />
+                  <TextBlock Classes="detail error" TextWrapping="Wrap" IsVisible="{Binding Ai.CommandNeedsApproval}"
+                             Text="This command came from an imported file and won't run until you save it here." />
+                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Content="Use Proton Pass" Command="{Binding Ai.UseProtonPassCommand}" />
+                    <Button x:Name="AiSaveCommandButton" Classes="accent" Content="Save and Allow" Command="{Binding Ai.SaveCommandCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <Border x:Name="AiKeePassPanel" Classes="editor" Margin="0,8,0,0" IsVisible="{Binding Ai.IsKeePassXC}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="detail" TextWrapping="Wrap"
+                             Text="Keynova asks the running KeePassXC (Settings → Browser Integration on) for the password of the entry with this URL. It never sees your master password or database file." />
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBox x:Name="AiKeePassUrlBox" Text="{Binding Ai.KeePassXCUrl}" PlaceholderText="https://api.openai.com" AutomationProperties.Name="KeePassXC entry URL" />
+                    <Button Grid.Column="1" Margin="8,0,0,0" Content="Save" Command="{Binding Ai.SaveKeePassXCUrlCommand}" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="detail" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Ai.KeePassXCStatus}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                      <Button Content="Disconnect" Command="{Binding Ai.DisconnectKeePassXCCommand}" IsVisible="{Binding Ai.IsKeePassXCConnected}" />
+                      <Button x:Name="AiConnectKeePassButton" Classes="accent" Content="Connect to KeePassXC" Command="{Binding Ai.ConnectKeePassXCCommand}"
+                              IsVisible="{Binding !Ai.IsKeePassXCConnected}" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+                <TextBlock x:Name="AiKeyStatus" Classes="detail" Classes.error="{Binding Ai.KeyStatusIsError}" VerticalAlignment="Center" TextWrapping="Wrap"
+                           Text="{Binding Ai.KeyStatus}" IsVisible="{Binding Ai.HasKeyStatus}" AutomationProperties.LiveSetting="Polite" />
+                <Button x:Name="AiTestKeyButton" Grid.Column="1" Margin="8,0,0,0" Content="Test" Command="{Binding Ai.TestKeyCommand}"
+                        IsEnabled="{Binding !Ai.IsBusy}" ToolTip.Tip="Finds the key and shows its first and last characters; nothing is sent to the provider." />
               </Grid>
             </StackPanel>
 

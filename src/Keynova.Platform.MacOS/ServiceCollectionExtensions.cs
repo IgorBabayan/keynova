@@ -22,6 +22,8 @@ public sealed class MacCapabilityService(Func<bool>? accessibilityTrusted = null
             new(CapabilityIds.GlobalHotkeys, "Global shortcuts", CapabilityStatus.Available, "Carbon hot keys; no permission needed"),
             new(CapabilityIds.CursorMonitor, "Open on the cursor's monitor", CapabilityStatus.Available),
             new(CapabilityIds.WindowActivation, "Activate running applications", CapabilityStatus.Available, "macOS brings a running app forward when it's opened"),
+            new(CapabilityIds.WindowSwitcher, "Switch between open windows", CapabilityStatus.NotImplemented),
+            new(CapabilityIds.Processes, "Quit and force quit apps", CapabilityStatus.NotImplemented),
             new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.Available, "LaunchAgent in ~/Library/LaunchAgents"),
             new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Available, "Menu bar"),
             new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, "Launch Services"),
@@ -49,11 +51,14 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IGlobalHotkeyService>(sp => new MacHotkeyService(sp.GetService<ILogger<MacHotkeyService>>()));
         services.AddSingleton<IWindowPlacementService, MacWindowPlacementService>();
         services.AddSingleton<IWindowActivationService, MacWindowActivationService>();
+        services.AddSingleton<IWindowSwitcherService, Keynova.Platform.Abstractions.Fallback.FallbackWindowSwitcherService>();
+        services.AddSingleton<IProcessService, Keynova.Platform.Abstractions.Fallback.FallbackProcessService>();
         services.AddSingleton<IAutoStartService>(_ => new MacAutoStartService(
             MacAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
         services.AddSingleton<ISystemPowerService>(sp => new MacPowerService(sp.GetRequiredService<IProcessRunner>(), sp.GetService<ILogger<MacPowerService>>()));
         services.AddSingleton<IClipboardMonitor>(sp => new MacClipboardMonitor(sp.GetService<ILogger<MacClipboardMonitor>>()));
         services.AddSingleton<IPasteService, MacPasteService>();
+        services.AddSingleton<ISecretStore, MacSecretStore>();
         services.AddSingleton<ISystemPreferences>(_ => new MacSystemPreferences());
         services.AddSingleton<ISystemInfoService, MacSystemInfoService>();
         services.AddSingleton<IPlatformCapabilityService>(sp => new MacCapabilityService(() => MacPasteService.IsTrusted, sp.GetRequiredService<ISystemPowerService>()));

@@ -16,6 +16,12 @@ public partial class App : Avalonia.Application
     /// <summary>Set by the host before Avalonia starts. Tests leave it null and build views themselves.</summary>
     public static IServiceProvider? Services { get; set; }
 
+    /// <summary>
+    /// Set by the host when it starts its services alongside Avalonia; awaited (and stored in <see cref="Services"/>)
+    /// once the framework is ready. A failure to start them is rethrown there.
+    /// </summary>
+    public static Task<IServiceProvider>? ServicesStarting { get; set; }
+
     /// <summary>What the command line asked the newly started process to do.</summary>
     public static InstanceRequest InitialRequest { get; set; } = InstanceRequest.Start;
 
@@ -23,6 +29,11 @@ public partial class App : Avalonia.Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        if (Services is null && ServicesStarting is { } starting)
+        {
+            Services = starting.GetAwaiter().GetResult();
+        }
+
         if (Services is { } services && ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnExplicitShutdown;
@@ -81,6 +92,7 @@ public partial class App : Avalonia.Application
             var settings = services.GetRequiredService<ISettingsService>().Current;
             launcher.Initialize(show: StartupPolicy.ShowsLauncher(request, settings.General.StartHidden));
             services.GetRequiredService<TrayController>().Attach(this);
+            services.GetRequiredService<ReminderAlertController>().Attach();
 
             var handler = services.GetRequiredService<InstanceRequestHandler>();
             services.GetService<ISingleInstanceService>()?.StartListening(handler.HandleAsync);
@@ -89,9 +101,16 @@ public partial class App : Avalonia.Application
                 _ = HandleInitialRequestAsync(handler, request, viewModel, launcher, services.GetRequiredService<ILogger<App>>());
             }
 
+            // Background priority runs after the first layout and render of the launcher.
+            var readyLogger = services.GetRequiredService<ILogger<App>>();
+            Avalonia.Threading.Dispatcher.UIThread.Post(
+                () => readyLogger.LogInformation(StartupLog.ReadyTemplate, (long)Math.Round(StartupLog.SinceProcessStart().TotalMilliseconds)),
+                Avalonia.Threading.DispatcherPriority.Background);
+
             desktop.ShutdownRequested += (_, _) =>
             {
                 services.GetRequiredService<TrayController>().Dispose();
+                services.GetRequiredService<ReminderAlertController>().Dispose();
                 capture.Dispose();
                 appShortcuts.Dispose();
                 hotkeys.Dispose();

@@ -27,11 +27,14 @@ public sealed class LinuxCapabilityService(LinuxSession? session = null, ISystem
             new(CapabilityIds.CursorMonitor, "Open on the cursor's monitor", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable, x11 ? null : x11Only),
             new(CapabilityIds.WindowActivation, "Activate running applications", x11 ? CapabilityStatus.Limited : CapabilityStatus.Unavailable,
                 x11 ? "Matches windows by program; Flatpak and Snap apps open a new window" : x11Only),
+            new(CapabilityIds.WindowSwitcher, "Switch between open windows", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable,
+                x11 ? "_NET_CLIENT_LIST; needs an EWMH window manager" : x11Only),
             new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.Available, "~/.config/autostart"),
             new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Limited, "StatusNotifier; GNOME needs the AppIndicator extension"),
             new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, "xdg-open"),
             new(CapabilityIds.Power, "Lock, sleep, restart and shut down",
                 power?.IsSupported(PowerAction.ShutDown) == true ? CapabilityStatus.Available : CapabilityStatus.Unavailable, "systemd-logind and polkit"),
+            new(CapabilityIds.Processes, "Quit and force quit apps", CapabilityStatus.Available, "SIGTERM to quit, SIGKILL to force quit; your own processes only"),
             new(CapabilityIds.ClipboardHistory, "Clipboard history", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable,
                 x11 ? "XFixes; skips content password managers mark as secret" : x11Only),
             new(CapabilityIds.Paste, "Paste into the previous app", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable, x11 ? "XTest" : x11Only),
@@ -58,6 +61,8 @@ public static class ServiceCollectionExtensions
             sp.GetService<Microsoft.Extensions.Logging.ILogger<X11HotkeyService>>(), sp.GetRequiredService<LinuxSession>(), userTime: sp.GetRequiredService<X11UserTime>()));
         services.AddSingleton<IWindowPlacementService>(sp => new X11WindowPlacementService(sp.GetRequiredService<LinuxSession>()));
         services.AddSingleton<IWindowActivationService>(sp => new X11WindowActivationService(sp.GetRequiredService<LinuxSession>(), sp.GetRequiredService<X11UserTime>()));
+        services.AddSingleton<IWindowSwitcherService>(sp => new X11WindowSwitcherService(sp.GetRequiredService<LinuxSession>()));
+        services.AddSingleton<IProcessService, LinuxProcessService>();
         services.AddSingleton<IAutoStartService>(_ => new LinuxAutoStartService(
             LinuxAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
         services.AddSingleton<ISystemPowerService>(sp => new LinuxPowerService(
@@ -65,6 +70,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IClipboardMonitor>(sp => new X11ClipboardMonitor(
             sp.GetService<Microsoft.Extensions.Logging.ILogger<X11ClipboardMonitor>>(), sp.GetRequiredService<LinuxSession>()));
         services.AddSingleton<IPasteService>(sp => new X11PasteService(sp.GetRequiredService<LinuxSession>()));
+        services.AddSingleton<ISecretStore, LinuxSecretStore>();
         services.AddSingleton<ISystemPreferences>(sp => new LinuxSystemPreferences(sp.GetRequiredService<IProcessRunner>()));
         services.AddSingleton<ISystemInfoService, SystemInfoService>();
         services.AddSingleton<IPlatformCapabilityService>(sp => new LinuxCapabilityService(sp.GetRequiredService<LinuxSession>(), sp.GetRequiredService<ISystemPowerService>()));

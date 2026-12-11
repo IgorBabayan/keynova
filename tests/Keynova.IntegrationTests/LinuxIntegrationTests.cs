@@ -424,6 +424,89 @@ public sealed partial class X11IntegrationTests
         x.Flush();
     }
 
+    [TestMethod]
+    public unsafe void TheWindowSwitcher_ListsWhatTheWindowManagerPublishes()
+    {
+        // Xvfb has no window manager, so this test plays one: it publishes the client lists and window properties.
+        using var x = XcbConnection.Open()!;
+        var editor = CreateWindow(x);
+        var dock = CreateWindow(x);
+        var browser = CreateWindow(x);
+        var hidden = CreateWindow(x);
+        var own = CreateWindow(x);
+        var unmanaged = CreateWindow(x);
+
+        void SetAtoms(uint window, string property, uint type, params uint[] values)
+        {
+            fixed (uint* data = values)
+            {
+                XcbNative.xcb_change_property(x.Handle, 0, window, x.Atom(property), type, 32, (uint)values.Length, data);
+            }
+        }
+
+        void SetText(uint window, uint property, uint type, byte[] text)
+        {
+            fixed (byte* data = text)
+            {
+                XcbNative.xcb_change_property(x.Handle, 0, window, property, type, 8, (uint)text.Length, data);
+            }
+        }
+
+        var utf8 = x.Atom("UTF8_STRING");
+        const uint otherPid = 1;
+        foreach (var (window, title) in new[] { (editor, "notes — Kate"), (dock, "Panel"), (browser, "Keynova — Firefox"), (hidden, "Skipped"), (own, "Keynova") })
+        {
+            SetText(window, x.Atom("_NET_WM_NAME"), utf8, Encoding.UTF8.GetBytes(title));
+            SetAtoms(window, "_NET_WM_PID", XcbConnection.AtomCardinal, window == own ? (uint)Environment.ProcessId : otherPid);
+        }
+
+        SetText(editor, 67 /* WM_CLASS */, 31 /* STRING */, Encoding.Latin1.GetBytes("kate\0kate\0"));
+        SetText(browser, 67, 31, Encoding.Latin1.GetBytes("Navigator\0firefox\0"));
+        SetAtoms(dock, "_NET_WM_WINDOW_TYPE", XcbConnection.AtomAtom, x.Atom("_NET_WM_WINDOW_TYPE_DOCK"));
+        SetAtoms(hidden, "_NET_WM_STATE", XcbConnection.AtomAtom, x.Atom("_NET_WM_STATE_SKIP_TASKBAR"));
+        SetAtoms(editor, "_NET_WM_STATE", XcbConnection.AtomAtom, x.Atom("_NET_WM_STATE_HIDDEN"));
+
+        // Bottom to top: the browser was used last.
+        uint[] clients = [editor, dock, own, hidden, browser];
+        SetAtoms(x.Root, "_NET_CLIENT_LIST_STACKING", XcbConnection.AtomWindow, clients);
+        SetAtoms(x.Root, "_NET_CLIENT_LIST", XcbConnection.AtomWindow, clients);
+        x.Flush();
+
+        try
+        {
+            using var switcher = new X11WindowSwitcherService(X11);
+            var windows = switcher.GetWindows();
+
+            Assert.IsTrue(switcher.IsSupported);
+            CollectionAssert.AreEqual(new[] { "Keynova — Firefox", "notes — Kate" }, windows.Select(w => w.Title).ToArray(),
+                "most recent first; no dock, no taskbar-skipping window and none of Keynova's own");
+            Assert.AreEqual("firefox", windows[0].ApplicationName, "the WM_CLASS class");
+            Assert.AreEqual((int)otherPid, windows[0].ProcessId);
+            Assert.IsFalse(windows[0].IsMinimized);
+            Assert.IsTrue(windows[1].IsMinimized, "_NET_WM_STATE_HIDDEN");
+
+            Assert.IsTrue(switcher.Activate(windows[0]), "asks the window manager through _NET_ACTIVE_WINDOW");
+            Assert.IsTrue(switcher.Close(windows[1]), "asks the window manager through _NET_CLOSE_WINDOW");
+            var gone = new OpenWindow((nint)unmanaged, "gone", 1, null, null);
+            Assert.IsFalse(switcher.Activate(gone), "a window the window manager no longer lists");
+            Assert.IsFalse(switcher.Close(gone));
+        }
+        finally
+        {
+            xcb_delete_property(x.Handle, x.Root, x.Atom("_NET_CLIENT_LIST_STACKING"));
+            xcb_delete_property(x.Handle, x.Root, x.Atom("_NET_CLIENT_LIST"));
+            foreach (var window in new[] { editor, dock, browser, hidden, own, unmanaged })
+            {
+                xcb_destroy_window(x.Handle, window);
+            }
+
+            x.Flush();
+        }
+    }
+
+    [LibraryImport("libxcb.so.1")]
+    private static partial uint xcb_delete_property(nint c, uint window, uint property);
+
     private static unsafe uint CreateWindow(XcbConnection x)
     {
         var window = XcbNative.xcb_generate_id(x.Handle);

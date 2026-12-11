@@ -139,3 +139,124 @@ public static partial class LinkTemplates
     [GeneratedRegex(@"\{query\}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PlaceholderPattern();
 }
+
+/// <summary>
+/// A search shortcut typed before the text: "!g:keynova" searches Google, "!gpt:what is x" asks ChatGPT. A web shortcut
+/// opens <see cref="Url"/> with {query} replaced; an AI shortcut (<see cref="Ai"/> set) asks that provider with its model.
+/// </summary>
+public sealed record SearchShortcut
+{
+    public string Id { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Lower-case word between "!" and ":", such as "g".</summary>
+    public string Keyword { get; set; } = string.Empty;
+
+    /// <summary>URL template with {query}; unused by AI shortcuts.</summary>
+    public string Url { get; set; } = string.Empty;
+
+    /// <summary>The AI provider asked, or null for a web shortcut.</summary>
+    public AiProvider? Ai { get; set; }
+
+    public bool IsAi => Ai is not null;
+
+    /// <summary>What is typed before the text, such as "!g:".</summary>
+    public string Trigger => SearchShortcuts.Bang + Keyword + SearchShortcuts.Separator;
+
+    /// <summary>The keyword without "!" and ":", lower-case; null when it isn't one word of letters, digits, "-", "_" or ".".</summary>
+    public static string? NormalizeKeyword(string? keyword)
+    {
+        var trimmed = keyword?.Trim().TrimStart(SearchShortcuts.Bang).TrimEnd(SearchShortcuts.Separator).ToLowerInvariant();
+        return string.IsNullOrEmpty(trimmed)
+               || trimmed.Length > SearchShortcuts.MaxKeywordLength
+               || !trimmed.All(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.')
+            ? null
+            : trimmed;
+    }
+}
+
+/// <summary>A search shortcut found at the start of the search text, with the text after it.</summary>
+public readonly record struct SearchShortcutMatch(SearchShortcut Shortcut, string Text);
+
+public static class SearchShortcuts
+{
+    public const char Bang = '!';
+    public const char Separator = ':';
+    public const int MaxKeywordLength = 20;
+
+    /// <summary>The shortcuts of a new installation, and what "Restore Defaults" brings back.</summary>
+    public static IReadOnlyList<SearchShortcut> Defaults { get; } =
+    [
+        new() { Id = "google", Name = "Google", Keyword = "g", Url = "https://www.google.com/search?q={query}" },
+        new() { Id = "bing", Name = "Bing", Keyword = "b", Url = "https://www.bing.com/search?q={query}" },
+        new() { Id = "wikipedia", Name = "Wikipedia", Keyword = "w", Url = "https://en.wikipedia.org/wiki/Special:Search?search={query}" },
+        new() { Id = "openai", Name = "ChatGPT", Keyword = "gpt", Ai = AiProvider.OpenAI },
+        new() { Id = "anthropic", Name = "Claude", Keyword = "claude", Ai = AiProvider.Anthropic },
+    ];
+
+    /// <summary>
+    /// The shortcut "!keyword:" (or "!keyword ") at the start of <paramref name="query"/>. Allocation-free until a
+    /// shortcut matches, so it can run on every keystroke.
+    /// </summary>
+    public static SearchShortcutMatch? Match(IReadOnlyList<SearchShortcut> shortcuts, string query)
+    {
+        if (query.Length < 3 || query[0] != Bang || shortcuts.Count == 0)
+        {
+            return null;
+        }
+
+        var end = query.AsSpan(1).IndexOfAny(Separator, ' ');
+        if (end <= 0)
+        {
+            return null;
+        }
+
+        var keyword = query.AsSpan(1, end);
+        foreach (var shortcut in shortcuts)
+        {
+            if (keyword.Equals(shortcut.Keyword, StringComparison.OrdinalIgnoreCase))
+            {
+                return new SearchShortcutMatch(shortcut, query[(end + 2)..].Trim());
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Drops unusable entries and keeps the first shortcut for each keyword; null means the defaults.</summary>
+    public static SearchShortcut[] Normalize(IReadOnlyList<SearchShortcut>? shortcuts)
+    {
+        var keywords = new HashSet<string>(StringComparer.Ordinal);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<SearchShortcut>();
+        foreach (var shortcut in shortcuts ?? Defaults)
+        {
+            if (shortcut is null
+                || string.IsNullOrWhiteSpace(shortcut.Name)
+                || SearchShortcut.NormalizeKeyword(shortcut.Keyword) is not { } keyword
+                || !keywords.Add(keyword))
+            {
+                continue;
+            }
+
+            if (shortcut.Ai is { } provider ? !Enum.IsDefined(provider) : !LinkTemplates.HasPlaceholder(shortcut.Url) || LinkTemplates.Validate(shortcut.Url) is not null)
+            {
+                keywords.Remove(keyword);
+                continue;
+            }
+
+            var id = string.IsNullOrWhiteSpace(shortcut.Id) || !ids.Add(shortcut.Id) ? Guid.NewGuid().ToString("n") : shortcut.Id;
+            ids.Add(id);
+            result.Add(shortcut with
+            {
+                Id = id,
+                Name = shortcut.Name.Trim(),
+                Keyword = keyword,
+                Url = shortcut.IsAi ? string.Empty : shortcut.Url.Trim(),
+            });
+        }
+
+        return result.ToArray();
+    }
+}

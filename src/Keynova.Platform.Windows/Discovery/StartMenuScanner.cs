@@ -28,23 +28,42 @@ public static partial class StartMenuScanner
 
     /// <param name="startMenuRoots">Start Menu folders, user folder first so its entries win duplicates.</param>
     /// <param name="additionalDirectories">User-configured folders; shortcuts and executables are taken from them.</param>
+    /// <param name="resolveIndirectString">
+    /// Turns a resource reference such as "@%SystemRoot%\system32\shell32.dll,-22534" into its text. Each distinct
+    /// reference is resolved once per scan. Without it, such comments are left out.
+    /// </param>
     public static IReadOnlyList<AppEntry> Scan(
         IReadOnlyList<string> startMenuRoots,
         IReadOnlyList<string> additionalDirectories,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<string, string?>? resolveIndirectString = null)
     {
         var entries = new List<AppEntry>();
         var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var seenTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Func<string, string?>? resolve = null;
+        if (resolveIndirectString is not null)
+        {
+            var resolved = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            resolve = source =>
+            {
+                if (!resolved.TryGetValue(source, out var text))
+                {
+                    resolved[source] = text = resolveIndirectString(source);
+                }
+
+                return text;
+            };
+        }
 
         foreach (var root in startMenuRoots)
         {
-            ScanRoot(root, includeExecutables: false, entries, seenIds, seenTargets, cancellationToken);
+            ScanRoot(root, includeExecutables: false, entries, seenIds, seenTargets, resolve, cancellationToken);
         }
 
         foreach (var directory in additionalDirectories)
         {
-            ScanRoot(directory, includeExecutables: true, entries, seenIds, seenTargets, cancellationToken);
+            ScanRoot(directory, includeExecutables: true, entries, seenIds, seenTargets, resolve, cancellationToken);
         }
 
         entries.Sort(static (a, b) =>
@@ -54,6 +73,29 @@ public static partial class StartMenuScanner
         });
         return entries;
     }
+
+    /// <summary>
+    /// A shortcut's Comment, as shown under the name and searched: trimmed, with resource references
+    /// ("@shell32.dll,-22534", "@{Package?ms-resource://…}") resolved, and null when there is no usable text.
+    /// </summary>
+    internal static string? ShortcutComment(string? description, Func<string, string?>? resolveIndirectString)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            return null;
+        }
+
+        var text = description.Trim();
+        if (IsIndirectString(text))
+        {
+            text = resolveIndirectString?.Invoke(text)?.Trim();
+        }
+
+        return string.IsNullOrEmpty(text) ? null : text;
+    }
+
+    internal static bool IsIndirectString(string text) =>
+        text.Length > 1 && text[0] == '@' && (text[1] == '{' || text.Contains(",-", StringComparison.Ordinal));
 
     internal static bool IsUninstaller(string name, string? target)
     {
@@ -85,6 +127,7 @@ public static partial class StartMenuScanner
         List<AppEntry> entries,
         HashSet<string> seenIds,
         HashSet<string> seenTargets,
+        Func<string, string?>? resolveIndirectString,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
@@ -108,7 +151,7 @@ public static partial class StartMenuScanner
             var extension = Path.GetExtension(file);
             var entry = extension.ToLowerInvariant() switch
             {
-                ".lnk" => FromShortcut(root, file),
+                ".lnk" => FromShortcut(root, file, resolveIndirectString),
                 ".appref-ms" => FromPlainFile(root, file, executablePath: null),
                 ".exe" when includeExecutables => FromPlainFile(root, file, executablePath: file),
                 _ => null,
@@ -127,7 +170,7 @@ public static partial class StartMenuScanner
         }
     }
 
-    private static AppEntry? FromShortcut(string root, string file)
+    private static AppEntry? FromShortcut(string root, string file, Func<string, string?>? resolveIndirectString)
     {
         var name = Path.GetFileNameWithoutExtension(file);
         var link = ShellLinkReader.ReadFile(file);
@@ -162,7 +205,7 @@ public static partial class StartMenuScanner
             LaunchTarget = file,
             ExecutablePath = target,
             WorkingDirectory = link.WorkingDirectory,
-            Description = link.Description,
+            Description = ShortcutComment(link.Description, resolveIndirectString),
             IconPath = link.IconLocation ?? target ?? file,
             IconIndex = link.IconLocation is null ? 0 : link.IconIndex,
             Keywords = BuildKeywords(root, file),

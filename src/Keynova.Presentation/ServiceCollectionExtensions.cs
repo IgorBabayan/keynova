@@ -32,6 +32,8 @@ public static class ServiceCollectionExtensions
             sp.GetService<Keynova.Application.Updates.UpdateService>()));
         services.AddSingleton<LauncherController>();
         services.AddSingleton<TrayController>();
+        services.AddSingleton(sp => new ReminderAlertController(
+            sp.GetRequiredService<Keynova.Application.Reminders.ReminderService>(), sp.GetRequiredService<IUiDispatcher>(), sp.GetService<TimeProvider>()));
         services.AddTransient(sp => new ViewModels.Settings.SettingsViewModel(
             sp.GetRequiredService<Keynova.Application.Settings.ISettingsService>(),
             sp.GetRequiredService<Keynova.Platform.Abstractions.IAutoStartService>(),
@@ -49,7 +51,10 @@ public static class ServiceCollectionExtensions
             sp.GetService<Keynova.Application.Search.InlineResultService>(),
             sp.GetService<Keynova.Application.Updates.UpdateService>(),
             sp.GetService<Keynova.Application.Extensions.IExtensionManager>(),
-            sp.GetService<Keynova.Application.Settings.IColorSchemeProvider>()));
+            sp.GetService<Keynova.Application.Settings.IColorSchemeProvider>(),
+            sp.GetService<Keynova.Platform.Abstractions.ISecretStore>(),
+            sp.GetService<Keynova.Application.Ai.ApiKeyResolver>(),
+            sp.GetService<Keynova.Application.Ai.IKeePassXCClient>()));
         services.AddSingleton<SettingsWindowController>();
         services.AddSingleton<ISettingsWindow>(sp => sp.GetRequiredService<SettingsWindowController>());
         services.AddSingleton<ILauncherController>(sp => sp.GetRequiredService<LauncherController>());

@@ -27,6 +27,20 @@ public sealed class SettingsSerializationTests
     }
 
     [TestMethod]
+    public void Snippets_RoundTrip_WithLineBreaksAndPlaceholders()
+    {
+        var settings = new KeynovaSettings
+        {
+            Snippets = [new Snippet { Id = "s1", Name = "Signature", Keyword = "sig", Text = "Kind regards,\r\nIgor — {date:yyyy-MM-dd}" }],
+        }.Normalize();
+
+        var restored = JsonSettingsService.Deserialize(JsonSettingsService.Serialize(settings));
+
+        Assert.AreEqual(settings.Snippets.Single(), restored!.Snippets.Single());
+        Assert.AreEqual(0, JsonSettingsService.Deserialize("{}")!.Normalize().Snippets.Count, "a file without snippets has none");
+    }
+
+    [TestMethod]
     public void Json_UsesCamelCaseAndEnumNames()
     {
         var json = JsonSettingsService.Serialize(new KeynovaSettings { Appearance = new AppearanceSettings { Theme = ThemeMode.Dark } });

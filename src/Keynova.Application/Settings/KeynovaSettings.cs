@@ -108,6 +108,12 @@ public sealed record KeynovaSettings
 
     public IReadOnlyList<QuickLink> QuickLinks { get; set; } = [];
 
+    /// <summary>"!g:text" style shortcuts; a settings file without them gets <see cref="Settings.SearchShortcuts.Defaults"/>.</summary>
+    public IReadOnlyList<SearchShortcut> SearchShortcuts { get; set; } = Settings.SearchShortcuts.Defaults;
+
+    /// <summary>Saved text pasted from the launcher.</summary>
+    public IReadOnlyList<Snippet> Snippets { get; set; } = [];
+
     public FileSearchSettings FileSearch { get; set; } = new();
 
     public ClipboardHistorySettings ClipboardHistory { get; set; } = new();
@@ -118,16 +124,21 @@ public sealed record KeynovaSettings
 
     public ExtensionSettings Extensions { get; set; } = new();
 
+    public AiSettings Ai { get; set; } = new();
+
     /// <summary>Clamps out-of-range values and fills missing sections, e.g. after hand-editing.</summary>
     public KeynovaSettings Normalize() => this with
     {
         WebSearch = (WebSearch ?? new WebSearchSettings()).Normalize(),
         QuickLinks = NormalizeQuickLinks(QuickLinks),
+        SearchShortcuts = Settings.SearchShortcuts.Normalize(SearchShortcuts),
+        Snippets = Settings.Snippets.Normalize(Snippets),
         FileSearch = (FileSearch ?? new FileSearchSettings()).Normalize(),
         ClipboardHistory = (ClipboardHistory ?? new ClipboardHistorySettings()).Normalize(),
         Diagnostics = (Diagnostics ?? new DiagnosticsSettings()).Normalize(),
         Updates = Updates ?? new UpdateSettings(),
         Extensions = (Extensions ?? new ExtensionSettings()).Normalize(),
+        Ai = (Ai ?? new AiSettings()).Normalize(),
         SchemaVersion = CurrentSchemaVersion,
         General = General ?? new GeneralSettings(),
         Appearance = (Appearance ?? new AppearanceSettings()).Normalize(),

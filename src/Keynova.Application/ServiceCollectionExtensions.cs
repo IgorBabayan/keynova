@@ -14,6 +14,8 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddKeynovaApplication(this IServiceCollection services)
     {
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(sp => new Reminders.ReminderService(
+            sp.GetRequiredService<Reminders.IReminderStore>(), sp.GetService<TimeProvider>(), sp.GetService<Microsoft.Extensions.Logging.ILogger<Reminders.ReminderService>>()));
         services.AddSingleton<ICommandRegistry, CommandRegistry>();
         services.AddSingleton<CatalogRefresher>();
         services.AddSingleton<ApplicationCatalog>();
@@ -24,6 +26,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IActionService, ActionService>();
         services.AddSingleton<LauncherHotkeyCoordinator>();
         services.AddSingleton<InstanceRequestHandler>();
+        services.AddSingleton<Ai.IKeyCommandRunner, Ai.KeyCommandRunner>();
+        services.AddSingleton<Ai.ApiKeyResolver>();
+        services.AddSingleton<Ai.AiService>();
+        services.AddSingleton<Conversion.ExchangeRates>();
         return services;
     }
 }

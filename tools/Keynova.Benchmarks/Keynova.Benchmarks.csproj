@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Times startup and typing on the real code paths; run in CI against budgets.json (.github/workflows/ci.yml). Not shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>keynova-bench</AssemblyName>
+    <RootNamespace>Keynova.Benchmarks</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- The same runtime settings as the app, so the numbers mean the same thing. -->
+    <TieredPGO>true</TieredPGO>
+    <TieredCompilation>true</TieredCompilation>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Keynova.Desktop\Keynova.Desktop.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="budgets.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Keynova.IntegrationTests" />
+  </ItemGroup>
+</Project>

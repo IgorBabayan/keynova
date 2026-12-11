@@ -361,40 +361,123 @@ public sealed class LinuxPowerService(IProcessRunner? runner = null, Func<string
     }, cancellationToken);
 }
 
-/// <summary>Reads "reduce motion" from GNOME (enable-animations) or KDE (AnimationDurationFactor = 0). Cached briefly.</summary>
-public sealed class LinuxSystemPreferences(IProcessRunner? runner = null, TimeProvider? time = null, Func<string, string?>? environment = null) : ISystemPreferences
+/// <summary>
+/// Reads "reduce motion" from GNOME (enable-animations) or KDE (AnimationDurationFactor = 0), and GNOME's high contrast.
+/// Each read starts a process, so values are cached: a stale one is returned at once and refreshed in the background
+/// (the launcher asks on the UI thread every time it opens), and callers asking during the first read share it.
+/// </summary>
+public sealed class LinuxSystemPreferences : ISystemPreferences
 {
     private static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(30);
 
-    private readonly IProcessRunner _runner = runner ?? new ProcessRunner();
-    private readonly TimeProvider _time = time ?? TimeProvider.System;
-    private readonly Func<string, string?> _environment = environment ?? Environment.GetEnvironmentVariable;
-    private readonly Lock _gate = new();
-    private (bool Value, DateTimeOffset At)? _motion;
-    private (bool Value, DateTimeOffset At)? _contrast;
+    private readonly IProcessRunner _runner;
+    private readonly Func<string, string?> _environment;
+    private readonly CachedSetting _motion;
+    private readonly CachedSetting _contrast;
 
-    public bool PrefersReducedMotion => Cached(ref _motion, ReadReducedMotion);
+    /// <param name="background">Runs a refresh off the caller's thread; defaults to the thread pool.</param>
+    public LinuxSystemPreferences(IProcessRunner? runner = null, TimeProvider? time = null, Func<string, string?>? environment = null, Action<Action>? background = null)
+    {
+        _runner = runner ?? new ProcessRunner();
+        _environment = environment ?? Environment.GetEnvironmentVariable;
+        var clock = time ?? TimeProvider.System;
+        var run = background ?? (work => Task.Run(work));
+        _motion = new CachedSetting(ReadReducedMotion, clock, run);
+        _contrast = new CachedSetting(ReadHighContrast, clock, run);
+    }
+
+    public bool PrefersReducedMotion => _motion.Get();
 
     /// <summary>GNOME's Accessibility → High Contrast. KDE has no single setting to read.</summary>
-    public bool PrefersHighContrast => Cached(ref _contrast, ReadHighContrast);
+    public bool PrefersHighContrast => _contrast.Get();
 
-    private bool Cached(ref (bool Value, DateTimeOffset At)? slot, Func<bool> read)
+    private sealed class CachedSetting(Func<bool> read, TimeProvider time, Action<Action> background)
     {
-        lock (_gate)
+        private readonly Lock _gate = new();
+        private (bool Value, DateTimeOffset At)? _cached;
+        private Task? _firstRead;
+        private bool _refreshing;
+
+        public bool Get()
         {
-            if (slot is { } cached && _time.GetUtcNow() - cached.At < CacheFor)
+            TaskCompletionSource? reading = null;
+            Task? first;
+            lock (_gate)
             {
-                return cached.Value;
+                if (_cached is { } cached)
+                {
+                    if (time.GetUtcNow() - cached.At >= CacheFor && !_refreshing)
+                    {
+                        _refreshing = true;
+                        background(Refresh);
+                    }
+
+                    return cached.Value;
+                }
+
+                if (_firstRead is null)
+                {
+                    reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    _firstRead = reading.Task;
+                }
+
+                first = _firstRead;
+            }
+
+            if (reading is null)
+            {
+                // Another caller is reading right now (usually the start-up warm-up): one process, not two.
+                first.Wait();
+                lock (_gate)
+                {
+                    return _cached?.Value ?? false;
+                }
+            }
+
+            try
+            {
+                return Store(read());
+            }
+            catch
+            {
+                // Let the next caller try again rather than inherit a read that never produced a value.
+                lock (_gate)
+                {
+                    _firstRead = null;
+                }
+
+                throw;
+            }
+            finally
+            {
+                reading.SetResult();
             }
         }
 
-        var value = read();
-        lock (_gate)
+        private void Refresh()
         {
-            slot = (value, _time.GetUtcNow());
+            try
+            {
+                Store(read());
+            }
+            finally
+            {
+                lock (_gate)
+                {
+                    _refreshing = false;
+                }
+            }
         }
 
-        return value;
+        private bool Store(bool value)
+        {
+            lock (_gate)
+            {
+                _cached = (value, time.GetUtcNow());
+            }
+
+            return value;
+        }
     }
 
     private bool ReadHighContrast()

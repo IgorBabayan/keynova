@@ -100,10 +100,12 @@ public sealed class WindowsCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.GlobalHotkeys, "Global shortcuts", CapabilityStatus.Available, "RegisterHotKey; keyboard hook for Win shortcuts"),
         new(CapabilityIds.CursorMonitor, "Open on the cursor's monitor", CapabilityStatus.Available),
         new(CapabilityIds.WindowActivation, "Activate running applications", CapabilityStatus.Available),
+        new(CapabilityIds.WindowSwitcher, "Switch between open windows", CapabilityStatus.Available, "Windows a taskbar shows; not windows of apps running as administrator"),
         new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.Available, "Per-user Run key; respects Task Manager's startup setting"),
         new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Available, "Notification area"),
         new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, "ShellExecute"),
         new(CapabilityIds.Power, "Lock, sleep, restart and shut down", CapabilityStatus.Available, "Apps are never force-closed"),
+        new(CapabilityIds.Processes, "Quit and force quit apps", CapabilityStatus.Available, "Quit closes the app's windows; not apps running as administrator"),
         new(CapabilityIds.ClipboardHistory, "Clipboard history", CapabilityStatus.Available, "Text only; skips content password managers mark as private"),
         new(CapabilityIds.Paste, "Paste into the previous app", CapabilityStatus.Available, "Ctrl+V once the app is back in front; not into apps running as administrator"),
     ];
@@ -121,6 +123,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IWindowPlacementService, WindowsWindowPlacementService>();
         services.AddSingleton<ISystemPreferences, WindowsSystemPreferences>();
         services.AddSingleton<IWindowActivationService, WindowsWindowActivationService>();
+        services.AddSingleton<IWindowSwitcherService, WindowsWindowSwitcherService>();
+        services.AddSingleton<IProcessService, WindowsProcessService>();
         services.AddSingleton<IStartupRegistry, WindowsStartupRegistry>();
         services.AddSingleton<IAutoStartService>(sp => new WindowsAutoStartService(
             sp.GetRequiredService<IStartupRegistry>(),
@@ -129,6 +133,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISystemPowerService, WindowsPowerService>();
         services.AddSingleton<IClipboardMonitor, WindowsClipboardMonitor>();
         services.AddSingleton<IPasteService, WindowsPasteService>();
+        services.AddSingleton<ISecretStore, WindowsSecretStore>();
         services.AddSingleton<ISystemInfoService, WindowsSystemInfoService>();
         services.AddSingleton<IPlatformCapabilityService, WindowsCapabilityService>();
         return services;

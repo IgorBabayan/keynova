@@ -7,4 +7,8 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Loaded the first time the emoji picker is used, never at startup. -->
+    <EmbeddedResource Include="Data\emoji.tsv" LogicalName="Keynova.Emoji.tsv" />
+  </ItemGroup>
 </Project>

@@ -70,6 +70,8 @@ public sealed class IconCenteringUiTests
     [DataRow("lock")]
     [DataRow("folder")]
     [DataRow("info")]
+    [DataRow("sparkle")]
+    [DataRow("stop")]
     public void Icons_AreCentredInTheirTiles(string iconKey) => HeadlessSetup.Run(() =>
     {
         var (x, y) = Offset(iconKey);

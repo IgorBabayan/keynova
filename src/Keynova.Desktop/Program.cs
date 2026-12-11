@@ -158,28 +158,78 @@ internal static class Program
             }
 
             RegisterGlobalExceptionHandlers();
-            using var host = BuildHost(args, paths, instance);
-            host.Start();
-            var services = host.Services;
-            LogCapabilities(services);
 
-            // Storage and discovery run on the thread pool while Avalonia initialises. Task.Run matters: opening
-            // SQLite is largely synchronous and must not hold up the startup thread.
-            _ = Task.Run(() => StartIndexingAsync(services.GetRequiredService<Keynova.Infrastructure.Storage.KeynovaDatabase>(), services.GetRequiredService<ApplicationCatalog>()));
-
-            App.Services = services;
+            // The host and Avalonia's platform start-up don't depend on each other: the host is built and started on
+            // a worker thread while Avalonia starts here. App waits for it when the framework is ready, the first
+            // moment it needs services. (Dispatcher.UIThread was created on this thread just above.)
+            var hostStarting = Task.Run(() => StartHost(args, paths, instance, started));
+            App.ServicesStarting = ServicesOf(hostStarting);
             App.InitialRequest = request;
-            Log.Information("Host ready in {Elapsed:F0} ms", System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
+            try
+            {
+                BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
+            }
+            finally
+            {
+                StopHost(hostStarting);
+            }
 
-            Log.Information("Shutting down");
-            host.StopAsync(TimeSpan.FromSeconds(3)).GetAwaiter().GetResult();
             return ExitOk;
         }
         finally
         {
             // Stop accepting requests and release the lock before the process exits.
             instance.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+    }
+
+    private static IHost StartHost(string[] args, AppPaths paths, SingleInstanceService instance, long started)
+    {
+        var host = BuildHost(args, paths, instance);
+        try
+        {
+            host.Start();
+        }
+        catch
+        {
+            host.Dispose();
+            throw;
+        }
+
+        var services = host.Services;
+        LogCapabilities(services);
+
+        // Storage and discovery run on the thread pool while Avalonia initialises. Task.Run matters: opening
+        // SQLite is largely synchronous.
+        _ = Task.Run(() => StartIndexingAsync(services.GetRequiredService<Keynova.Infrastructure.Storage.KeynovaDatabase>(), services.GetRequiredService<ApplicationCatalog>()));
+
+        // The launcher reads these on the UI thread when it opens; on Linux each read starts a process.
+        _ = Task.Run(() => WarmSystemPreferences(services.GetRequiredService<ISystemPreferences>()));
+
+        Log.Information("Host ready in {Elapsed:F0} ms", System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        return host;
+    }
+
+    private static async Task<IServiceProvider> ServicesOf(Task<IHost> host) => (await host.ConfigureAwait(false)).Services;
+
+    /// <summary>Stops and disposes the host once Avalonia has exited (or failed); a host that never started has nothing to stop.</summary>
+    private static void StopHost(Task<IHost> hostStarting)
+    {
+        IHost host;
+        try
+        {
+            host = hostStarting.GetAwaiter().GetResult();
+        }
+        catch (Exception)
+        {
+            // Nothing to stop. App rethrew the same failure when it waited for the services, and Main logs it.
+            return;
+        }
+
+        using (host)
+        {
+            Log.Information("Shutting down");
+            host.StopAsync(TimeSpan.FromSeconds(3)).GetAwaiter().GetResult();
         }
     }
 
@@ -211,6 +261,19 @@ internal static class Program
         }
 
         await discovery.ConfigureAwait(false);
+    }
+
+    private static void WarmSystemPreferences(ISystemPreferences preferences)
+    {
+        try
+        {
+            _ = preferences.PrefersReducedMotion;
+            _ = preferences.PrefersHighContrast;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not read the system's motion and contrast preferences");
+        }
     }
 
     private static void LogCapabilities(IServiceProvider services)

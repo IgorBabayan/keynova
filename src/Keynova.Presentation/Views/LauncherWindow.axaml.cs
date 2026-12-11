@@ -1,8 +1,11 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Keynova.Domain.Text;
 using Keynova.Presentation.Controls;
 using Keynova.Presentation.ViewModels;
 
@@ -26,6 +29,9 @@ public partial class LauncherWindow : Window
     }
 
     private readonly SlidingSelection? _resultsSelection;
+
+    /// <summary>Scroll the detail page to the end as its text grows (the user hasn't scrolled away).</summary>
+    private bool _followDetail;
     private readonly SlidingSelection? _actionsSelection;
 
     /// <summary>The highlight behind the results (for tests).</summary>
@@ -75,6 +81,27 @@ public partial class LauncherWindow : Window
             }
         };
         viewModel.FocusRequested += (_, _) => FocusActiveInput();
+
+        // While an answer arrives, keep its end in view unless the user scrolled up to read.
+        DetailScroll.ScrollChanged += (_, e) =>
+        {
+            if (e.OffsetDelta.Y != 0)
+            {
+                _followDetail = DetailScroll.Offset.Y + DetailScroll.Viewport.Height >= DetailScroll.Extent.Height - 24;
+            }
+        };
+        viewModel.Detail.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DetailViewModel.IsStreaming) && viewModel.Detail.IsStreaming)
+            {
+                _followDetail = true;
+                DetailScroll.Offset = default;
+            }
+            else if (e.PropertyName == nameof(DetailViewModel.Text) && _followDetail && viewModel.Detail.IsStreaming)
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => DetailScroll.ScrollToEnd(), Avalonia.Threading.DispatcherPriority.Loaded);
+            }
+        };
         viewModel.Recorder.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ShortcutRecorderViewModel.IsOpen))
@@ -87,6 +114,7 @@ public partial class LauncherWindow : Window
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnPreviewKeyUp, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
+        SearchBox.PastingFromClipboard += OnSearchPasting;
         ResultsList.AddHandler(PointerReleasedEvent, OnResultPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         ActionList.AddHandler(PointerReleasedEvent, OnActionPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         Deactivated += (_, _) => (DataContext as LauncherViewModel)?.OnDeactivated();
@@ -383,6 +411,87 @@ public partial class LauncherWindow : Window
         if (ViewModel?.Recorder.IsOpen == true || ViewModel?.Confirmation.IsOpen == true)
         {
             e.Handled = true;
+            return;
+        }
+
+        if (ReferenceEquals(e.Source, SearchBox) && ViewModel is { IsInList: false } && TryInsertGrouped(e.Text))
+        {
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Number format for digit grouping in the search box (for tests); the current culture's when null.</summary>
+    internal NumberFormatInfo? GroupingFormat { get; set; }
+
+    /// <summary>
+    /// Inserts typed or pasted text into the search box with the digits of numbers grouped ("1 234 567"). False,
+    /// leaving the edit to the text box, when grouping changes nothing — the usual case — so ordinary typing keeps
+    /// its native undo and costs one quick scan. Grouped edits set the text once, so the query is searched once.
+    /// </summary>
+    private bool TryInsertGrouped(string? input)
+    {
+        if (string.IsNullOrEmpty(input) || SearchBox.IsReadOnly)
+        {
+            return false;
+        }
+
+        // A single-line box keeps the first line of what is pasted, as the text box itself does.
+        var lineEnd = input.AsSpan().IndexOfAny("\r\n\u0085\u2028\u2029");
+        if (lineEnd >= 0)
+        {
+            input = input[..lineEnd];
+            if (input.Length == 0)
+            {
+                return false;
+            }
+        }
+
+        var text = SearchBox.Text ?? string.Empty;
+        var start = Math.Clamp(Math.Min(SearchBox.SelectionStart, SearchBox.SelectionEnd), 0, text.Length);
+        var end = Math.Clamp(Math.Max(SearchBox.SelectionStart, SearchBox.SelectionEnd), start, text.Length);
+        if (start == end)
+        {
+            start = end = Math.Clamp(SearchBox.CaretIndex, 0, text.Length);
+        }
+
+        var edited = string.Concat(text.AsSpan(0, start), input, text.AsSpan(end));
+        if (!NumberGrouping.TryGroup(edited, start + input.Length, GroupingFormat ?? NumberFormatInfo.CurrentInfo, out var grouped, out var caret))
+        {
+            return false;
+        }
+
+        SearchBox.Text = grouped;
+        SearchBox.ClearSelection();
+        SearchBox.CaretIndex = caret;
+        return true;
+    }
+
+    /// <summary>
+    /// Takes over pasting into the search box so a pasted number is grouped like a typed one; anything else is
+    /// handed back to the text box as text input, which inserts it as a normal paste would.
+    /// </summary>
+    private async void OnSearchPasting(object? sender, RoutedEventArgs e)
+    {
+        if (e is not PastingFromClipboardEventArgs { Clipboard: { } clipboard } || ViewModel is not { IsInList: false })
+        {
+            return;
+        }
+
+        e.Handled = true;
+        string? text;
+        try
+        {
+            text = await clipboard.TryGetTextAsync();
+        }
+        catch (Exception)
+        {
+            // The clipboard can be busy or hold no text; pasting then does nothing, as in the text box.
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(text))
+        {
+            SearchBox.RaiseEvent(new TextInputEventArgs { RoutedEvent = TextInputEvent, Text = text });
         }
     }
 

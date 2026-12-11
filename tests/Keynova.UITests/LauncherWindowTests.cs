@@ -38,6 +38,45 @@ public sealed class LauncherWindowTests
     });
 
     [TestMethod]
+    public void DesktopFileComments_AreShownUnderTheName_WithinTheRowHeight() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(index: false);
+        ui.Discovery.Apps =
+        [
+            .. Keynova.Tests.Shared.TestApps.Sample,
+            new Keynova.Domain.Applications.AppEntry
+            {
+                Id = "xdg:org.gnome.Nautilus.desktop",
+                DisplayName = "Files",
+                LaunchTarget = "/usr/share/applications/org.gnome.Nautilus.desktop",
+                Description = "Access and organize files",
+                Source = Keynova.Domain.Applications.ApplicationSource.DesktopEntry,
+            },
+        ];
+        ui.Catalog.RefreshAsync().GetAwaiter().GetResult();
+        LauncherUi.Pump();
+
+        ui.Type("files");
+
+        var container = ui.Window.ResultsList.GetRealizedContainers().First(c => c.DataContext is ResultRow { Title: "Files" });
+        var row = container.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("result-row"));
+        var caption = container.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("caption"));
+        var title = container.GetVisualDescendants().OfType<Control>().First(t => t.Classes.Contains("title"));
+        Assert.IsTrue(caption.IsEffectivelyVisible);
+        Assert.AreEqual("Access and organize files", caption.Text);
+        Assert.AreEqual(44, row.Bounds.Height, "the row keeps its fixed height");
+        var captionTop = caption.TranslatePoint(default, row)!.Value.Y;
+        var titleTop = title.TranslatePoint(default, row)!.Value.Y;
+        Assert.IsTrue(captionTop > titleTop, "the caption is under the name");
+        Assert.IsTrue(captionTop + caption.Bounds.Height <= row.Bounds.Height, "the caption fits inside the row");
+
+        ui.ViewModel.Query = "vsc";
+        LauncherUi.Pump();
+        var other = ui.Window.ResultsList.GetRealizedContainers().First(c => c.DataContext is ResultRow { Title: "Visual Studio Code" });
+        Assert.IsFalse(other.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("caption")).IsEffectivelyVisible);
+    });
+
+    [TestMethod]
     public void ArrowKeys_MoveTheSelection() => HeadlessSetup.Run(() =>
     {
         using var ui = new LauncherUi();

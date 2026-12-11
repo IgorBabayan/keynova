@@ -258,6 +258,9 @@ public sealed class ProcessRunner : IProcessRunner
         using var process = Process.Start(startInfo);
     }
 
+    /// <summary>How long to wait, after the program has exited, for the last of its output.</summary>
+    private static readonly TimeSpan OutputGrace = TimeSpan.FromMilliseconds(250);
+
     public (int ExitCode, string Output) Run(string program, IReadOnlyList<string> arguments, TimeSpan timeout)
     {
         var startInfo = new ProcessStartInfo(program)
@@ -271,14 +274,19 @@ public sealed class ProcessRunner : IProcessRunner
             startInfo.ArgumentList.Add(argument);
         }
 
+        var deadline = Stopwatch.GetTimestamp() + (long)(timeout.TotalSeconds * Stopwatch.Frequency);
         using var process = Process.Start(startInfo) ?? throw new InvalidOperationException($"{program} did not start.");
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
+
+        // Both pipes are drained on threads of their own, never the thread pool: callers block here, and at
+        // start-up many pool threads can be blocked on the same call (icon preload), so a read that needed a pool
+        // thread to finish would stall them all until the pool grew.
+        var output = PipeDrain.Start(process.StandardOutput);
+        var error = PipeDrain.Start(process.StandardError);
         if (!process.WaitForExit(timeout))
         {
             try
             {
-                process.Kill();
+                process.Kill(entireProcessTree: true);
             }
             catch (InvalidOperationException)
             {
@@ -287,6 +295,63 @@ public sealed class ProcessRunner : IProcessRunner
             return (-1, "Timed out.");
         }
 
-        return (process.ExitCode, (output.Result + error.Result).Trim());
+        // A program can exit leaving a background child that holds its pipes open; take what was written.
+        var grace = TimeSpan.FromTicks(Math.Clamp(
+            (long)((deadline - Stopwatch.GetTimestamp()) * (double)TimeSpan.TicksPerSecond / Stopwatch.Frequency),
+            0,
+            OutputGrace.Ticks));
+        var text = output.Take(grace) + error.Take(grace);
+        return (process.ExitCode, text.Trim());
+    }
+
+    /// <summary>Reads a pipe to its end on a dedicated background thread, keeping what has arrived so far.</summary>
+    private sealed class PipeDrain
+    {
+        private readonly StreamReader _reader;
+        private readonly System.Text.StringBuilder _text = new();
+        private readonly ManualResetEventSlim _done = new();
+
+        private PipeDrain(StreamReader reader) => _reader = reader;
+
+        public static PipeDrain Start(StreamReader reader)
+        {
+            var drain = new PipeDrain(reader);
+            new Thread(drain.Read) { IsBackground = true, Name = "Keynova process output" }.Start();
+            return drain;
+        }
+
+        /// <summary>The output once the pipe has closed, or after <paramref name="wait"/> whatever has arrived.</summary>
+        public string Take(TimeSpan wait)
+        {
+            _done.Wait(wait);
+            lock (_text)
+            {
+                return _text.ToString();
+            }
+        }
+
+        private void Read()
+        {
+            var buffer = new char[1024];
+            try
+            {
+                int read;
+                while ((read = _reader.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    lock (_text)
+                    {
+                        _text.Append(buffer, 0, read);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            {
+                // The process was disposed or killed: whatever arrived is all there is.
+            }
+            finally
+            {
+                _done.Set();
+            }
+        }
     }
 }

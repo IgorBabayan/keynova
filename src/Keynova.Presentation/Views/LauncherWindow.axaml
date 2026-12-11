@@ -86,14 +86,21 @@
                     <Grid Classes="row-content" ColumnDefinitions="Auto,*,Auto">
                       <Panel Classes="result-icon" AutomationProperties.AccessibilityView="Raw">
                         <Image Source="{Binding Icon}" IsVisible="{Binding HasIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
-                        <Border Classes="glyph-tile" IsVisible="{Binding !HasIcon}">
+                        <Border Classes="glyph-tile swatch-tile" IsVisible="{Binding HasSwatch}">
+                          <Border Classes="swatch" Background="{Binding SwatchBrush}" />
+                        </Border>
+                        <Border Classes="glyph-tile" IsVisible="{Binding ShowsGlyph}">
                           <c:IconPath Classes="icon" Classes.accent="{Binding IsCommand}" Width="15" Height="15"
                                 Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
                         </Border>
                       </Panel>
-                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,12,0" VerticalAlignment="Center" ClipToBounds="True">
-                        <c:HighlightedTextBlock Classes="title" SourceText="{Binding Title}" Highlights="{Binding Highlights}" />
-                        <TextBlock Classes="subtitle" Text="{Binding Subtitle}" IsVisible="{Binding HasSubtitle}" />
+                      <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center" ClipToBounds="True">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <c:HighlightedTextBlock Classes="title" SourceText="{Binding Title}" Highlights="{Binding Highlights}" />
+                          <TextBlock Classes="subtitle" Text="{Binding Subtitle}" IsVisible="{Binding HasSubtitle}" />
+                        </StackPanel>
+                        <!-- Under the name: a Linux application's Comment. The row keeps its fixed height. -->
+                        <TextBlock Classes="caption" Text="{Binding Caption}" IsVisible="{Binding HasCaption}" />
                       </StackPanel>
                       <Border Grid.Column="2" Classes="accessory" Classes.shortcut="{Binding AccessoryIsShortcut}">
                         <TextBlock Text="{Binding Accessory}" />
@@ -123,9 +130,10 @@
                 AutomationProperties.Name="{Binding Detail.Title}">
           <Grid RowDefinitions="Auto,*" ColumnDefinitions="*,Auto">
             <TextBlock Grid.ColumnSpan="2" Classes="page-title" Text="{Binding Detail.Title}" />
-            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="DetailScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
               <StackPanel Margin="20,0,20,16" Spacing="8">
                 <TextBlock Classes="state-detail" Text="Loading…" IsVisible="{Binding Detail.IsLoading}" />
+                <TextBlock x:Name="DetailWriting" Classes="state-detail" Text="Writing…" IsVisible="{Binding Detail.IsStreaming}" />
                 <TextBlock Classes="page-error" Text="{Binding Detail.Error}" IsVisible="{Binding Detail.HasError}" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Assertive" />
                 <SelectableTextBlock x:Name="DetailText" Classes="page-text" Classes.mono="{Binding Detail.Monospace}"

@@ -104,7 +104,9 @@ internal sealed class LauncherUi : IDisposable
                 ? new InlineResultService(
                 [
                     new Keynova.Extensions.BuiltIn.CalculatorProvider(Clipboard, System.Globalization.NumberFormatInfo.InvariantInfo),
+                    new Keynova.Extensions.BuiltIn.SearchShortcutProvider(Shell, Clipboard, Settings, AiAnswers()),
                     new Keynova.Extensions.BuiltIn.WebSearchProvider(Shell, Settings),
+                    new Keynova.Extensions.BuiltIn.ColorProvider(Clipboard),
                 ], Settings)
                 : null,
             updates: updates);
@@ -127,6 +129,13 @@ internal sealed class LauncherUi : IDisposable
     public FakePower Power { get; } = new(PowerAction.Restart);
 
     public FakeShell Shell { get; } = new();
+
+    public FakeAiClient AiClient { get; } = new();
+
+    private Keynova.Extensions.BuiltIn.AiAnswers AiAnswers() => new(
+        new Keynova.Application.Ai.AiService(Settings, new Keynova.Application.Ai.ApiKeyResolver(Settings, new FakeSecretStore(), new FakeKeyCommandRunner(), new FakeKeePassXC()), AiClient),
+        Clipboard,
+        new FakeSettingsWindow());
 
     public FakeClipboard Clipboard { get; } = new();
 

@@ -121,13 +121,15 @@ internal static class TestOpeners
 
 internal sealed class FakeClipboard : IClipboardService
 {
-    public string? Text { get; private set; }
+    public string? Text { get; set; }
 
     public Task SetTextAsync(string text, CancellationToken cancellationToken)
     {
         Text = text;
         return Task.CompletedTask;
     }
+
+    public Task<string?> GetTextAsync(CancellationToken cancellationToken) => Task.FromResult(Text);
 }
 
 internal sealed class FakeHotkeyService : IGlobalHotkeyService
@@ -425,5 +427,227 @@ internal sealed class FakeFormCommand(bool hidesLauncher = false) : IFormCommand
     {
         Submissions.Add(values);
         return Task.FromResult(Result);
+    }
+}
+
+internal sealed class FakeSecretStore(bool supported = true) : ISecretStore
+{
+    public Dictionary<string, string> Secrets { get; } = new(StringComparer.Ordinal);
+
+    public int Reads { get; private set; }
+
+    public Exception? Failure { get; set; }
+
+    public string Name => "Test Store";
+
+    public bool IsSupported => supported;
+
+    public Task<string?> GetAsync(string name, CancellationToken cancellationToken)
+    {
+        Reads++;
+        return Failure is { } failure ? Task.FromException<string?>(failure) : Task.FromResult(Secrets.GetValueOrDefault(name));
+    }
+
+    public Task SetAsync(string name, string secret, CancellationToken cancellationToken)
+    {
+        if (Failure is { } failure)
+        {
+            return Task.FromException(failure);
+        }
+
+        Secrets[name] = secret;
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> DeleteAsync(string name, CancellationToken cancellationToken) => Task.FromResult(Secrets.Remove(name));
+}
+
+internal sealed class FakeKeyCommandRunner : Keynova.Application.Ai.IKeyCommandRunner
+{
+    public List<Keynova.Application.Ai.CommandLine> Runs { get; } = [];
+
+    public Keynova.Application.Ai.CommandOutput Output { get; set; } = new(0, "sk-from-command\n", string.Empty);
+
+    public Exception? Failure { get; set; }
+
+    public Task<Keynova.Application.Ai.CommandOutput> RunAsync(Keynova.Application.Ai.CommandLine command, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        Runs.Add(command);
+        return Failure is { } failure ? Task.FromException<Keynova.Application.Ai.CommandOutput>(failure) : Task.FromResult(Output);
+    }
+}
+
+internal sealed class FakeKeePassXC : Keynova.Application.Ai.IKeePassXCClient
+{
+    public Dictionary<string, string> Passwords { get; } = new(StringComparer.Ordinal);
+
+    public List<string> Requests { get; } = [];
+
+    public Exception? Failure { get; set; }
+
+    public KeePassXCAssociation Association { get; set; } = new() { Id = "Keynova laptop", Key = "aWRlbnRpdHk=" };
+
+    public Task<KeePassXCAssociation> AssociateAsync(CancellationToken cancellationToken) =>
+        Failure is { } failure ? Task.FromException<KeePassXCAssociation>(failure) : Task.FromResult(Association);
+
+    public Task<string?> GetPasswordAsync(string url, KeePassXCAssociation association, CancellationToken cancellationToken)
+    {
+        Requests.Add(url);
+        return Failure is { } failure ? Task.FromException<string?>(failure) : Task.FromResult(Passwords.GetValueOrDefault(url));
+    }
+}
+
+/// <summary>Answers with the pieces given, or fails after them; records what was asked and with which key.</summary>
+internal sealed class FakeAiClient : Keynova.Application.Ai.IAiClient
+{
+    public List<(Keynova.Application.Ai.AiRequest Request, string Key)> Requests { get; } = [];
+
+    public IReadOnlyList<string> Pieces { get; set; } = ["Hello", ", ", "world."];
+
+    public Exception? FailAfterPieces { get; set; }
+
+    /// <summary>When set, the stream waits on it after the pieces (to test stopping).</summary>
+    public TaskCompletionSource? Hold { get; set; }
+
+    public async IAsyncEnumerable<string> StreamAsync(
+        Keynova.Application.Ai.AiRequest request,
+        string apiKey,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        Requests.Add((request, apiKey));
+        foreach (var piece in Pieces)
+        {
+            await Task.Yield();
+            yield return piece;
+        }
+
+        if (Hold is { } hold)
+        {
+            await hold.Task.WaitAsync(cancellationToken);
+        }
+
+        if (FailAfterPieces is { } failure)
+        {
+            throw failure;
+        }
+    }
+}
+
+/// <summary>A clock tests move by hand; its timers fire when <see cref="Advance"/> passes their time.</summary>
+internal sealed class ManualTimeProvider(DateTimeOffset start, TimeZoneInfo? zone = null) : TimeProvider
+{
+    private readonly List<ManualTimer> _timers = [];
+    private DateTimeOffset _now = start;
+
+    public override TimeZoneInfo LocalTimeZone => zone ?? TimeZoneInfo.Utc;
+
+    public int ActiveTimers
+    {
+        get
+        {
+            lock (_timers)
+            {
+                return _timers.Count(t => t.Due is not null);
+            }
+        }
+    }
+
+    public override DateTimeOffset GetUtcNow()
+    {
+        lock (_timers)
+        {
+            return _now;
+        }
+    }
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = new ManualTimer(this, callback, state);
+        timer.Change(dueTime, period);
+        return timer;
+    }
+
+    /// <summary>Moves the clock, firing each timer due on the way at its time.</summary>
+    public void Advance(TimeSpan by)
+    {
+        var target = GetUtcNow() + by;
+        while (true)
+        {
+            ManualTimer? next;
+            lock (_timers)
+            {
+                next = _timers.Where(t => t.Due is { } due && due <= target).OrderBy(t => t.Due).FirstOrDefault();
+                if (next is null)
+                {
+                    _now = target;
+                    return;
+                }
+
+                _now = next.Due!.Value;
+                next.Due = null;
+            }
+
+            next.Fire();
+        }
+    }
+
+    private sealed class ManualTimer(ManualTimeProvider owner, TimerCallback callback, object? state) : ITimer
+    {
+        public DateTimeOffset? Due { get; set; }
+
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            lock (owner._timers)
+            {
+                Due = dueTime == Timeout.InfiniteTimeSpan ? null : owner._now + (dueTime < TimeSpan.Zero ? TimeSpan.Zero : dueTime);
+                if (!owner._timers.Contains(this))
+                {
+                    owner._timers.Add(this);
+                }
+            }
+
+            return true;
+        }
+
+        public void Fire() => callback(state);
+
+        public void Dispose()
+        {
+            lock (owner._timers)
+            {
+                owner._timers.Remove(this);
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
+}
+
+/// <summary>Reminders kept in memory; counts saves.</summary>
+internal sealed class InMemoryReminderStore : Keynova.Application.Reminders.IReminderStore
+{
+    public List<Keynova.Application.Reminders.Reminder> Saved { get; set; } = [];
+
+    public int Saves { get; private set; }
+
+    public Exception? FailSave { get; set; }
+
+    public Task<IReadOnlyList<Keynova.Application.Reminders.Reminder>> LoadAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Keynova.Application.Reminders.Reminder>>(Saved.ToArray());
+
+    public Task SaveAsync(IReadOnlyList<Keynova.Application.Reminders.Reminder> reminders, CancellationToken cancellationToken)
+    {
+        Saves++;
+        if (FailSave is { } failure)
+        {
+            throw failure;
+        }
+
+        Saved = reminders.ToList();
+        return Task.CompletedTask;
     }
 }
