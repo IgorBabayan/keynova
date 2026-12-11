@@ -71,9 +71,17 @@ public static class ExpressionEvaluator
         }
     }
 
-    /// <summary>Up to 10 decimals without trailing zeros, invariant culture: 0.1 + 0.2 shows as 0.3.</summary>
-    public static string Format(double value)
+    /// <summary>
+    /// Up to 10 decimals without trailing zeros, with the current culture's separators and digit grouping:
+    /// 0.1 + 0.2 shows as 0.3 and 1000 * 1000 as 1,000,000 (1.000.000 in German, and so on).
+    /// </summary>
+    public static string Format(double value) => Format(value, NumberFormatInfo.CurrentInfo);
+
+    /// <param name="format">Supplies the decimal and group separators.</param>
+    /// <param name="grouped">False leaves out group separators, e.g. for copying the answer somewhere else.</param>
+    public static string Format(double value, NumberFormatInfo format, bool grouped = true)
     {
+        ArgumentNullException.ThrowIfNull(format);
         if (value == 0)
         {
             return "0";
@@ -82,10 +90,10 @@ public static class ExpressionEvaluator
         var magnitude = Math.Abs(value);
         if (magnitude >= 1e15 || magnitude < 1e-10)
         {
-            return value.ToString("0.##########E+0", CultureInfo.InvariantCulture);
+            return value.ToString("0.##########E+0", format);
         }
 
-        return Math.Round(value, 10).ToString("0.##########", CultureInfo.InvariantCulture);
+        return Math.Round(value, 10).ToString(grouped ? "#,0.##########" : "0.##########", format);
     }
 
     private readonly record struct Operand(double Value, bool IsPercent = false);
@@ -330,8 +338,13 @@ public static class ExpressionEvaluator
     }
 }
 
-/// <summary>Shows the answer to a calculation above the other results.</summary>
-public sealed class CalculatorProvider(IClipboardService clipboard) : IInlineResultProvider
+/// <summary>
+/// Shows the answer to a calculation above the other results, grouped and punctuated the way the user's culture
+/// writes numbers (1,000,000.5 or 1.000.000,5). Copied answers leave out the group separators so they can be
+/// pasted into a calculation or another app again.
+/// </summary>
+/// <param name="format">Number format to display with; the current culture's when null.</param>
+public sealed class CalculatorProvider(IClipboardService clipboard, NumberFormatInfo? format = null) : IInlineResultProvider
 {
     public const string ProviderId = "keynova.calculator";
 
@@ -350,14 +363,16 @@ public sealed class CalculatorProvider(IClipboardService clipboard) : IInlineRes
             return [];
         }
 
-        var answer = ExpressionEvaluator.Format(value);
+        // Read per query: the user can change the regional format while Keynova runs.
+        var numbers = format ?? NumberFormatInfo.CurrentInfo;
+        var answer = ExpressionEvaluator.Format(value, numbers, grouped: false);
         var expression = query.Trim();
         return
         [
             new InlineResult(new ListItem
             {
                 Id = "calculator",
-                Title = answer,
+                Title = ExpressionEvaluator.Format(value, numbers),
                 Subtitle = "= " + expression,
                 IconKey = IconKey,
                 Accessory = Title,

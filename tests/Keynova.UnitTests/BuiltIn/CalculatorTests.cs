@@ -1,3 +1,4 @@
+using System.Globalization;
 using Keynova.Extensions.Abstractions;
 using Keynova.Extensions.BuiltIn;
 using Keynova.Tests.Shared;
@@ -74,19 +75,80 @@ public sealed class CalculatorTests
     [DataRow(4.0, "4")]
     [DataRow(-2.5, "-2.5")]
     [DataRow(1.0 / 3, "0.3333333333")]
-    [DataRow(123456789012.0, "123456789012")]
+    [DataRow(123456789012.0, "123,456,789,012")]
     [DataRow(1e20, "1E+20")]
     [DataRow(0.0, "0")]
     public void Answers_AreFormattedPlainly(double value, string expected)
     {
-        Assert.AreEqual(expected, ExpressionEvaluator.Format(value));
+        Assert.AreEqual(expected, ExpressionEvaluator.Format(value, English));
+    }
+
+    [TestMethod]
+    [DataRow(1000.0, "1,000")]
+    [DataRow(999.0, "999")]
+    [DataRow(1000000.0, "1,000,000")]
+    [DataRow(-1234567.5, "-1,234,567.5")]
+    [DataRow(1234.0625, "1,234.0625")]
+    [DataRow(999999999999999.0, "999,999,999,999,999")]
+    public void Answers_AreGroupedByThousands(double value, string expected)
+    {
+        Assert.AreEqual(expected, ExpressionEvaluator.Format(value, English));
+    }
+
+    [TestMethod]
+    [DataRow(1000000.0, "1.000.000")]
+    [DataRow(1234.5, "1.234,5")]
+    [DataRow(0.25, "0,25")]
+    public void Answers_UseTheCulturesSeparators(double value, string expected)
+    {
+        Assert.AreEqual(expected, ExpressionEvaluator.Format(value, German));
+    }
+
+    [TestMethod]
+    public void Answers_UseTheCurrentCultureByDefault()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("en-US") { NumberFormat = German };
+            Assert.AreEqual("1.000.000,5", ExpressionEvaluator.Format(1000000.5));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [TestMethod]
+    [DataRow(1000000.0, "1000000")]
+    [DataRow(1234.5, "1234,5")]
+    public void UngroupedAnswers_KeepOnlyTheDecimalSeparator(double value, string expected)
+    {
+        Assert.AreEqual(expected, ExpressionEvaluator.Format(value, German, grouped: false));
+    }
+
+    [TestMethod]
+    public void IndianGrouping_IsRespected()
+    {
+        var indian = (NumberFormatInfo)English.Clone();
+        indian.NumberGroupSizes = [3, 2];
+        Assert.AreEqual("1,00,00,000", ExpressionEvaluator.Format(10000000, indian));
+    }
+
+    [TestMethod]
+    public void CopiedAnswers_PasteBackIntoACalculation()
+    {
+        var copied = ExpressionEvaluator.Format(1234567.5, German, grouped: false);
+
+        Assert.IsTrue(ExpressionEvaluator.TryEvaluate(copied + " * 2", out var value));
+        Assert.AreEqual(2469135, value, 1e-9);
     }
 
     [TestMethod]
     public async Task Provider_ShowsTheAnswerFirstAndCopiesIt()
     {
         var clipboard = new FakeClipboard();
-        var provider = new CalculatorProvider(clipboard);
+        var provider = new CalculatorProvider(clipboard, English);
 
         var result = provider.GetResults("12 * 4.5").Single();
 
@@ -99,4 +161,45 @@ public sealed class CalculatorTests
         Assert.AreEqual("12 * 4.5 = 54", clipboard.Text);
         Assert.IsEmpty(provider.GetResults("chrome"));
     }
+
+    [TestMethod]
+    public async Task Provider_GroupsLargeAnswers_ButCopiesThemUngrouped()
+    {
+        var clipboard = new FakeClipboard();
+        var provider = new CalculatorProvider(clipboard, German);
+
+        var result = provider.GetResults("1000000 * 2,5").Single();
+
+        Assert.AreEqual("2.500.000", result.Item.Title);
+        Assert.AreEqual("= 1000000 * 2,5", result.Item.Subtitle);
+        await result.Item.Actions[0].Execute(CancellationToken.None);
+        Assert.AreEqual("2500000", clipboard.Text);
+        await result.Item.Actions[1].Execute(CancellationToken.None);
+        Assert.AreEqual("1000000 * 2,5 = 2500000", clipboard.Text);
+    }
+
+    [TestMethod]
+    public void PlainNumbers_StillShowNoCalculatorResult()
+    {
+        var provider = new CalculatorProvider(new FakeClipboard(), English);
+
+        Assert.IsEmpty(provider.GetResults("1000000"));
+    }
+
+    // Built by hand so the expectations don't depend on the ICU version of the machine running the tests.
+    private static NumberFormatInfo English { get; } = NumberFormatInfo.ReadOnly(new NumberFormatInfo
+    {
+        NumberDecimalSeparator = ".",
+        NumberGroupSeparator = ",",
+        NumberGroupSizes = [3],
+        NegativeSign = "-",
+    });
+
+    private static NumberFormatInfo German { get; } = NumberFormatInfo.ReadOnly(new NumberFormatInfo
+    {
+        NumberDecimalSeparator = ",",
+        NumberGroupSeparator = ".",
+        NumberGroupSizes = [3],
+        NegativeSign = "-",
+    });
 }

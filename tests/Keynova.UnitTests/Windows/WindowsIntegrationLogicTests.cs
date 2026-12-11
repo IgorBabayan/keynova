@@ -88,6 +88,7 @@ public sealed class WindowsIntegrationLogicTests
         var capabilities = new WindowsCapabilityService().GetCapabilities().ToDictionary(c => c.Id);
 
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.GlobalHotkeys].Status);
+        StringAssert.Contains(capabilities[CapabilityIds.GlobalHotkeys].Detail, "keyboard hook for Win shortcuts");
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.Elevation].Status);
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.StoreApplications].Status);
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.Paste].Status);

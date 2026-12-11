@@ -67,7 +67,9 @@ public sealed record HotkeyRegistration(string Id, Shortcut Shortcut, HotkeyRegi
     public bool IsRegistered => Status == HotkeyRegistrationStatus.Registered;
 }
 
-/// <summary>System-wide shortcuts. Only the registered combinations are observed; no other input is read.</summary>
+/// <summary>
+/// System-wide shortcuts. Only the registered combinations are acted on; no other input is recorded or kept.
+/// </summary>
 public interface IGlobalHotkeyService : IDisposable
 {
     bool IsSupported { get; }
@@ -76,6 +78,14 @@ public interface IGlobalHotkeyService : IDisposable
     HotkeyRegistration Register(string id, Shortcut shortcut, Action callback);
 
     bool Unregister(string id);
+
+    /// <summary>
+    /// While a shortcut is being recorded, takes combinations the system would otherwise handle itself before
+    /// the window sees them (Win+Space switches the keyboard layout on Windows) and reports them to
+    /// <paramref name="onPressed"/> on a background thread. Dispose the result to stop. Null where the window
+    /// already receives every combination.
+    /// </summary>
+    IDisposable? CaptureSystemShortcuts(Action<Shortcut> onPressed) => null;
 }
 
 /// <summary>Brings an already running application's window to the front.</summary>

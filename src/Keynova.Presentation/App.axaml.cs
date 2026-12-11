@@ -42,13 +42,18 @@ public partial class App : Avalonia.Application
                 launcher.Show();
             };
             appShortcuts.Start();
+
+            // Recording also takes combinations the system keeps for itself, such as Win+Space.
+            var capture = new SystemShortcutCapture(services.GetRequiredService<Keynova.Platform.Abstractions.IGlobalHotkeyService>(), services.GetRequiredService<IUiDispatcher>());
             viewModel.Recorder.Started += (_, _) =>
             {
                 hotkeys.Suspend();
                 appShortcuts.Suspend();
+                capture.Begin(shortcut => viewModel.Recorder.Record(shortcut.Modifiers, shortcut.Key));
             };
             viewModel.Recorder.Ended += (_, _) =>
             {
+                capture.End();
                 hotkeys.Resume();
                 appShortcuts.Resume();
             };
@@ -61,9 +66,11 @@ public partial class App : Avalonia.Application
                 {
                     hotkeys.Suspend();
                     appShortcuts.Suspend();
+                    capture.Begin(shortcut => _ = settingsViewModel.ActiveRecorder?.RecordAsync(shortcut.Modifiers, shortcut.Key));
                 };
                 settingsViewModel.RecordingEnded += (_, _) =>
                 {
+                    capture.End();
                     hotkeys.Resume();
                     appShortcuts.Resume();
                 };
@@ -85,6 +92,7 @@ public partial class App : Avalonia.Application
             desktop.ShutdownRequested += (_, _) =>
             {
                 services.GetRequiredService<TrayController>().Dispose();
+                capture.Dispose();
                 appShortcuts.Dispose();
                 hotkeys.Dispose();
                 launcher.Dispose();
