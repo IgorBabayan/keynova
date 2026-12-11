@@ -76,6 +76,36 @@ public sealed class AiClientTests
     }
 
     [TestMethod]
+    public void FollowUps_SendTheEarlierExchangesAsMessages()
+    {
+        AiTurn[] history = [new("Why is the sky blue?", "Rayleigh scattering."), new("And sunsets?", "Longer path, more red.")];
+
+        using var openAI = AiClient.OpenAIRequest(OpenAIQuestion with { Prompt = "Is it the same on Mars?", History = history }, "sk-test");
+        using var anthropic = AiClient.AnthropicRequest(AnthropicQuestion with { Prompt = "Is it the same on Mars?", History = history }, "sk-ant");
+
+        string[] expected = ["user:Why is the sky blue?", "assistant:Rayleigh scattering.", "user:And sunsets?", "assistant:Longer path, more red.", "user:Is it the same on Mars?"];
+        using var openAIBody = JsonDocument.Parse(openAI.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+        CollectionAssert.AreEqual(expected, Messages(openAIBody.RootElement.GetProperty("input")));
+        Assert.AreEqual("Be brief.", openAIBody.RootElement.GetProperty("instructions").GetString());
+        Assert.IsFalse(openAIBody.RootElement.GetProperty("store").GetBoolean(), "nothing is kept server-side for the conversation");
+
+        using var anthropicBody = JsonDocument.Parse(anthropic.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+        CollectionAssert.AreEqual(expected, Messages(anthropicBody.RootElement.GetProperty("messages")));
+    }
+
+    [TestMethod]
+    public void ANewQuestion_IsSentAsBefore()
+    {
+        using var openAI = AiClient.OpenAIRequest(OpenAIQuestion with { History = [] }, "sk-test");
+        using var body = JsonDocument.Parse(openAI.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+
+        Assert.AreEqual(JsonValueKind.String, body.RootElement.GetProperty("input").ValueKind);
+    }
+
+    private static string[] Messages(JsonElement array) =>
+        array.EnumerateArray().Select(m => m.GetProperty("role").GetString() + ":" + m.GetProperty("content").GetString()).ToArray();
+
+    [TestMethod]
     public async Task Anthropic_StreamsTheMessagesApiTextDeltas()
     {
         var handler = new ScriptedHandler(HttpStatusCode.OK, """

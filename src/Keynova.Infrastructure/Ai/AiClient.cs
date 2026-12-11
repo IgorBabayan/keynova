@@ -198,7 +198,24 @@ public sealed class AiClient : IAiClient, IDisposable
         {
             writer.WriteString("model", request.Model);
             writer.WriteString("instructions", request.Instructions);
-            writer.WriteString("input", request.Prompt);
+            if (request.Turns.Count == 0)
+            {
+                writer.WriteString("input", request.Prompt);
+            }
+            else
+            {
+                // Earlier exchanges as messages, then the new question (store is false: nothing is kept server-side).
+                writer.WriteStartArray("input");
+                foreach (var turn in request.Turns)
+                {
+                    Message(writer, "user", turn.Question);
+                    Message(writer, "assistant", turn.Answer);
+                }
+
+                Message(writer, "user", request.Prompt);
+                writer.WriteEndArray();
+            }
+
             writer.WriteNumber("max_output_tokens", MaxOutputTokens);
             writer.WriteBoolean("stream", true);
             writer.WriteBoolean("store", false);
@@ -217,10 +234,13 @@ public sealed class AiClient : IAiClient, IDisposable
             writer.WriteNumber("max_tokens", MaxOutputTokens);
             writer.WriteString("system", request.Instructions);
             writer.WriteStartArray("messages");
-            writer.WriteStartObject();
-            writer.WriteString("role", "user");
-            writer.WriteString("content", request.Prompt);
-            writer.WriteEndObject();
+            foreach (var turn in request.Turns)
+            {
+                Message(writer, "user", turn.Question);
+                Message(writer, "assistant", turn.Answer);
+            }
+
+            Message(writer, "user", request.Prompt);
             writer.WriteEndArray();
             writer.WriteBoolean("stream", true);
         });
@@ -341,6 +361,14 @@ public sealed class AiClient : IAiClient, IDisposable
         {
             throw new AiException(AiErrorKind.Failed, "The answer couldn't be read (the provider sent something unexpected).", ex);
         }
+    }
+
+    private static void Message(Utf8JsonWriter writer, string role, string content)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("role", role);
+        writer.WriteString("content", content);
+        writer.WriteEndObject();
     }
 
     private static string Shorten(string text) => text.Length <= 300 ? text : string.Concat(text.AsSpan(0, 299), "…");

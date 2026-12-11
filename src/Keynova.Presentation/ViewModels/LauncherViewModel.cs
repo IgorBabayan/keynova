@@ -893,6 +893,10 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             {
                 _ = OpenStreamAsync(page);
             }
+            else if (result.Form is { } form)
+            {
+                OpenForm(form);
+            }
             else if (result.Query is { } query)
             {
                 ExitList();
@@ -1115,6 +1119,10 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             if (outcome.Page is { } page && !hideFirst)
             {
                 _ = OpenStreamAsync(page);
+            }
+            else if (outcome.Form is { } form && !hideFirst)
+            {
+                OpenForm(form);
             }
             else if (outcome.Query is { } query)
             {

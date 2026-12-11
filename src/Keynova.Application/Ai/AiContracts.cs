@@ -20,8 +20,15 @@ public sealed class AiException(AiErrorKind kind, string message, Exception? inn
     public AiErrorKind Kind { get; } = kind;
 }
 
+/// <summary>An earlier question and its answer in the same conversation.</summary>
+public sealed record AiTurn(string Question, string Answer);
+
 /// <param name="Instructions">How to answer (the system prompt).</param>
-public sealed record AiRequest(AiProvider Provider, string Model, string Prompt, string Instructions);
+/// <param name="History">Earlier exchanges, oldest first, sent before <paramref name="Prompt"/> so it is answered in context.</param>
+public sealed record AiRequest(AiProvider Provider, string Model, string Prompt, string Instructions, IReadOnlyList<AiTurn>? History = null)
+{
+    public IReadOnlyList<AiTurn> Turns => History ?? [];
+}
 
 /// <summary>Sends a question to a provider's API and yields the answer as it is written.</summary>
 public interface IAiClient

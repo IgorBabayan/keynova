@@ -121,7 +121,7 @@ internal static class TestOpeners
 
 internal sealed class FakeClipboard : IClipboardService
 {
-    public string? Text { get; private set; }
+    public string? Text { get; set; }
 
     public Task SetTextAsync(string text, CancellationToken cancellationToken)
     {

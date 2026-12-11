@@ -9,11 +9,20 @@ public enum CommandStatus
 
 /// <param name="Query">When set, the launcher stays open and replaces the search text with it.</param>
 /// <param name="Page">When set, the launcher stays open and shows this page while its text arrives.</param>
-public readonly record struct CommandResult(CommandStatus Status, string? Message = null, string? Query = null, StreamingDetailView? Page = null)
+/// <param name="Form">When set, the launcher stays open and shows this form (a follow-up question, say).</param>
+public readonly record struct CommandResult(CommandStatus Status, string? Message = null, string? Query = null, StreamingDetailView? Page = null, IFormCommand? Form = null)
 {
+    /// <summary>The constructor extensions built before forms could be opened were compiled against.</summary>
+    public CommandResult(CommandStatus Status, string? Message, string? Query, StreamingDetailView? Page)
+        : this(Status, Message, Query, Page, null)
+    {
+    }
+
     public static CommandResult ReplaceQuery(string query) => new(CommandStatus.Success, Query: query);
 
     public static CommandResult OpenPage(StreamingDetailView page) => new(CommandStatus.Success, Page: page);
+
+    public static CommandResult OpenForm(IFormCommand form) => new(CommandStatus.Success, Form: form);
 
     public static CommandResult Done { get; } = new(CommandStatus.Success);
 

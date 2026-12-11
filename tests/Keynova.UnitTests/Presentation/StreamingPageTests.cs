@@ -189,6 +189,62 @@ public sealed class StreamingPageTests
         Assert.AreEqual(0, hides);
     }
 
+    [TestMethod]
+    public async Task AnActionCanOpenAForm_FromAPage()
+    {
+        using var fixture = new LauncherFixture();
+        var vm = fixture.ViewModel;
+        var hides = 0;
+        vm.HideRequested += (_, _) => hides++;
+        var followUp = new FakeFormCommand();
+        var page = Page(["An answer."]) with
+        {
+            Actions = _ => [new ItemAction("follow-up", "Ask Follow-up", "sparkle", _ => Task.FromResult(CommandResult.OpenForm(followUp)), HidesLauncher: false)],
+        };
+        var item = new ListItem
+        {
+            Id = "ask",
+            Title = "Ask",
+            Actions = [new ItemAction("ask", "Ask", "sparkle", _ => Task.FromResult(CommandResult.OpenPage(page)), HidesLauncher: false)],
+        };
+        await vm.ExecuteAsync(vm.GetActions(SearchItems.FromListItem(item))[0]);
+        await WaitUntil(() => !vm.Detail.IsStreaming && vm.Detail.Text.Length > 0);
+
+        await vm.ExecuteSelectedAsync();
+
+        Assert.IsTrue(vm.Form.IsOpen);
+        Assert.AreSame(followUp, vm.Form.Command);
+        Assert.IsFalse(vm.Detail.IsOpen, "the form takes the page's place");
+        Assert.AreEqual(0, hides);
+    }
+
+    [TestMethod]
+    public async Task AFormCanOpenAnotherForm()
+    {
+        using var fixture = new LauncherFixture();
+        var vm = fixture.ViewModel;
+        var next = new FakeFormCommand();
+        var first = new FakeFormCommand { Result = CommandResult.OpenForm(next) };
+        vm.OpenForm(first);
+        vm.Form.Fields[0].Value = "title";
+
+        await vm.SubmitFormAsync();
+
+        Assert.IsTrue(vm.Form.IsOpen);
+        Assert.AreSame(next, vm.Form.Command);
+        Assert.AreEqual(string.Empty, vm.Form.Fields[0].Value, "a fresh form");
+    }
+
+    [TestMethod]
+    public void TheOldConstructor_StillBuildsTheSameResult()
+    {
+        // Extensions compiled before forms could be opened call the four-value constructor.
+        var page = Page(["x"]);
+
+        Assert.AreEqual(CommandResult.OpenPage(page), new CommandResult(CommandStatus.Success, null, null, page));
+        Assert.IsNull(new CommandResult(CommandStatus.Success, "m", "q", null).Form);
+    }
+
     private static async Task WaitUntil(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
