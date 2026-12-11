@@ -293,18 +293,15 @@ public sealed class EmojiPickerTests
         var provider = new EmojiShortcodeProvider(Library());
         string[] queries = ["firefox", "10:30", "notes", "12 * 4", ":"];
 
-        var best = long.MaxValue;
-        for (var attempt = 0; attempt < 25 && best > 0; attempt++)
+        foreach (var query in queries)
         {
-            for (var i = 0; i < 50; i++)
-            {
-                foreach (var query in queries)
-                {
-                    provider.GetResults(query);
-                }
-            }
+            provider.GetResults(query);
+        }
 
-            Thread.Sleep(100);
+        // Zero at every JIT tier (see the converters' guard); the best of a few rounds skips one-time costs.
+        var best = long.MaxValue;
+        for (var round = 0; round < 5 && best > 0; round++)
+        {
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 100; i++)
             {

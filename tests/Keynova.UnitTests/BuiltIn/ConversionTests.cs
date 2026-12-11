@@ -137,22 +137,12 @@ public sealed class UnitConverterTests
         var units = Provider();
         var currency = new CurrencyConverterProvider(new ExchangeRates(new CurrencyConverterTests.FakeSource()), _clipboard, new FakeShell());
         string[] queries = ["firefox", "visual studio code", "Windows 11", "7zip", "2 to 3", "notes in drive", "12 * 4"];
-        // Steady state is what typing costs: the first calls run unoptimized code (which can allocate what the
-        // optimizing JIT keeps on the stack), so warm up and let the JIT tier up before measuring. A real allocation per
-        // call shows in every round however long this waits.
+        // Zero at every JIT tier: the first keystrokes run unoptimized code, and a busy machine (other tests compiling
+        // in parallel) can keep it unoptimized for seconds. The best of a few rounds skips one-time costs; a real
+        // allocation per call shows in every round.
         var best = long.MaxValue;
-        for (var attempt = 0; attempt < 25 && best > 0; attempt++)
+        for (var round = 0; round < 5 && best > 0; round++)
         {
-            for (var i = 0; i < 50; i++)
-            {
-                foreach (var query in queries)
-                {
-                    units.GetResults(query);
-                    currency.GetResults(query);
-                }
-            }
-
-            Thread.Sleep(150);
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 100; i++)
             {
@@ -167,6 +157,17 @@ public sealed class UnitConverterTests
         }
 
         Assert.AreEqual(0, best, "bytes allocated by 1,400 keystrokes' worth of non-conversions");
+    }
+
+    [TestMethod]
+    [DataRow("10 km", true)]
+    [DataRow("Windows 11", true)]
+    [DataRow("firefox", false)]
+    [DataRow("", false)]
+    [DataRow("٣ km", false)]
+    public void OnlyAsciiDigits_MakeTextWorthParsing(string text, bool expected)
+    {
+        Assert.AreEqual(expected, ConversionQuery.HasDigit(text));
     }
 
     [TestMethod]

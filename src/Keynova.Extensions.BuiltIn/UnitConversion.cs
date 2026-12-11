@@ -251,7 +251,7 @@ public static class ConversionQuery
     {
         request = default;
         var t = text.AsSpan().Trim();
-        if (t.Length is < 3 or > MaxLength || !t.ContainsAnyInRange('0', '9'))
+        if (t.Length is < 3 or > MaxLength || !HasDigit(t))
         {
             return false;
         }
@@ -277,6 +277,23 @@ public static class ConversionQuery
                     request = new ConversionRequest<TUnit>(amount, amountText, from, to);
                     return true;
                 }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// A plain loop on purpose: span range searches (ContainsAnyInRange) allocate on every call until the JIT has
+    /// optimized the caller, and this runs on every keystroke from the first one.
+    /// </summary>
+    public static bool HasDigit(ReadOnlySpan<char> text)
+    {
+        foreach (var c in text)
+        {
+            if (char.IsAsciiDigit(c))
+            {
+                return true;
             }
         }
 
