@@ -102,6 +102,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IInlineResultProvider, CalculatorProvider>();
         services.AddSingleton<IInlineResultProvider, UnitConverterProvider>();
         services.AddSingleton<IInlineResultProvider, CurrencyConverterProvider>();
+        services.AddSingleton<IInlineResultProvider, EmojiShortcodeProvider>();
         services.AddSingleton<IInlineResultProvider, OpenTypedTargetProvider>();
         services.AddSingleton<IInlineResultProvider, SearchShortcutProvider>();
         services.AddSingleton<IInlineResultProvider, QuickLinkQueryProvider>();
@@ -113,6 +114,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Keynova.Application.Catalog.IItemSource, SnippetSource>();
         services.AddSingleton<IKeynovaCommand, SearchSnippetsCommand>();
         services.AddSingleton<IKeynovaCommand, CreateSnippetCommand>();
+        services.AddSingleton(sp => new EmojiLibrary(
+            sp.GetRequiredService<Keynova.Platform.Abstractions.IClipboardService>(), sp.GetRequiredService<Keynova.Application.Settings.ISettingsService>(),
+            sp.GetService<Keynova.Platform.Abstractions.IPasteService>(), sp.GetService<Keynova.Application.Storage.IUsageStore>(), sp.GetService<TimeProvider>()));
+        services.AddSingleton<IKeynovaCommand, SearchEmojiCommand>();
 
         services.AddSingleton<FileIndex>();
         services.AddSingleton<ClipboardHistory>();

@@ -36,7 +36,7 @@ public sealed class HostCompositionTests
             typeof(Keynova.Application.Launcher.IAppDirectories), typeof(Keynova.Application.Storage.IUsageStore),
             typeof(Keynova.Application.Storage.IAliasStore), typeof(Keynova.Application.Storage.IApplicationCache),
             typeof(ISecretStore), typeof(Keynova.Application.Ai.AiService), typeof(Keynova.Application.Ai.ApiKeyResolver),
-            typeof(Keynova.Extensions.BuiltIn.SnippetPaster),
+            typeof(Keynova.Extensions.BuiltIn.SnippetPaster), typeof(Keynova.Extensions.BuiltIn.EmojiLibrary),
             typeof(Keynova.Application.Conversion.ExchangeRates), typeof(Keynova.Application.Conversion.IExchangeRateSource),
             typeof(Keynova.Application.Ai.IAiClient), typeof(Keynova.Application.Ai.IKeePassXCClient), typeof(Keynova.Application.Ai.IKeyCommandRunner),
         ];
@@ -60,7 +60,7 @@ public sealed class HostCompositionTests
             {
                 "keynova.settings", "keynova.reindex", "keynova.toggle-launch-at-login", "keynova.quit",
                 "keynova.search-files", "keynova.clipboard-history", "keynova.system-information", "keynova.switch-windows",
-                "keynova.search-snippets", "keynova.create-snippet",
+                "keynova.search-snippets", "keynova.create-snippet", "keynova.search-emoji",
                 "keynova.lock", "keynova.sleep", "keynova.sign-out", "keynova.restart", "keynova.shut-down",
                 "keynova.ask-ai",
             },
@@ -68,9 +68,9 @@ public sealed class HostCompositionTests
 
         var providers = host.Services.GetRequiredService<Keynova.Application.Search.InlineResultService>().Providers.Select(p => p.Id).ToArray();
         CollectionAssert.AreEqual(
-            new[] { "keynova.calculator", "keynova.unit-converter", "keynova.currency-converter", "keynova.open-url", "keynova.search-shortcuts", "keynova.quick-links", "keynova.web-search", "keynova.ask-ai-search" },
+            new[] { "keynova.calculator", "keynova.unit-converter", "keynova.currency-converter", "keynova.emoji-shortcodes", "keynova.open-url", "keynova.search-shortcuts", "keynova.quick-links", "keynova.web-search", "keynova.ask-ai-search" },
             providers,
-            "calculation first, then unit and currency conversions; search shortcuts before Quick Links; the web search stays the first fallback, Ask AI comes after it");
+            "calculation first, then unit and currency conversions and emoji shortcodes; search shortcuts before Quick Links; the web search stays the first fallback, Ask AI comes after it");
         Assert.IsInstanceOfType<Keynova.Presentation.Services.LauncherController>(host.Services.GetRequiredService<Keynova.Application.Launcher.ICommandPresenter>());
         Assert.AreEqual(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || (OperatingSystem.IsLinux() && Keynova.Platform.Linux.LinuxSession.Current.IsX11), host.Services.GetRequiredService<Keynova.Platform.Abstractions.IPasteService>().IsSupported);
     }
