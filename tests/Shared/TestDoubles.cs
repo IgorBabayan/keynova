@@ -532,3 +532,122 @@ internal sealed class FakeAiClient : Keynova.Application.Ai.IAiClient
         }
     }
 }
+
+/// <summary>A clock tests move by hand; its timers fire when <see cref="Advance"/> passes their time.</summary>
+internal sealed class ManualTimeProvider(DateTimeOffset start, TimeZoneInfo? zone = null) : TimeProvider
+{
+    private readonly List<ManualTimer> _timers = [];
+    private DateTimeOffset _now = start;
+
+    public override TimeZoneInfo LocalTimeZone => zone ?? TimeZoneInfo.Utc;
+
+    public int ActiveTimers
+    {
+        get
+        {
+            lock (_timers)
+            {
+                return _timers.Count(t => t.Due is not null);
+            }
+        }
+    }
+
+    public override DateTimeOffset GetUtcNow()
+    {
+        lock (_timers)
+        {
+            return _now;
+        }
+    }
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = new ManualTimer(this, callback, state);
+        timer.Change(dueTime, period);
+        return timer;
+    }
+
+    /// <summary>Moves the clock, firing each timer due on the way at its time.</summary>
+    public void Advance(TimeSpan by)
+    {
+        var target = GetUtcNow() + by;
+        while (true)
+        {
+            ManualTimer? next;
+            lock (_timers)
+            {
+                next = _timers.Where(t => t.Due is { } due && due <= target).OrderBy(t => t.Due).FirstOrDefault();
+                if (next is null)
+                {
+                    _now = target;
+                    return;
+                }
+
+                _now = next.Due!.Value;
+                next.Due = null;
+            }
+
+            next.Fire();
+        }
+    }
+
+    private sealed class ManualTimer(ManualTimeProvider owner, TimerCallback callback, object? state) : ITimer
+    {
+        public DateTimeOffset? Due { get; set; }
+
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            lock (owner._timers)
+            {
+                Due = dueTime == Timeout.InfiniteTimeSpan ? null : owner._now + (dueTime < TimeSpan.Zero ? TimeSpan.Zero : dueTime);
+                if (!owner._timers.Contains(this))
+                {
+                    owner._timers.Add(this);
+                }
+            }
+
+            return true;
+        }
+
+        public void Fire() => callback(state);
+
+        public void Dispose()
+        {
+            lock (owner._timers)
+            {
+                owner._timers.Remove(this);
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
+}
+
+/// <summary>Reminders kept in memory; counts saves.</summary>
+internal sealed class InMemoryReminderStore : Keynova.Application.Reminders.IReminderStore
+{
+    public List<Keynova.Application.Reminders.Reminder> Saved { get; set; } = [];
+
+    public int Saves { get; private set; }
+
+    public Exception? FailSave { get; set; }
+
+    public Task<IReadOnlyList<Keynova.Application.Reminders.Reminder>> LoadAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Keynova.Application.Reminders.Reminder>>(Saved.ToArray());
+
+    public Task SaveAsync(IReadOnlyList<Keynova.Application.Reminders.Reminder> reminders, CancellationToken cancellationToken)
+    {
+        Saves++;
+        if (FailSave is { } failure)
+        {
+            throw failure;
+        }
+
+        Saved = reminders.ToList();
+        return Task.CompletedTask;
+    }
+}

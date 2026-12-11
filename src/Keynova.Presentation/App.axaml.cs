@@ -81,6 +81,7 @@ public partial class App : Avalonia.Application
             var settings = services.GetRequiredService<ISettingsService>().Current;
             launcher.Initialize(show: StartupPolicy.ShowsLauncher(request, settings.General.StartHidden));
             services.GetRequiredService<TrayController>().Attach(this);
+            services.GetRequiredService<ReminderAlertController>().Attach();
 
             var handler = services.GetRequiredService<InstanceRequestHandler>();
             services.GetService<ISingleInstanceService>()?.StartListening(handler.HandleAsync);
@@ -92,6 +93,7 @@ public partial class App : Avalonia.Application
             desktop.ShutdownRequested += (_, _) =>
             {
                 services.GetRequiredService<TrayController>().Dispose();
+                services.GetRequiredService<ReminderAlertController>().Dispose();
                 capture.Dispose();
                 appShortcuts.Dispose();
                 hotkeys.Dispose();

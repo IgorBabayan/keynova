@@ -1,0 +1,70 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Keynova.Presentation.ViewModels"
+        xmlns:c="using:Keynova.Presentation.Controls"
+        x:Class="Keynova.Presentation.Views.ReminderAlertWindow"
+        x:DataType="vm:ReminderAlertsViewModel"
+        Title="Keynova reminder"
+        WindowDecorations="None"
+        Background="Transparent"
+        CanResize="False"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        WindowStartupLocation="Manual"
+        SizeToContent="Height"
+        Width="360">
+  <Window.Styles>
+    <Style Selector="TextBlock.alert-title">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.alert-detail">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    </Style>
+  </Window.Styles>
+
+  <Border x:Name="Card"
+          Background="{DynamicResource WindowBackgroundBrush}"
+          BorderBrush="{DynamicResource BorderBrush}"
+          BorderThickness="1"
+          CornerRadius="12"
+          Padding="14,12"
+          AutomationProperties.Name="{Binding Announcement}">
+    <StackPanel Spacing="10">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <c:IconPath Classes="icon accent" Width="16" Height="16" Data="{StaticResource Icon.clock}" VerticalAlignment="Center" Margin="0,0,8,0"
+                    AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock Grid.Column="1" Classes="alert-detail" Text="Keynova" VerticalAlignment="Center" />
+        <Button x:Name="DismissAllButton" Grid.Column="2" Content="Dismiss All" IsVisible="{Binding HasSeveral}" Command="{Binding DismissAllCommand}" />
+      </Grid>
+      <ItemsControl x:Name="AlertList" ItemsSource="{Binding Items}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="12" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ReminderAlertItem">
+            <StackPanel Spacing="8">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="alert-title" Text="{Binding Title}" />
+                <TextBlock Classes="alert-detail" Text="{Binding Detail}" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Content="{Binding $parent[ItemsControl].((vm:ReminderAlertsViewModel)DataContext).SnoozeLabel}"
+                        AutomationProperties.Name="{Binding SnoozeName}"
+                        Command="{Binding $parent[ItemsControl].((vm:ReminderAlertsViewModel)DataContext).SnoozeCommand}" CommandParameter="{Binding}" />
+                <Button Classes="accent" Content="Dismiss" AutomationProperties.Name="{Binding DismissName}"
+                        Command="{Binding $parent[ItemsControl].((vm:ReminderAlertsViewModel)DataContext).DismissCommand}" CommandParameter="{Binding}" />
+              </StackPanel>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </Border>
+</Window>

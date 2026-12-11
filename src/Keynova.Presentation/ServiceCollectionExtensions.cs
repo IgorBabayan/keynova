@@ -32,6 +32,8 @@ public static class ServiceCollectionExtensions
             sp.GetService<Keynova.Application.Updates.UpdateService>()));
         services.AddSingleton<LauncherController>();
         services.AddSingleton<TrayController>();
+        services.AddSingleton(sp => new ReminderAlertController(
+            sp.GetRequiredService<Keynova.Application.Reminders.ReminderService>(), sp.GetRequiredService<IUiDispatcher>(), sp.GetService<TimeProvider>()));
         services.AddTransient(sp => new ViewModels.Settings.SettingsViewModel(
             sp.GetRequiredService<Keynova.Application.Settings.ISettingsService>(),
             sp.GetRequiredService<Keynova.Platform.Abstractions.IAutoStartService>(),

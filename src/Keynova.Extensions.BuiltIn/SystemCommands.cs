@@ -107,6 +107,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IInlineResultProvider, UnitConverterProvider>();
         services.AddSingleton<IInlineResultProvider, CurrencyConverterProvider>();
         services.AddSingleton<IInlineResultProvider, EmojiShortcodeProvider>();
+        services.AddSingleton<IInlineResultProvider, ReminderProvider>();
         services.AddSingleton<IInlineResultProvider, OpenTypedTargetProvider>();
         services.AddSingleton<IInlineResultProvider, SearchShortcutProvider>();
         services.AddSingleton<IInlineResultProvider, QuickLinkQueryProvider>();
@@ -126,6 +127,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<FileIndex>();
         services.AddSingleton<ClipboardHistory>();
         services.AddHostedService<ClipboardHistoryStarter>();
+        services.AddHostedService<RemindersStarter>();
+        services.AddSingleton<IKeynovaCommand, TimersCommand>();
         return services;
     }
 }
