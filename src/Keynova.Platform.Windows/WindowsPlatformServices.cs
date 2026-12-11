@@ -97,7 +97,7 @@ public sealed class WindowsCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.StoreApplications, "Microsoft Store apps", CapabilityStatus.Available, "Packaged apps from the shell's Applications folder"),
         new(CapabilityIds.ApplicationIcons, "Application icons", CapabilityStatus.Available),
         new(CapabilityIds.Elevation, "Run as administrator", CapabilityStatus.Available, "Uses the User Account Control prompt"),
-        new(CapabilityIds.GlobalHotkeys, "Global shortcuts", CapabilityStatus.Available, "RegisterHotKey"),
+        new(CapabilityIds.GlobalHotkeys, "Global shortcuts", CapabilityStatus.Available, "RegisterHotKey; keyboard hook for Win shortcuts"),
         new(CapabilityIds.CursorMonitor, "Open on the cursor's monitor", CapabilityStatus.Available),
         new(CapabilityIds.WindowActivation, "Activate running applications", CapabilityStatus.Available),
         new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.Available, "Per-user Run key; respects Task Manager's startup setting"),

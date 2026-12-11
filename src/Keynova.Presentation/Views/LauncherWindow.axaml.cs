@@ -266,6 +266,13 @@ public partial class LauncherWindow : Window
             return;
         }
 
+        if (mod && e.Key == Key.D && !vm.Form.IsOpen && !vm.Detail.IsOpen)
+        {
+            _ = vm.ToggleFavoriteSelectedAsync();
+            e.Handled = true;
+            return;
+        }
+
         if (vm.Form.IsOpen && !vm.IsActionPanelOpen)
         {
             // Fields take typing and Tab; Enter submits (Ctrl/Cmd + Enter in a multi-line field), Escape cancels.

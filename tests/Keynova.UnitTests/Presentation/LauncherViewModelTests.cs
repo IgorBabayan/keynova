@@ -150,6 +150,26 @@ public sealed class LauncherViewModelTests
     }
 
     [TestMethod]
+    public async Task ToggleFavorite_AddsThenRemovesTheSelectedResult()
+    {
+        using var fixture = new LauncherFixture();
+        var vm = fixture.ViewModel;
+        vm.Query = "firefox";
+
+        await vm.ToggleFavoriteSelectedAsync();
+
+        CollectionAssert.AreEqual(new[] { "app:test:firefox" }, fixture.Settings.Current.Favorites.ToArray());
+        Assert.AreEqual(NoticeKind.Success, vm.NoticeKind);
+        Assert.AreEqual("Added to Favorites.", vm.Notice);
+        Assert.IsEmpty(fixture.Launcher.Launches, "toggling a favorite does not launch the result");
+
+        await vm.ToggleFavoriteSelectedAsync();
+
+        Assert.IsEmpty(fixture.Settings.Current.Favorites);
+        Assert.AreEqual("Removed from Favorites.", vm.Notice);
+    }
+
+    [TestMethod]
     public async Task SecondaryEnter_RunsAsAdministrator()
     {
         using var fixture = new LauncherFixture();

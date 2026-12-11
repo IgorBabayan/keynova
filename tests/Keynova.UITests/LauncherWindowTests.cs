@@ -269,6 +269,26 @@ public sealed class LauncherWindowTests
     });
 
     [TestMethod]
+    public void CtrlD_TogglesTheSelectedResultAsAFavorite() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi();
+        ui.Type("firefox");
+        var mod = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
+        ui.Press(PhysicalKey.D, mod);
+        LauncherUi.Pump();
+
+        CollectionAssert.AreEqual(new[] { "app:test:firefox" }, ui.Settings.Current.Favorites.ToArray());
+        Assert.AreEqual("firefox", ui.ViewModel.Query, "the shortcut is not typed into the search box");
+        Assert.IsEmpty(ui.Launcher.Launches);
+
+        ui.Press(PhysicalKey.D, mod);
+        LauncherUi.Pump();
+
+        Assert.IsEmpty(ui.Settings.Current.Favorites);
+    });
+
+    [TestMethod]
     public void AltNumber_RunsTheNumberedResult() => HeadlessSetup.Run(() =>
     {
         using var ui = new LauncherUi();

@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Diagnostics.CodeAnalysis;
 using Keynova.Domain.Input;
 
 namespace Keynova.Platform.Windows.Native;
@@ -7,8 +8,19 @@ namespace Keynova.Platform.Windows.Native;
 internal static class WindowsVirtualKeys
 {
     private static readonly FrozenDictionary<string, uint> Keys = Build();
+    private static readonly string?[] Names = BuildNames();
 
     public static bool TryGetVirtualKey(string key, out uint virtualKey) => Keys.TryGetValue(key, out virtualKey);
+
+    /// <summary>Canonical key name for a virtual-key code, e.g. 0x20 → "Space". 0xBB reads as "Equals".</summary>
+    public static bool TryGetKeyName(uint virtualKey, [NotNullWhen(true)] out string? key)
+    {
+        key = virtualKey < (uint)Names.Length ? Names[virtualKey] : null;
+        return key is not null;
+    }
+
+    /// <summary>Shift, Ctrl, Alt and the Windows keys, in their generic and left/right forms.</summary>
+    public static bool IsModifier(uint virtualKey) => virtualKey is 0x10 or 0x11 or 0x12 or 0x5B or 0x5C or (>= 0xA0 and <= 0xA5);
 
     public static uint ToModifierFlags(ShortcutModifiers modifiers)
     {
@@ -49,5 +61,20 @@ internal static class WindowsVirtualKeys
         }
 
         return map.ToFrozenDictionary(StringComparer.Ordinal);
+    }
+
+    private static string?[] BuildNames()
+    {
+        var names = new string?[256];
+        foreach (var (name, virtualKey) in Keys)
+        {
+            // "Plus" shares the =/+ key with "Equals"; the unshifted name is the canonical one.
+            if (name != "Plus")
+            {
+                names[virtualKey] = name;
+            }
+        }
+
+        return names;
     }
 }

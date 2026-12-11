@@ -103,7 +103,7 @@ internal sealed class LauncherUi : IDisposable
             builtIns
                 ? new InlineResultService(
                 [
-                    new Keynova.Extensions.BuiltIn.CalculatorProvider(Clipboard),
+                    new Keynova.Extensions.BuiltIn.CalculatorProvider(Clipboard, System.Globalization.NumberFormatInfo.InvariantInfo),
                     new Keynova.Extensions.BuiltIn.WebSearchProvider(Shell, Settings),
                 ], Settings)
                 : null,

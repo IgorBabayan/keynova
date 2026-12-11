@@ -90,7 +90,12 @@ public sealed class SingleInstanceService : ISingleInstanceService
         }
 
         PrepareSocketLocation();
-        _serverLoop = Task.Run(() => AcceptLoopAsync(handler, _stopping.Token));
+
+        // Open the first server instance before returning, so the endpoint is reachable as soon as this call
+        // completes. Creating it on the thread pool left a window where a client could spend its whole connect
+        // budget before the pipe existed when the pool was busy. If it cannot be opened yet, the loop retries.
+        var first = TryCreateServer();
+        _serverLoop = Task.Run(() => AcceptLoopAsync(handler, first, _stopping.Token));
     }
 
     public async ValueTask DisposeAsync()
@@ -143,14 +148,14 @@ public sealed class SingleInstanceService : ISingleInstanceService
         TryDelete(_endpoint.PipeName);
     }
 
-    private async Task AcceptLoopAsync(Func<InstanceRequest, CancellationToken, Task<InstanceReply>> handler, CancellationToken stopping)
+    private async Task AcceptLoopAsync(Func<InstanceRequest, CancellationToken, Task<InstanceReply>> handler, NamedPipeServerStream? first, CancellationToken stopping)
     {
         _logger.LogInformation("Listening for Keynova requests on {Endpoint}", _endpoint.PipeName);
 
         // A waiting server instance must always exist before a connected one is released: on Unix all
         // instances share one listening socket that closes when the last instance is disposed, which would
         // reset clients connecting in that window.
-        var waiting = await CreateServerAsync(stopping).ConfigureAwait(false);
+        var waiting = first ?? await CreateServerAsync(stopping).ConfigureAwait(false);
         while (waiting is not null && !stopping.IsCancellationRequested)
         {
             try
@@ -182,13 +187,29 @@ public sealed class SingleInstanceService : ISingleInstanceService
         }
     }
 
+    private NamedPipeServerStream? TryCreateServer()
+    {
+        try
+        {
+            return NewServer();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(ex, "Could not open the request channel; retrying");
+            return null;
+        }
+    }
+
+    private NamedPipeServerStream NewServer() =>
+        new(_endpoint.PipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, Options);
+
     private async Task<NamedPipeServerStream?> CreateServerAsync(CancellationToken stopping)
     {
         while (!stopping.IsCancellationRequested)
         {
             try
             {
-                return new NamedPipeServerStream(_endpoint.PipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, Options);
+                return NewServer();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

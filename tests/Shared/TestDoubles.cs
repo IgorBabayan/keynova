@@ -162,8 +162,31 @@ internal sealed class FakeHotkeyService : IGlobalHotkeyService
 
     public void Press(string id) => _callbacks[id]();
 
+    /// <summary>The active recording capture, if any.</summary>
+    public Action<Shortcut>? Capture { get; private set; }
+
+    public int CapturesStarted { get; private set; }
+
+    public IDisposable? CaptureSystemShortcuts(Action<Shortcut> onPressed)
+    {
+        CapturesStarted++;
+        Capture = onPressed;
+        return new CaptureScope(this, onPressed);
+    }
+
     public void Dispose()
     {
+    }
+
+    private sealed class CaptureScope(FakeHotkeyService owner, Action<Shortcut> onPressed) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (owner.Capture == onPressed)
+            {
+                owner.Capture = null;
+            }
+        }
     }
 }
 

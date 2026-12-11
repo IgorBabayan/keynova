@@ -75,8 +75,13 @@ public sealed class ActionService(
 {
     public static Shortcut PrimaryShortcut { get; } = new(ShortcutModifiers.None, "Enter");
 
-    public static Shortcut SecondaryShortcut { get; } =
-        new(Shortcut.CurrentPlatform == KeyLabelPlatform.MacOS ? ShortcutModifiers.Meta : ShortcutModifiers.Control, "Enter");
+    private static readonly ShortcutModifiers ModKey =
+        Shortcut.CurrentPlatform == KeyLabelPlatform.MacOS ? ShortcutModifiers.Meta : ShortcutModifiers.Control;
+
+    public static Shortcut SecondaryShortcut { get; } = new(ModKey, "Enter");
+
+    /// <summary>Ctrl/Cmd + D adds the selected result to favorites or removes it.</summary>
+    public static Shortcut FavoriteShortcut { get; } = new(ModKey, "D");
 
     public IReadOnlyList<ResultAction> GetActions(SearchItem item)
     {
@@ -95,8 +100,8 @@ public sealed class ActionService(
         }
 
         actions.Add(IsFavorite(item.Id)
-            ? new ResultAction(ActionIds.RemoveFavorite, "Remove from Favorites", "star-off", ct => SetFavoriteAsync(item.Id, false, ct), HidesLauncher: false)
-            : new ResultAction(ActionIds.AddFavorite, "Add to Favorites", "star", ct => SetFavoriteAsync(item.Id, true, ct), HidesLauncher: false));
+            ? new ResultAction(ActionIds.RemoveFavorite, "Remove from Favorites", "star-off", ct => SetFavoriteAsync(item.Id, false, ct), HidesLauncher: false, Shortcut: FavoriteShortcut)
+            : new ResultAction(ActionIds.AddFavorite, "Add to Favorites", "star", ct => SetFavoriteAsync(item.Id, true, ct), HidesLauncher: false, Shortcut: FavoriteShortcut));
 
         return AssignShortcuts(actions);
     }
@@ -105,6 +110,12 @@ public sealed class ActionService(
     {
         for (var i = 0; i < actions.Count && i < 2; i++)
         {
+            // An action with its own shortcut (the favorite toggle) keeps it.
+            if (actions[i].Shortcut is not null)
+            {
+                continue;
+            }
+
             actions[i] = actions[i] with { Shortcut = i == 0 ? PrimaryShortcut : SecondaryShortcut };
         }
 
@@ -209,7 +220,7 @@ public sealed class ActionService(
                     : s.Favorites.Where(f => f != itemId).ToArray(),
             },
             cancellationToken).ConfigureAwait(false);
-        return ActionOutcome.Done;
+        return new ActionOutcome(ActionStatus.Success, favorite ? "Added to Favorites." : "Removed from Favorites.");
     }
 
     private static ActionOutcome ToOutcome(LaunchResult result) => result.Status switch

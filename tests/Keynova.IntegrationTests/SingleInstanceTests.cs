@@ -73,6 +73,23 @@ public sealed class SingleInstanceTests
     }
 
     [TestMethod]
+    public async Task TheEndpoint_IsReachableAsSoonAsStartListeningReturns()
+    {
+        // Regression: the first pipe instance used to be created on the thread pool after StartListening
+        // returned, so on a busy machine a client could time out before the endpoint existed.
+        using var temp = new TempDirectory();
+        var endpoint = EndpointIn(temp);
+        await using var primary = Acquire(endpoint);
+        primary.StartListening((_, _) => Task.FromResult(InstanceReply.Done));
+
+        // A zero timeout makes exactly one connection attempt, with no retrying.
+        using var client = new NamedPipeClientStream(".", endpoint.PipeName, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
+        client.Connect(0);
+
+        Assert.IsTrue(client.IsConnected);
+    }
+
+    [TestMethod]
     public async Task ConcurrentRequests_AreAllServed()
     {
         using var temp = new TempDirectory();

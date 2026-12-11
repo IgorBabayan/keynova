@@ -20,6 +20,7 @@ public sealed class FallbackPlatformTests
         Assert.IsFalse(launcher.CanElevate(app));
         Assert.IsFalse(hotkeys.IsSupported);
         Assert.AreEqual(HotkeyRegistrationStatus.Unsupported, hotkeys.Register("x", Shortcut.Parse("Alt+Space"), () => { }).Status);
+        Assert.IsNull(((IGlobalHotkeyService)hotkeys).CaptureSystemShortcuts(_ => { }), "the window already receives every combination");
         Assert.IsNull(await new FallbackIconProvider().GetIconAsync(app, 32, CancellationToken.None));
         Assert.IsNull(new FallbackWindowPlacementService().GetCursorPosition());
         var capabilities = new FallbackCapabilityService().GetCapabilities();

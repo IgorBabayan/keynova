@@ -157,6 +157,32 @@ public sealed class ActionServiceTests
     }
 
     [TestMethod]
+    public async Task FavoriteActions_CarryTheFavoriteShortcutAndReportTheChange()
+    {
+        var item = AppItem(TestApps.Sample[0]);
+        var service = CreateService();
+
+        var add = service.GetActions(item).Single(a => a.Id == ActionIds.AddFavorite);
+        Assert.AreEqual(ActionService.FavoriteShortcut, add.Shortcut);
+        Assert.AreEqual("D", ActionService.FavoriteShortcut.Key);
+        Assert.AreEqual(new ActionOutcome(ActionStatus.Success, "Added to Favorites."), await add.Execute(CancellationToken.None));
+
+        var remove = service.GetActions(item).Single(a => a.Id == ActionIds.RemoveFavorite);
+        Assert.AreEqual(ActionService.FavoriteShortcut, remove.Shortcut);
+        Assert.AreEqual(new ActionOutcome(ActionStatus.Success, "Removed from Favorites."), await remove.Execute(CancellationToken.None));
+    }
+
+    [TestMethod]
+    public void FavoriteShortcut_IsNotReplacedByTheSecondaryShortcut()
+    {
+        var command = new FakeCommand("test.cmd", "Do Things");
+        var actions = CreateService().GetActions(CommandItem(command));
+
+        Assert.AreEqual(ActionIds.AddFavorite, actions[1].Id);
+        Assert.AreEqual(ActionService.FavoriteShortcut, actions[1].Shortcut);
+    }
+
+    [TestMethod]
     public async Task CommandActions_RunTheCommand()
     {
         var command = new FakeCommand("test.cmd", "Do Things", hidesLauncher: false) { Result = CommandResult.Success("Done!") };
