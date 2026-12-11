@@ -10,6 +10,7 @@
     <img alt="Avalonia UI 12" src="https://img.shields.io/badge/Avalonia_UI-12-8B5CF6" />
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-green.svg" /></a>
     <img alt="Windows, Linux, macOS" src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-5865F2" />
+    [![Website](https://img.shields.io/badge/Website-Keynova-5EA2F7?logo=github)](https://igorbabayan.github.io/keynova/)
   </p>
   <p><a href="https://github.com/IgorBabayan/keynova/releases">Download</a> · <a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#build-from-source">Build from source</a> · <a href="https://github.com/IgorBabayan/keynova/issues">Report an issue</a></p>
   <img src="docs/screenshots/launcher.png" alt="Keynova application launcher with favorites and search results" width="760" />
