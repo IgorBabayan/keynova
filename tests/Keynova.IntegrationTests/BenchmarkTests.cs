@@ -170,6 +170,66 @@ public sealed class BenchmarkTests
     }
 
     [TestMethod]
+    public void OutputTail_KeepsTheLastLines()
+    {
+        var tail = new OutputTail(2);
+        tail.Add("one");
+        tail.Add(null);
+        tail.Add("two");
+        tail.Add("three");
+
+        CollectionAssert.AreEqual(new[] { "two", "three" }, tail.Lines.ToArray());
+
+        var nothing = new OutputTail(0);
+        nothing.Add("ignored");
+        Assert.IsEmpty(nothing.Lines);
+    }
+
+    [TestMethod]
+    public void LogTail_IsTheEndOfTheNewestLog()
+    {
+        using var temp = new TempDirectory();
+        var logs = temp.Combine("logs");
+        Assert.IsEmpty(ReadyScenario.LogTail(logs, 5), "no folder yet");
+
+        Directory.CreateDirectory(logs);
+        File.WriteAllLines(Path.Combine(logs, "keynova-20261210.log"), ["yesterday"]);
+        File.WriteAllLines(Path.Combine(logs, "keynova-20261211.log"), ["a", "b", "[FTL] : Keynova terminated unexpectedly", "System.Exception: XOpenDisplay failed"]);
+
+        CollectionAssert.AreEqual(
+            new[] { "[FTL] : Keynova terminated unexpectedly", "System.Exception: XOpenDisplay failed" },
+            ReadyScenario.LogTail(logs, 2).ToArray());
+    }
+
+    [TestMethod]
+    public void ReadyScenario_ShowsWhyKeynovaFailedToStart()
+    {
+        // An X display that doesn't exist: Avalonia fails to start, as a runner without a desktop would.
+        if (!OperatingSystem.IsLinux())
+        {
+            Assert.Inconclusive("Needs Linux (fails Keynova's start through DISPLAY).");
+        }
+
+        using var temp = new TempDirectory();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var code = ReadyScenario.Run(temp.Path, output, error, new Dictionary<string, string> { ["DISPLAY"] = ":4999" });
+        var text = error.ToString();
+
+        Assert.AreEqual(Cli.ExitFailed, code);
+        StringAssert.Contains(text, "before it was ready");
+        StringAssert.Contains(text, "Keynova terminated unexpectedly", "the app's log is shown: its profile is deleted afterwards");
+    }
+
+    [TestMethod]
+    public void AFailedStart_FailsTheRun_ExceptOnMacOS()
+    {
+        Assert.IsTrue(Cli.ReadyFailureIsFatal(macOS: false));
+        Assert.IsFalse(Cli.ReadyFailureIsFatal(macOS: true));
+    }
+
+    [TestMethod]
     public void ReadyScenario_StartsTheRealApp_AndReadsWhenItWasReady()
     {
         // Needs a desktop session: Linux CI has Xvfb; Windows and macOS are measured by the CI step itself.

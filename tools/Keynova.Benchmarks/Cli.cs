@@ -79,10 +79,21 @@ internal static class Cli
         {
             for (var run = 0; run <= options.Runs; run++)
             {
-                if (!TryMeasureInChild(["measure", "ready", home], run == 0 ? new Dictionary<string, List<double>>() : runs, error))
+                if (TryMeasureInChild(["measure", "ready", home], run == 0 ? new Dictionary<string, List<double>>() : runs, error))
+                {
+                    continue;
+                }
+
+                if (ReadyFailureIsFatal(OperatingSystem.IsMacOS()))
                 {
                     return ExitFailed;
                 }
+
+                // The real app has not been started on macOS CI runners before: until it is known to work there, a
+                // failed start is shown (with the app's output and log above) without failing the job.
+                error.WriteLine("::warning::App ready was not measured on macOS: Keynova did not start on this runner (details in the Performance step log).");
+                runs.Remove("ready.ms");
+                break;
             }
         }
         finally
@@ -123,6 +134,9 @@ internal static class Cli
 
         return over.Length == 0 ? ExitOk : ExitOverBudget;
     }
+
+    /// <summary>Whether the real app failing to start fails the run (everywhere but macOS, for now).</summary>
+    public static bool ReadyFailureIsFatal(bool macOS) => !macOS;
 
     /// <summary>Adds each "key=value" line of <paramref name="text"/> to <paramref name="runs"/>; false on a malformed line.</summary>
     public static bool TryParseMeasurements(string text, Dictionary<string, List<double>> runs)

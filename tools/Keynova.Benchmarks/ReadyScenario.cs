@@ -14,6 +14,9 @@ internal static class ReadyScenario
 
     private static readonly TimeSpan QuitTimeout = TimeSpan.FromSeconds(20);
 
+    /// <summary>How much of the app's console output and log is shown when it fails to start.</summary>
+    public const int TailLines = 60;
+
     /// <summary>The command that starts Keynova from <paramref name="directory"/>: "dotnet keynova.dll" or its app host.</summary>
     public static (string FileName, string[] Prefix) AppCommand(string? processPath, string directory, bool windows) =>
         processPath is null || Cli.IsDotnet(processPath)
@@ -52,13 +55,15 @@ internal static class ReadyScenario
         return times;
     }
 
-    public static int Run(string home, TextWriter output, TextWriter error)
+    /// <param name="environment">Extra variables for the app (tests use it to make the start fail).</param>
+    public static int Run(string home, TextWriter output, TextWriter error, IReadOnlyDictionary<string, string>? environment = null)
     {
         var logs = Path.Combine(home, "logs");
         var before = ReadyTimes(logs).Count;
         var (fileName, prefix) = AppCommand(Environment.ProcessPath, AppContext.BaseDirectory, OperatingSystem.IsWindows());
 
-        using var app = Start(fileName, prefix, home, []);
+        var console = new OutputTail(TailLines);
+        using var app = Start(fileName, prefix, home, [], console, environment);
         var started = Stopwatch.GetTimestamp();
         double? ready = null;
         while (Stopwatch.GetElapsedTime(started) < ReadyTimeout)
@@ -73,7 +78,9 @@ internal static class ReadyScenario
 
             if (app.HasExited)
             {
+                app.WaitForExit();
                 error.WriteLine($"Keynova exited with code {app.ExitCode} before it was ready.");
+                Diagnose(error, console, logs);
                 return Cli.ExitFailed;
             }
 
@@ -83,7 +90,8 @@ internal static class ReadyScenario
         Quit(app, fileName, prefix, home);
         if (ready is not { } milliseconds)
         {
-            error.WriteLine($"Keynova did not report ready within {ReadyTimeout.TotalSeconds:F0} s (log: {logs}).");
+            error.WriteLine($"Keynova did not report ready within {ReadyTimeout.TotalSeconds:F0} s.");
+            Diagnose(error, console, logs);
             return Cli.ExitFailed;
         }
 
@@ -95,7 +103,7 @@ internal static class ReadyScenario
     {
         try
         {
-            using var quit = Start(fileName, prefix, home, ["--quit"]);
+            using var quit = Start(fileName, prefix, home, ["--quit"], new OutputTail(0));
             quit.WaitForExit(QuitTimeout);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
@@ -114,7 +122,50 @@ internal static class ReadyScenario
         }
     }
 
-    private static Process Start(string fileName, string[] prefix, string home, string[] arguments)
+    /// <summary>The last <paramref name="count"/> lines of the newest log in <paramref name="logDirectory"/>.</summary>
+    public static IReadOnlyList<string> LogTail(string logDirectory, int count)
+    {
+        if (!Directory.Exists(logDirectory) || Directory.GetFiles(logDirectory, "*.log").Order(StringComparer.Ordinal).LastOrDefault() is not { } newest)
+        {
+            return [];
+        }
+
+        var tail = new OutputTail(count);
+        try
+        {
+            using var stream = new FileStream(newest, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            while (reader.ReadLine() is { } line)
+            {
+                tail.Add(line);
+            }
+        }
+        catch (IOException)
+        {
+        }
+
+        return tail.Lines;
+    }
+
+    /// <summary>What a failed start left behind: its console output and the end of its log (the profile is deleted after).</summary>
+    private static void Diagnose(TextWriter error, OutputTail console, string logs)
+    {
+        error.WriteLine("--- Keynova console output (last lines) ---");
+        foreach (var line in console.Lines)
+        {
+            error.WriteLine(line);
+        }
+
+        error.WriteLine("--- Keynova log (last lines) ---");
+        foreach (var line in LogTail(logs, TailLines))
+        {
+            error.WriteLine(line);
+        }
+
+        error.WriteLine("---");
+    }
+
+    private static Process Start(string fileName, string[] prefix, string home, string[] arguments, OutputTail console, IReadOnlyDictionary<string, string>? environment = null)
     {
         var start = new ProcessStartInfo(fileName)
         {
@@ -129,11 +180,49 @@ internal static class ReadyScenario
         }
 
         start.Environment["KEYNOVA_HOME"] = home;
+        foreach (var (name, value) in environment ?? new Dictionary<string, string>())
+        {
+            start.Environment[name] = value;
+        }
         var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start " + fileName);
-        process.OutputDataReceived += static (_, _) => { };
-        process.ErrorDataReceived += static (_, _) => { };
+        process.OutputDataReceived += (_, e) => console.Add(e.Data);
+        process.ErrorDataReceived += (_, e) => console.Add(e.Data);
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         return process;
+    }
+}
+
+/// <summary>Keeps the last lines written to it (thread-safe; for output read on other threads).</summary>
+internal sealed class OutputTail(int capacity)
+{
+    private readonly Queue<string> _lines = new();
+
+    public IReadOnlyList<string> Lines
+    {
+        get
+        {
+            lock (_lines)
+            {
+                return [.. _lines];
+            }
+        }
+    }
+
+    public void Add(string? line)
+    {
+        if (line is null || capacity <= 0)
+        {
+            return;
+        }
+
+        lock (_lines)
+        {
+            _lines.Enqueue(line);
+            while (_lines.Count > capacity)
+            {
+                _lines.Dequeue();
+            }
+        }
     }
 }
