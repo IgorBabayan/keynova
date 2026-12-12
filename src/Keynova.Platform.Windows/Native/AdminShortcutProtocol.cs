@@ -1,0 +1,93 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
+using Keynova.Domain.Input;
+
+namespace Keynova.Platform.Windows.Native;
+
+/// <summary>A Win shortcut the administrator helper watches for on Keynova's behalf.</summary>
+internal readonly record struct AdminShortcut(byte VirtualKey, ShortcutModifiers Modifiers, int NativeId);
+
+/// <summary>
+/// The channel between Keynova and its administrator helper. Windows hides keys typed into apps running as
+/// administrator from Keynova's keyboard hook; the helper runs elevated, sees them, and reports the Win
+/// shortcuts it was given.
+/// <para>
+/// Fixed-size binary frames, so neither side allocates per key press:
+/// Keynova → helper: <c>[1][count][count × (virtual key, modifiers, id int32 LE)]</c>, the whole set each time;
+/// helper → Keynova: <c>[2][id int32 LE]</c> when a shortcut was pressed.
+/// </para>
+/// </summary>
+internal static class AdminShortcutProtocol
+{
+    public const byte ShortcutsMessage = 1;
+    public const byte FiredMessage = 2;
+    public const int MaxShortcuts = byte.MaxValue;
+    public const int EntrySize = 6;
+    public const int FiredSize = 5;
+
+    /// <summary>Per user and per Keynova executable, so a portable copy never talks to another copy's helper.</summary>
+    public static string PipeName(string userSid, string executablePath)
+    {
+        var identity = $"{userSid}|{executablePath.ToUpperInvariant()}";
+        return "keynova-admin-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..16];
+    }
+
+    public static byte[] EncodeShortcuts(IReadOnlyCollection<AdminShortcut> shortcuts)
+    {
+        var count = Math.Min(shortcuts.Count, MaxShortcuts);
+        var frame = new byte[2 + (count * EntrySize)];
+        frame[0] = ShortcutsMessage;
+        frame[1] = (byte)count;
+        var offset = 2;
+        foreach (var shortcut in shortcuts.Take(count))
+        {
+            frame[offset] = shortcut.VirtualKey;
+            frame[offset + 1] = (byte)shortcut.Modifiers;
+            BinaryPrimitives.WriteInt32LittleEndian(frame.AsSpan(offset + 2), shortcut.NativeId);
+            offset += EntrySize;
+        }
+
+        return frame;
+    }
+
+    /// <summary>
+    /// Decodes the entries after the two-byte header. Entries without the Win key or on a modifier key are
+    /// dropped: the helper must never report ordinary typing from administrator windows.
+    /// </summary>
+    public static AdminShortcut[] DecodeShortcuts(ReadOnlySpan<byte> entries)
+    {
+        var result = new List<AdminShortcut>(entries.Length / EntrySize);
+        for (var offset = 0; offset + EntrySize <= entries.Length; offset += EntrySize)
+        {
+            var virtualKey = entries[offset];
+            var modifiers = (ShortcutModifiers)entries[offset + 1];
+            if ((modifiers & ShortcutModifiers.Meta) == 0 || WindowsVirtualKeys.IsModifier(virtualKey))
+            {
+                continue;
+            }
+
+            result.Add(new AdminShortcut(virtualKey, modifiers, BinaryPrimitives.ReadInt32LittleEndian(entries[(offset + 2)..])));
+        }
+
+        return [.. result];
+    }
+
+    public static void EncodeFired(int nativeId, Span<byte> frame)
+    {
+        frame[0] = FiredMessage;
+        BinaryPrimitives.WriteInt32LittleEndian(frame[1..], nativeId);
+    }
+
+    public static bool TryDecodeFired(ReadOnlySpan<byte> frame, out int nativeId)
+    {
+        nativeId = 0;
+        if (frame.Length < FiredSize || frame[0] != FiredMessage)
+        {
+            return false;
+        }
+
+        nativeId = BinaryPrimitives.ReadInt32LittleEndian(frame[1..]);
+        return true;
+    }
+}

@@ -32,6 +32,21 @@ internal sealed class FakeAutoStart : IAutoStartService
     }
 }
 
+internal sealed class FakeAdminShortcuts : IAdminShortcutService
+{
+    public bool IsSupported { get; set; } = true;
+
+    public LaunchResult Result { get; set; } = LaunchResult.Success;
+
+    public List<bool> Requests { get; } = [];
+
+    public Task<LaunchResult> SetEnabledAsync(bool enabled, CancellationToken cancellationToken)
+    {
+        Requests.Add(enabled);
+        return Task.FromResult(Result);
+    }
+}
+
 internal sealed class FakeShell : ISettingsShell
 {
     public List<string> OpenedFolders { get; } = [];
@@ -103,7 +118,8 @@ internal sealed class SettingsFixture : IDisposable
         LauncherHotkey = new LauncherHotkeyCoordinator(Hotkeys, Settings, new NoLauncher(), NullLogger<LauncherHotkeyCoordinator>.Instance);
         LauncherHotkey.Start();
         ViewModel = new SettingsViewModel(Settings, AutoStart, Catalog, refresher, AppShortcuts, LauncherHotkey,
-            new FallbackCapabilityService(), new FakeDirectories(Root), new ImmediateUiDispatcher(), NullLogger<SettingsViewModel>.Instance)
+            new FallbackCapabilityService(), new FakeDirectories(Root), new ImmediateUiDispatcher(), NullLogger<SettingsViewModel>.Instance,
+            adminShortcuts: AdminShortcuts)
         {
             Shell = Shell,
         };
@@ -120,6 +136,8 @@ internal sealed class SettingsFixture : IDisposable
     public FakeHotkeyService Hotkeys { get; } = new();
 
     public FakeAutoStart AutoStart { get; } = new();
+
+    public FakeAdminShortcuts AdminShortcuts { get; } = new();
 
     public FakeShell Shell { get; } = new();
 

@@ -193,6 +193,12 @@ public sealed record GeneralSettings
 
     /// <summary>Remember what is opened (locally) to rank frequent and recent items higher.</summary>
     public bool TrackUsage { get; set; } = true;
+
+    /// <summary>
+    /// Windows: the administrator helper is installed, so Win shortcuts also work while an app running as
+    /// administrator is in front.
+    /// </summary>
+    public bool AdminShortcuts { get; set; }
 }
 
 public sealed record AppearanceSettings

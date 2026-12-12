@@ -29,6 +29,12 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // The administrator helper and its setup run before anything else loads.
+        if (OperatingSystem.IsWindows() && Keynova.Platform.Windows.AdminShortcutHost.TryRun(args, out var helperExitCode))
+        {
+            return helperExitCode;
+        }
+
         if (args.Length > 0)
         {
             ConsoleAttachment.AttachToParentIfAny();

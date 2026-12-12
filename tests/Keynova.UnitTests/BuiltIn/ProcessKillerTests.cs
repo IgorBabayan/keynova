@@ -257,4 +257,14 @@ public sealed class ProcessPlatformTests
         Assert.IsTrue(LinuxProcessService.Protected.Contains("gnome-shell"));
         Assert.IsFalse(LinuxProcessService.Protected.Contains("plasmashell"), "Plasma's shell restarts on its own");
     }
+
+    [TestMethod]
+    public void Windows_ListsOnlyRunningProcessesOfThisSession()
+    {
+        Assert.IsTrue(WindowsProcessService.IsListed(100, 1, "notepad", 4096, own: 50, session: 1));
+        Assert.IsFalse(WindowsProcessService.IsListed(50, 1, "keynova", 4096, own: 50, session: 1), "never Keynova itself");
+        Assert.IsFalse(WindowsProcessService.IsListed(100, 0, "notepad", 4096, own: 50, session: 1), "another session");
+        Assert.IsFalse(WindowsProcessService.IsListed(100, 1, "dwm", 4096, own: 50, session: 1), "protected");
+        Assert.IsFalse(WindowsProcessService.IsListed(100, 1, "notepad", 0, own: 50, session: 1), "ended, kept only by an open handle");
+    }
 }

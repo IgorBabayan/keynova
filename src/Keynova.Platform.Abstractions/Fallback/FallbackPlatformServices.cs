@@ -93,6 +93,14 @@ public sealed class FallbackAutoStartService : IAutoStartService
         throw new PlatformNotSupportedException($"Launch at login is not implemented on {FallbackCapabilityService.CurrentPlatformName} yet.");
 }
 
+public sealed class FallbackAdminShortcutService : IAdminShortcutService
+{
+    public bool IsSupported => false;
+
+    public Task<LaunchResult> SetEnabledAsync(bool enabled, CancellationToken cancellationToken) =>
+        Task.FromResult(LaunchResult.Failed($"Shortcuts in administrator apps are only needed on Windows, not on {FallbackCapabilityService.CurrentPlatformName}."));
+}
+
 public sealed class FallbackWindowPlacementService : IWindowPlacementService
 {
     public ScreenPoint? GetCursorPosition() => null;
