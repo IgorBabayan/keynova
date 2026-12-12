@@ -40,6 +40,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public static TimeSpan SliderDelay { get; set; } = TimeSpan.FromMilliseconds(250);
 
     private readonly ISettingsService _settings;
+    private readonly ISystemPreferences _systemPreferences;
     private readonly IAutoStartService _autoStart;
     private readonly ApplicationCatalog _catalog;
     private readonly CatalogRefresher _refresher;
@@ -134,8 +135,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         IColorSchemeProvider? schemes = null,
         ISecretStore? secrets = null,
         Keynova.Application.Ai.ApiKeyResolver? keys = null,
-        Keynova.Application.Ai.IKeePassXCClient? keePass = null)
+        Keynova.Application.Ai.IKeePassXCClient? keePass = null,
+        ISystemPreferences? systemPreferences = null)
     {
+        _systemPreferences = systemPreferences ?? new NoSystemPreferences();
         _updates = updates;
         _schemes = schemes;
         if (schemes is not null)
@@ -457,6 +460,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         get => _settings.Current.Appearance.EnableAnimations;
         set => Update(s => s with { Appearance = s.Appearance with { EnableAnimations = value } });
     }
+
+    /// <summary>Whether Settings itself animates (the sidebar's gliding highlight and hover fade), as the launcher does.</summary>
+    public bool AnimationsEnabled => LauncherViewModel.AnimationsAllowed(_settings.Current.Appearance, _systemPreferences);
 
     public bool EnableBlur
     {

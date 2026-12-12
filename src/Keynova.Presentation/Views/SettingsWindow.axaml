@@ -99,18 +99,38 @@
     <Style Selector="ListBox.nav">
       <Setter Property="Background" Value="Transparent" />
     </Style>
+    <!-- Sidebar rows look and move like the launcher's results: the item itself stays clear, the row inside
+         draws the selection (motion off) or leaves it to the gliding highlight, and hover fades a layer in. -->
     <Style Selector="ListBox.nav ListBoxItem">
-      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="Padding" Value="0" />
       <Setter Property="Margin" Value="0,1" />
-      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
-    <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ListBox.nav ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.nav ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter, ListBox.nav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.nav ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.nav ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, ListBox.nav ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.nav-row">
+      <Setter Property="CornerRadius" Value="{StaticResource SelectionCornerRadius}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.nav-row > Panel > StackPanel">
+      <Setter Property="Margin" Value="10,8" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem:selected Border.nav-row">
       <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource SelectionBorderBrush}" />
       <Setter Property="BorderThickness" Value="{DynamicResource SelectionBorderThickness}" />
     </Style>
-    <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+    <Style Selector=":is(Control).animated ListBox.nav ListBoxItem:selected Border.nav-row">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.nav-row:pointerover > Panel > Border.hover-fill">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem:selected Border.nav-row > Panel > Border.hover-fill">
+      <Setter Property="Opacity" Value="0" />
     </Style>
     <Style Selector="Border.status-bar">
       <Setter Property="Padding" Value="14,8" />
@@ -122,18 +142,29 @@
 
   <Grid ColumnDefinitions="200,*">
     <!-- Sidebar -->
-    <Border Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
-      <ListBox x:Name="Navigation" Classes="nav" Margin="10,12" ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}"
-               AutomationProperties.Name="Settings sections">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="s:SettingsNavItem">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <c:IconPath Classes="icon" Width="15" Height="15" Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
-              <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
-            </StackPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+    <Border x:Name="Sidebar" Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0"
+            Classes.animated="{Binding AnimationsEnabled}">
+      <Panel Margin="10,12">
+        <!-- Glides to the selected section (SlidingSelection); rows draw the selection themselves when motion is off. -->
+        <Border x:Name="NavigationHighlight" Classes="selection-highlight" />
+        <ListBox x:Name="Navigation" Classes="nav" ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}"
+                 AutomationProperties.Name="Settings sections">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="s:SettingsNavItem">
+              <Border Classes="nav-row">
+                <Panel>
+                  <!-- Hover fades this layer's opacity: fading the row's own background from Transparent flashes. -->
+                  <Border Classes="hover-fill" />
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <c:IconPath Classes="icon" Width="15" Height="15" Data="{Binding IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}" />
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Panel>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Panel>
     </Border>
 
     <Grid Grid.Column="1" RowDefinitions="*,Auto">
