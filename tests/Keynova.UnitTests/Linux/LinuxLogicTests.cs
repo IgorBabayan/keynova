@@ -219,6 +219,8 @@ public sealed class LinuxSessionTests
         StringAssert.Contains(wayland[CapabilityIds.WindowSwitcher].Detail, "X11");
         Assert.AreEqual(CapabilityStatus.Unavailable, x11[CapabilityIds.Elevation].Status, "never offered");
         Assert.AreEqual("Linux (Wayland)", new LinuxCapabilityService(new LinuxSession(true, false, [])).PlatformName);
+        Assert.AreEqual(CapabilityStatus.Unavailable, x11[CapabilityIds.AlertSound].Status, "no sound service, nothing promised");
+        StringAssert.Contains(x11[CapabilityIds.AlertSound].Detail, "libcanberra");
     }
 }
 
@@ -368,6 +370,101 @@ public sealed class LinuxServiceTests
         var noSystemd = new LinuxPowerService(runner, env, _ => false);
         Assert.IsFalse(noSystemd.IsSupported(PowerAction.Sleep));
         Assert.IsFalse(new LinuxPowerService(runner, key => key == "PATH" ? path.Directory : null, _ => true).IsSupported(PowerAction.SignOut), "no session to end");
+    }
+
+    [TestMethod]
+    public void AlertSound_UsesTheSoundThemeThroughLibcanberra_OffTheCallersThread()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Linux-only.");
+        }
+
+        using var path = new FakePath("canberra-gtk-play", "pw-play");
+        var runner = new Runner();
+        var queued = new List<Action>();
+        var sound = new LinuxAlertSoundService(runner, key => key == "PATH" ? path.Directory : null, _ => true, queued.Add);
+
+        Assert.IsTrue(sound.IsSupported);
+        sound.Play();
+        Assert.IsEmpty(runner.Started, "forking waits for the thread pool");
+
+        queued.Single()();
+        Assert.HasCount(1, runner.Started);
+        Assert.AreEqual(path.Program("canberra-gtk-play"), runner.Started[0].Program);
+        CollectionAssert.Contains(runner.Started[0].Arguments, "--id=alarm-clock-elapsed");
+
+        var capability = new LinuxCapabilityService(new LinuxSession(false, true, []), sound: sound).GetCapabilities().Single(c => c.Id == CapabilityIds.AlertSound);
+        Assert.AreEqual(CapabilityStatus.Available, capability.Status);
+        StringAssert.Contains(capability.Detail, "libcanberra");
+    }
+
+    [TestMethod]
+    public void AlertSound_WithoutLibcanberra_PlaysTheFreedesktopThemesFile()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Linux-only.");
+        }
+
+        using var path = new FakePath("paplay", "pw-play");
+        var runner = new Runner();
+        var checkedFiles = new List<string>();
+        Func<string, string?> env = key => key switch { "PATH" => path.Directory, "HOME" => "/home/igor", "XDG_DATA_DIRS" => "/opt/share:/usr/share", _ => null };
+        var sound = new LinuxAlertSoundService(runner, env, file =>
+        {
+            checkedFiles.Add(file);
+            return file.StartsWith("/usr/share/", StringComparison.Ordinal);
+        }, work => work());
+
+        sound.Play();
+        sound.Play();
+
+        const string File = "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga";
+        Assert.HasCount(2, runner.Started);
+        Assert.AreEqual(path.Program("pw-play"), runner.Started[0].Program, "PipeWire first");
+        CollectionAssert.AreEqual(new[] { File }, runner.Started[0].Arguments);
+        CollectionAssert.AreEqual(
+            new[] { "/home/igor/.local/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga", "/opt/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga", File },
+            checkedFiles, "the user's data folder first, and looked up only once");
+
+        using var pulseOnly = new FakePath("paplay");
+        var pulse = new LinuxAlertSoundService(runner, key => key == "PATH" ? pulseOnly.Directory : null, f => f == File, work => work());
+        Assert.AreEqual(pulseOnly.Program("paplay"), pulse.Command!.Value.Program);
+        StringAssert.Contains(new LinuxCapabilityService(new LinuxSession(false, true, []), sound: pulse).GetCapabilities()
+            .Single(c => c.Id == CapabilityIds.AlertSound).Detail, "paplay");
+    }
+
+    [TestMethod]
+    public void AlertSound_StaysSilent_WhenNothingCanPlayIt()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Linux-only.");
+        }
+
+        using var noPlayer = new FakePath("unrelated");
+        var runner = new Runner();
+        var noTool = new LinuxAlertSoundService(runner, key => key == "PATH" ? noPlayer.Directory : null, _ => true, work => work());
+        Assert.IsFalse(noTool.IsSupported);
+        noTool.Play();
+
+        using var players = new FakePath("pw-play");
+        var noTheme = new LinuxAlertSoundService(runner, key => key == "PATH" ? players.Directory : null, _ => false, work => work());
+        Assert.IsFalse(noTheme.IsSupported, "a player without the sound theme has nothing to play");
+        noTheme.Play();
+        Assert.IsEmpty(runner.Started);
+
+        var failing = new LinuxAlertSoundService(new FailingRunner(), key => key == "PATH" ? players.Directory : null, _ => true, work => work());
+        failing.Play();
+    }
+
+    private sealed class FailingRunner : IProcessRunner
+    {
+        public void Start(string program, IReadOnlyList<string> arguments, string? workingDirectory) =>
+            throw new System.ComponentModel.Win32Exception(2, "No such file or directory");
+
+        public (int ExitCode, string Output) Run(string program, IReadOnlyList<string> arguments, TimeSpan timeout) => (1, string.Empty);
     }
 
     [TestMethod]

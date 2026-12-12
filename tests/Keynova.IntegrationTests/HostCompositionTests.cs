@@ -73,6 +73,7 @@ public sealed class HostCompositionTests
             "calculation first, then unit and currency conversions and emoji shortcodes; search shortcuts before Quick Links; the web search stays the first fallback, Ask AI comes after it");
         Assert.IsInstanceOfType<Keynova.Presentation.Services.LauncherController>(host.Services.GetRequiredService<Keynova.Application.Launcher.ICommandPresenter>());
         Assert.AreEqual(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || (OperatingSystem.IsLinux() && Keynova.Platform.Linux.LinuxSession.Current.IsX11), host.Services.GetRequiredService<Keynova.Platform.Abstractions.IPasteService>().IsSupported);
+        Assert.IsNotNull(host.Services.GetRequiredService<Keynova.Platform.Abstractions.IAlertSoundService>(), "timers and reminders can play the system's sound");
     }
 
     [TestMethod]

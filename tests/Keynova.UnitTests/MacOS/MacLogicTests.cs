@@ -281,5 +281,21 @@ public sealed class MacServiceLogicTests
         Assert.AreEqual(CapabilityStatus.NotImplemented, trusted[CapabilityIds.WindowSwitcher].Status, "reported, not faked");
         Assert.AreEqual(CapabilityStatus.NotImplemented, trusted[CapabilityIds.Processes].Status);
         Assert.AreEqual("macOS", new MacCapabilityService().PlatformName);
+        Assert.AreEqual(CapabilityStatus.Available, trusted[CapabilityIds.AlertSound].Status);
+        StringAssert.Contains(trusted[CapabilityIds.AlertSound].Detail, "System Settings");
+    }
+
+    [TestMethod]
+    public void AlertSound_PlaysTheUsersAlertSound_AndNeverThrows()
+    {
+        var beeps = 0;
+        var sound = new MacAlertSoundService(beep: () => beeps++);
+
+        Assert.IsTrue(sound.IsSupported);
+        sound.Play();
+        sound.Play();
+        Assert.AreEqual(2, beeps);
+
+        new MacAlertSoundService(beep: () => throw new EntryPointNotFoundException("NSBeep")).Play();
     }
 }

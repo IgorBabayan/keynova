@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Keynova.Application.Reminders;
+using Keynova.Platform.Abstractions;
 using Keynova.Presentation.Services;
 using Keynova.Presentation.Views;
 using Keynova.Tests.Shared;
@@ -65,6 +66,76 @@ public sealed class ReminderAlertUiTests
         Assert.IsNotNull(controller.Window);
         Assert.AreEqual(1, controller.Window.FindControl<ItemsControl>("AlertList")!.ItemCount);
     });
+
+    [TestMethod]
+    public void TheSystemSound_PlaysOnceWhenSomethingStartsRinging() => HeadlessSetup.Run(async () =>
+    {
+        var time = new ManualTimeProvider(Start);
+        using var reminders = new ReminderService(new InMemoryReminderStore(), time);
+        await reminders.StartAsync();
+        var sound = new CountingSound();
+        using var controller = new ReminderAlertController(reminders, new AvaloniaUiDispatcher(), time, sound);
+
+        controller.Attach();
+        reminders.Add(ReminderKind.Timer, "Tea", Start.AddMinutes(3));
+        reminders.Add(ReminderKind.Reminder, "Standup", Start.AddMinutes(3));
+        reminders.Add(ReminderKind.Timer, "Pasta", Start.AddMinutes(4));
+        LauncherUi.Pump();
+        Assert.AreEqual(0, sound.Plays, "silent until something is due");
+
+        time.Advance(TimeSpan.FromMinutes(3));
+        LauncherUi.Pump();
+        Assert.AreEqual(1, sound.Plays, "two due together ring once");
+
+        reminders.Remove(reminders.Ringing.Single(r => r.Message == "Standup").Id);
+        LauncherUi.Pump();
+        Assert.AreEqual(1, sound.Plays, "dismissing one doesn't ring again for the rest");
+
+        time.Advance(TimeSpan.FromMinutes(1));
+        LauncherUi.Pump();
+        Assert.AreEqual(2, sound.Plays, "a new one rings while the card is open");
+
+        reminders.Snooze(reminders.Ringing.Single(r => r.Message == "Tea").Id);
+        LauncherUi.Pump();
+        Assert.AreEqual(2, sound.Plays);
+
+        time.Advance(ReminderService.SnoozeTime);
+        LauncherUi.Pump();
+        Assert.AreEqual(3, sound.Plays, "a snoozed one rings again");
+
+        reminders.DismissAll();
+        LauncherUi.Pump();
+        reminders.Add(ReminderKind.Timer, "Eggs", time.GetUtcNow().AddMinutes(1));
+        time.Advance(TimeSpan.FromMinutes(1));
+        LauncherUi.Pump();
+        Assert.AreEqual(4, sound.Plays, "rings again after everything was dismissed");
+    });
+
+    [TestMethod]
+    public void TheSystemSound_PlaysOnStart_ForOnesThatRangWhileKeynovaWasClosed() => HeadlessSetup.Run(async () =>
+    {
+        var time = new ManualTimeProvider(Start);
+        var store = new InMemoryReminderStore { Saved = [new Reminder("m", ReminderKind.Reminder, "Standup", Start.AddHours(-1), Start.AddHours(-2))] };
+        using var reminders = new ReminderService(store, time);
+        await reminders.StartAsync();
+        var sound = new CountingSound();
+        using var controller = new ReminderAlertController(reminders, new AvaloniaUiDispatcher(), time, sound);
+
+        controller.Attach();
+        LauncherUi.Pump();
+        LauncherUi.Pump();
+
+        Assert.AreEqual(1, sound.Plays);
+    });
+
+    private sealed class CountingSound : IAlertSoundService
+    {
+        public int Plays { get; private set; }
+
+        public bool IsSupported => true;
+
+        public void Play() => Plays++;
+    }
 
     [TestMethod]
     public void TheCard_SitsInTheCornerAboveTheTaskbar()

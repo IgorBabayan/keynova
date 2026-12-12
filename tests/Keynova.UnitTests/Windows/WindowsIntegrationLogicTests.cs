@@ -137,5 +137,35 @@ public sealed class WindowsIntegrationLogicTests
         StringAssert.Contains(capabilities[CapabilityIds.Processes].Detail, "administrator");
         StringAssert.Contains(capabilities[CapabilityIds.WindowSwitcher].Detail, "administrator", "the UIPI limit is stated");
         Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.Tray].Status);
+        Assert.AreEqual(CapabilityStatus.Available, capabilities[CapabilityIds.AlertSound].Status);
+        StringAssert.Contains(capabilities[CapabilityIds.AlertSound].Detail, "sound scheme");
+    }
+
+    [TestMethod]
+    public void AlertSound_PlaysTheSchemesNotificationSound_WithoutWaitingOrFallingBackToABeep()
+    {
+        var played = new List<(string Alias, uint Flags)>();
+        var sound = new WindowsAlertSoundService(playSound: (alias, flags) =>
+        {
+            played.Add((alias, flags));
+            return true;
+        });
+
+        Assert.IsTrue(sound.IsSupported);
+        sound.Play();
+
+        Assert.HasCount(1, played);
+        Assert.AreEqual("Notification.Default", played[0].Alias);
+        Assert.AreEqual(WindowsAlertSoundService.SND_ALIAS, played[0].Flags & WindowsAlertSoundService.SND_ALIAS);
+        Assert.AreEqual(WindowsAlertSoundService.SND_ASYNC, played[0].Flags & WindowsAlertSoundService.SND_ASYNC, "never blocks the UI thread");
+        Assert.AreEqual(WindowsAlertSoundService.SND_NODEFAULT, played[0].Flags & WindowsAlertSoundService.SND_NODEFAULT, "a scheme set to (None) stays silent");
+        Assert.AreEqual(WindowsAlertSoundService.SND_SYSTEM, played[0].Flags & WindowsAlertSoundService.SND_SYSTEM, "plays at the system-sounds volume");
+    }
+
+    [TestMethod]
+    public void AlertSound_NeverThrows()
+    {
+        new WindowsAlertSoundService(playSound: (_, _) => false).Play();
+        new WindowsAlertSoundService(playSound: (_, _) => throw new DllNotFoundException("winmm.dll")).Play();
     }
 }

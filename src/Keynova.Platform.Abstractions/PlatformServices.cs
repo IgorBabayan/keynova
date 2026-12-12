@@ -202,6 +202,18 @@ public interface ISystemPreferences
 /// <param name="Link">Links and accents.</param>
 public sealed record HighContrastPalette(uint Background, uint Text, uint Highlight, uint HighlightText, uint Disabled, uint Link);
 
+/// <summary>
+/// Plays the operating system's own alert sound when a timer or reminder is due, so it follows the user's sound
+/// scheme, volume and mute.
+/// </summary>
+public interface IAlertSoundService
+{
+    bool IsSupported { get; }
+
+    /// <summary>Starts the sound and returns at once without waiting for it to finish. Never throws.</summary>
+    void Play();
+}
+
 public sealed class NoSystemPreferences : ISystemPreferences
 {
     public bool PrefersReducedMotion => false;
@@ -245,6 +257,7 @@ public static class CapabilityIds
     public const string Processes = "system.processes";
     public const string ClipboardHistory = "system.clipboard-history";
     public const string Paste = "input.paste";
+    public const string AlertSound = "system.alert-sound";
 }
 
 public interface IPlatformCapabilityService

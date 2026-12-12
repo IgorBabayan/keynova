@@ -35,6 +35,10 @@ public sealed class FallbackPlatformTests
         var tray = capabilities.Single(c => c.Id == CapabilityIds.Tray);
         Assert.AreEqual(CapabilityStatus.Limited, tray.Status);
         StringAssert.Contains(tray.Detail, "keynova --quit");
+        var sound = new FallbackAlertSoundService();
+        Assert.IsFalse(sound.IsSupported);
+        sound.Play();
+        Assert.AreEqual(CapabilityStatus.NotImplemented, capabilities.Single(c => c.Id == CapabilityIds.AlertSound).Status);
         var adminShortcuts = new FallbackAdminShortcutService();
         Assert.IsFalse(adminShortcuts.IsSupported);
         Assert.AreEqual(LaunchStatus.Failed, (await adminShortcuts.SetEnabledAsync(true, CancellationToken.None)).Status);

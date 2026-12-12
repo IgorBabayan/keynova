@@ -1,4 +1,5 @@
 using Keynova.Application.Reminders;
+using Keynova.Platform.Abstractions;
 using Keynova.Presentation.ViewModels;
 using Keynova.Presentation.Views;
 
@@ -6,10 +7,14 @@ namespace Keynova.Presentation.Services;
 
 /// <summary>
 /// Shows the alert card while a timer or reminder is ringing and closes it when none is. The window only exists while
-/// it is needed, so it costs nothing the rest of the time.
+/// it is needed, so it costs nothing the rest of the time. Plays the system's alert sound once whenever something starts
+/// ringing, not again while it keeps ringing.
 /// </summary>
-public sealed class ReminderAlertController(ReminderService reminders, IUiDispatcher ui, TimeProvider? time = null) : IDisposable
+public sealed class ReminderAlertController(ReminderService reminders, IUiDispatcher ui, TimeProvider? time = null, IAlertSoundService? sound = null) : IDisposable
 {
+    // What was ringing at the last sync, by id and due time: a snoozed one rings again with a new due time.
+    private HashSet<(string Id, DateTimeOffset DueAt)> _sounded = [];
+    private HashSet<(string Id, DateTimeOffset DueAt)> _next = [];
     private ReminderAlertWindow? _window;
     private ReminderAlertsViewModel? _viewModel;
     private bool _attached;
@@ -48,9 +53,12 @@ public sealed class ReminderAlertController(ReminderService reminders, IUiDispat
         var ringing = reminders.Ringing;
         if (ringing.Count == 0)
         {
+            _sounded.Clear();
             Close();
             return;
         }
+
+        PlaySoundForNew(ringing);
 
         if (_window is null)
         {
@@ -67,6 +75,24 @@ public sealed class ReminderAlertController(ReminderService reminders, IUiDispat
         if (!_window.IsVisible)
         {
             _window.Show();
+        }
+    }
+
+    private void PlaySoundForNew(IReadOnlyList<Reminder> ringing)
+    {
+        var isNew = false;
+        _next.Clear();
+        foreach (var reminder in ringing)
+        {
+            var key = (reminder.Id, reminder.DueAt);
+            _next.Add(key);
+            isNew |= !_sounded.Contains(key);
+        }
+
+        (_sounded, _next) = (_next, _sounded);
+        if (isNew)
+        {
+            sound?.Play();
         }
     }
 
