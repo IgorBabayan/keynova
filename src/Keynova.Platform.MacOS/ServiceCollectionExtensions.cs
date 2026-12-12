@@ -33,6 +33,7 @@ public sealed class MacCapabilityService(Func<bool>? accessibilityTrusted = null
             new(CapabilityIds.ClipboardHistory, "Clipboard history", CapabilityStatus.Available, "Skips content password managers mark as concealed"),
             new(CapabilityIds.Paste, "Paste into the previous app", trusted ? CapabilityStatus.Available : CapabilityStatus.Limited,
                 trusted ? "Accessibility permission granted" : "Needs Accessibility permission (System Settings → Privacy & Security)"),
+            new(CapabilityIds.AlertSound, "Sound for timers and reminders", CapabilityStatus.Available, "The alert sound chosen in System Settings → Sound"),
         ];
     }
 }
@@ -58,6 +59,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISystemPowerService>(sp => new MacPowerService(sp.GetRequiredService<IProcessRunner>(), sp.GetService<ILogger<MacPowerService>>()));
         services.AddSingleton<IClipboardMonitor>(sp => new MacClipboardMonitor(sp.GetService<ILogger<MacClipboardMonitor>>()));
         services.AddSingleton<IPasteService, MacPasteService>();
+        services.AddSingleton<IAlertSoundService>(sp => new MacAlertSoundService(sp.GetService<ILogger<MacAlertSoundService>>()));
         services.AddSingleton<ISecretStore, MacSecretStore>();
         services.AddSingleton<ISystemPreferences>(_ => new MacSystemPreferences());
         services.AddSingleton<ISystemInfoService, MacSystemInfoService>();

@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Keynova.Platform.Linux;
 
 /// <summary>What Keynova can do in this Linux session, shown in Settings → Advanced.</summary>
-public sealed class LinuxCapabilityService(LinuxSession? session = null, ISystemPowerService? power = null) : IPlatformCapabilityService
+public sealed class LinuxCapabilityService(LinuxSession? session = null, ISystemPowerService? power = null, LinuxAlertSoundService? sound = null) : IPlatformCapabilityService
 {
     private readonly LinuxSession _session = session ?? LinuxSession.Current;
 
@@ -38,6 +38,11 @@ public sealed class LinuxCapabilityService(LinuxSession? session = null, ISystem
             new(CapabilityIds.ClipboardHistory, "Clipboard history", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable,
                 x11 ? "XFixes; skips content password managers mark as secret" : x11Only),
             new(CapabilityIds.Paste, "Paste into the previous app", x11 ? CapabilityStatus.Available : CapabilityStatus.Unavailable, x11 ? "XTest" : x11Only),
+            sound?.Command is { } play
+                ? new(CapabilityIds.AlertSound, "Sound for timers and reminders", CapabilityStatus.Available,
+                    Path.GetFileName(play.Program) == "canberra-gtk-play" ? "Your sound theme, through libcanberra" : $"The freedesktop sound theme, through {Path.GetFileName(play.Program)}")
+                : new(CapabilityIds.AlertSound, "Sound for timers and reminders", CapabilityStatus.Unavailable,
+                    "Needs libcanberra (canberra-gtk-play), or the freedesktop sound theme with PipeWire or PulseAudio"),
         ];
     }
 }
@@ -70,10 +75,14 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IClipboardMonitor>(sp => new X11ClipboardMonitor(
             sp.GetService<Microsoft.Extensions.Logging.ILogger<X11ClipboardMonitor>>(), sp.GetRequiredService<LinuxSession>()));
         services.AddSingleton<IPasteService>(sp => new X11PasteService(sp.GetRequiredService<LinuxSession>()));
+        services.AddSingleton(sp => new LinuxAlertSoundService(
+            sp.GetRequiredService<IProcessRunner>(), logger: sp.GetService<Microsoft.Extensions.Logging.ILogger<LinuxAlertSoundService>>()));
+        services.AddSingleton<IAlertSoundService>(sp => sp.GetRequiredService<LinuxAlertSoundService>());
         services.AddSingleton<ISecretStore, LinuxSecretStore>();
         services.AddSingleton<ISystemPreferences>(sp => new LinuxSystemPreferences(sp.GetRequiredService<IProcessRunner>()));
         services.AddSingleton<ISystemInfoService, SystemInfoService>();
-        services.AddSingleton<IPlatformCapabilityService>(sp => new LinuxCapabilityService(sp.GetRequiredService<LinuxSession>(), sp.GetRequiredService<ISystemPowerService>()));
+        services.AddSingleton<IPlatformCapabilityService>(sp => new LinuxCapabilityService(
+            sp.GetRequiredService<LinuxSession>(), sp.GetRequiredService<ISystemPowerService>(), sp.GetRequiredService<LinuxAlertSoundService>()));
         return services;
     }
 }

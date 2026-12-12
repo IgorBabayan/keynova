@@ -129,7 +129,17 @@ public sealed class FallbackCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.Processes, "Quit and force quit apps", CapabilityStatus.NotImplemented),
         new(CapabilityIds.ClipboardHistory, "Clipboard history", CapabilityStatus.NotImplemented),
         new(CapabilityIds.Paste, "Paste into the previous app", CapabilityStatus.NotImplemented),
+        new(CapabilityIds.AlertSound, "Sound for timers and reminders", CapabilityStatus.NotImplemented),
     ];
+}
+
+public sealed class FallbackAlertSoundService : IAlertSoundService
+{
+    public bool IsSupported => false;
+
+    public void Play()
+    {
+    }
 }
 
 public sealed class FallbackPowerService : ISystemPowerService

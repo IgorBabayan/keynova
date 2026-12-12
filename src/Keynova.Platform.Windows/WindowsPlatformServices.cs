@@ -108,6 +108,7 @@ public sealed class WindowsCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.Processes, "Quit and force quit apps", CapabilityStatus.Available, "Quit closes the app's windows; not apps running as administrator"),
         new(CapabilityIds.ClipboardHistory, "Clipboard history", CapabilityStatus.Available, "Text only; skips content password managers mark as private"),
         new(CapabilityIds.Paste, "Paste into the previous app", CapabilityStatus.Available, "Ctrl+V once the app is back in front; not into apps running as administrator"),
+        new(CapabilityIds.AlertSound, "Sound for timers and reminders", CapabilityStatus.Available, "The Notification sound of your Windows sound scheme"),
     ];
 }
 
@@ -134,6 +135,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISystemPowerService, WindowsPowerService>();
         services.AddSingleton<IClipboardMonitor, WindowsClipboardMonitor>();
         services.AddSingleton<IPasteService, WindowsPasteService>();
+        services.AddSingleton<IAlertSoundService>(sp => new WindowsAlertSoundService(sp.GetService<Microsoft.Extensions.Logging.ILogger<WindowsAlertSoundService>>()));
         services.AddSingleton<ISecretStore, WindowsSecretStore>();
         services.AddSingleton<ISystemInfoService, WindowsSystemInfoService>();
         services.AddSingleton<IPlatformCapabilityService, WindowsCapabilityService>();
