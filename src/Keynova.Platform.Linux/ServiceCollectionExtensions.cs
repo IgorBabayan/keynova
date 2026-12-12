@@ -81,6 +81,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISecretStore, LinuxSecretStore>();
         services.AddSingleton<ISystemPreferences>(sp => new LinuxSystemPreferences(sp.GetRequiredService<IProcessRunner>()));
         services.AddSingleton<ISystemInfoService, SystemInfoService>();
+        services.AddSingleton<ISystemSettingsService>(sp => new LinuxSystemSettings(
+            sp.GetRequiredService<IProcessRunner>(), sp.GetRequiredService<LinuxSession>(), logger: sp.GetService<Microsoft.Extensions.Logging.ILogger<LinuxSystemSettings>>()));
         services.AddSingleton<IPlatformCapabilityService>(sp => new LinuxCapabilityService(
             sp.GetRequiredService<LinuxSession>(), sp.GetRequiredService<ISystemPowerService>(), sp.GetRequiredService<LinuxAlertSoundService>()));
         return services;

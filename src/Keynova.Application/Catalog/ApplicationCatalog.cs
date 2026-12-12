@@ -18,6 +18,7 @@ public sealed class ApplicationCatalog : IDisposable
     public const string ApplicationIdPrefix = "app:";
     public const string CommandIdPrefix = "cmd:";
     public const string LinkIdPrefix = "link:";
+    public const string SettingIdPrefix = "setting:";
 
     private readonly IApplicationDiscoveryService _discovery;
     private readonly ICommandRegistry _commands;
@@ -325,15 +326,17 @@ public sealed class ApplicationCatalog : IDisposable
                 continue;
             }
 
+            var kind = source.Kind == SearchItemKind.Setting ? SearchItemKind.Setting : SearchItemKind.Link;
+            var prefix = kind == SearchItemKind.Setting ? SettingIdPrefix : LinkIdPrefix;
             foreach (var listItem in sourceItems)
             {
-                var id = LinkIdPrefix + listItem.Id;
+                var id = prefix + listItem.Id;
                 items.Add(new SearchItem
                 {
                     Id = id,
                     Title = listItem.Title,
                     Subtitle = listItem.Subtitle,
-                    Kind = SearchItemKind.Link,
+                    Kind = kind,
                     Payload = listItem,
                     Alias = aliases.GetValueOrDefault(id),
                     Keywords = listItem.Keywords,

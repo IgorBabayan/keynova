@@ -39,6 +39,7 @@ public sealed class HostCompositionTests
             typeof(Keynova.Extensions.BuiltIn.SnippetPaster), typeof(Keynova.Extensions.BuiltIn.EmojiLibrary), typeof(Keynova.Application.Reminders.ReminderService), typeof(Keynova.Application.Reminders.IReminderStore),
             typeof(Keynova.Application.Conversion.ExchangeRates), typeof(Keynova.Application.Conversion.IExchangeRateSource),
             typeof(Keynova.Application.Ai.IAiClient), typeof(Keynova.Application.Ai.IKeePassXCClient), typeof(Keynova.Application.Ai.IKeyCommandRunner),
+            typeof(ISystemSettingsService), typeof(Keynova.Extensions.BuiltIn.SystemSettingsLibrary),
         ];
 
         foreach (var type in required)
@@ -61,6 +62,7 @@ public sealed class HostCompositionTests
                 "keynova.settings", "keynova.reindex", "keynova.toggle-launch-at-login", "keynova.quit",
                 "keynova.search-files", "keynova.clipboard-history", "keynova.system-information", "keynova.switch-windows",
                 "keynova.search-snippets", "keynova.create-snippet", "keynova.search-emoji", "keynova.kill-process", "keynova.timers-reminders",
+                "keynova.system-settings",
                 "keynova.lock", "keynova.sleep", "keynova.sign-out", "keynova.restart", "keynova.shut-down",
                 "keynova.ask-ai",
             },

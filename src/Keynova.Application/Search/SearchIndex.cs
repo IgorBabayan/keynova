@@ -10,6 +10,9 @@ public enum SearchItemKind
 
     /// <summary>A saved link (Quick Link) from an <c>IItemSource</c>; the payload is a <c>ListItem</c>.</summary>
     Link,
+
+    /// <summary>A page of the system settings app from an <c>IItemSource</c>; the payload is a <c>ListItem</c>.</summary>
+    Setting,
 }
 
 /// <summary>An immutable searchable entry. The payload is the <c>AppEntry</c> or <c>IKeynovaCommand</c>.</summary>

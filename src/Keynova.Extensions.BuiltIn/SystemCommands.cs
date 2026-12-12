@@ -124,6 +124,9 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<Keynova.Platform.Abstractions.IClipboardService>(), sp.GetRequiredService<Keynova.Application.Settings.ISettingsService>(),
             sp.GetService<Keynova.Platform.Abstractions.IPasteService>(), sp.GetService<Keynova.Application.Storage.IUsageStore>(), sp.GetService<TimeProvider>()));
         services.AddSingleton<IKeynovaCommand, SearchEmojiCommand>();
+        services.AddSingleton<SystemSettingsLibrary>();
+        services.AddSingleton<IKeynovaCommand, SearchSystemSettingsCommand>();
+        services.AddSingleton<Keynova.Application.Catalog.IItemSource, SystemSettingsSource>();
 
         services.AddSingleton<FileIndex>();
         services.AddSingleton<ClipboardHistory>();

@@ -20,11 +20,16 @@ public sealed class LauncherCommandTests
     private sealed class Fixture : IDisposable
     {
         public Fixture(params IKeynovaCommand[] commands)
+            : this([], commands)
+        {
+        }
+
+        public Fixture(IItemSource[] sources, params IKeynovaCommand[] commands)
         {
             Shell = new FakeShell();
             var registry = new CommandRegistry([List, .. commands]);
             Links = new QuickLinkSource(Shell, Clipboard, Settings);
-            Catalog = new ApplicationCatalog(Discovery, registry, Settings, new CatalogRefresher(), NullLogger<ApplicationCatalog>.Instance, sources: [Links]);
+            Catalog = new ApplicationCatalog(Discovery, registry, Settings, new CatalogRefresher(), NullLogger<ApplicationCatalog>.Instance, sources: [Links, .. sources]);
             Catalog.RefreshAsync().GetAwaiter().GetResult();
             var opener = TestOpeners.Create(new FakeLauncher());
             Shortcuts = new ApplicationShortcutManager(new FakeHotkeyService(), Settings, Catalog, opener, NullLogger<ApplicationShortcutManager>.Instance);
@@ -118,6 +123,23 @@ public sealed class LauncherCommandTests
         f.ViewModel.Query = "2+2";
 
         Assert.IsTrue(f.ViewModel.IsEmpty);
+    }
+
+    [TestMethod]
+    public void SystemSettings_AreFoundByTyping_InTheirOwnGroup()
+    {
+        var settings = new InMemorySettingsService();
+        using var source = new SystemSettingsSource(new SystemSettingsLibrary(new SystemSettingsTests.FakeSettings()), settings);
+        using var f = new Fixture([source]);
+
+        f.ViewModel.Query = string.Empty;
+        CollectionAssert.DoesNotContain(f.Headers, "System Settings", "dozens of pages would bury everything else");
+
+        f.ViewModel.Query = "wireless";
+        Assert.AreEqual("Wi-Fi", f.ViewModel.Results[0].Title);
+        Assert.AreEqual("System Setting", f.ViewModel.Results[0].Accessory);
+        CollectionAssert.Contains(f.Headers, "System Settings");
+        Assert.AreEqual("Open Setting", f.ViewModel.PrimaryActionTitle);
     }
 
     [TestMethod]

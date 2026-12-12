@@ -47,6 +47,7 @@ internal static class PlatformRegistration
         services.AddSingleton<IAlertSoundService, FallbackAlertSoundService>();
         services.AddSingleton<ISecretStore, FallbackSecretStore>();
         services.AddSingleton<ISystemInfoService, SystemInfoService>();
+        services.AddSingleton<ISystemSettingsService, NoSystemSettings>();
         services.AddSingleton<IPlatformCapabilityService, FallbackCapabilityService>();
         return services;
     }
