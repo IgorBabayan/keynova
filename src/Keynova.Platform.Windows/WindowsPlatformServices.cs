@@ -138,6 +138,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IAlertSoundService>(sp => new WindowsAlertSoundService(sp.GetService<Microsoft.Extensions.Logging.ILogger<WindowsAlertSoundService>>()));
         services.AddSingleton<ISecretStore, WindowsSecretStore>();
         services.AddSingleton<ISystemInfoService, WindowsSystemInfoService>();
+        services.AddSingleton<ISystemSettingsService, WindowsSystemSettings>();
         services.AddSingleton<IPlatformCapabilityService, WindowsCapabilityService>();
         return services;
     }

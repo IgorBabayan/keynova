@@ -1382,6 +1382,8 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         AddGroup("Applications", SearchItemKind.Application);
         AddGroup("Commands", SearchItemKind.Command);
         AddGroup("Quick Links", SearchItemKind.Link);
+
+        // Settings pages are found by typing (dozens of them would bury everything else); favorites and recent ones show above.
         return (rows, results);
 
         void AddGroup(string title, SearchItemKind kind)
@@ -1427,6 +1429,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             {
                 SearchItemKind.Application => "Applications",
                 SearchItemKind.Link => "Quick Links",
+                SearchItemKind.Setting => "System Settings",
                 _ => "Commands",
             }));
             foreach (var hit in group)
@@ -1464,6 +1467,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     {
         SearchItemKind.Application => "Application",
         SearchItemKind.Link => "Quick Link",
+        SearchItemKind.Setting => "System Setting",
         SearchItemKind.Command => "Command",
         _ => string.Empty,
     };

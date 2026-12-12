@@ -1,0 +1,223 @@
+using Keynova.Platform.Abstractions;
+using Keynova.Platform.Linux;
+using Keynova.Platform.MacOS;
+using Keynova.Platform.Windows;
+using Keynova.Tests.Shared;
+
+namespace Keynova.UnitTests.Platform;
+
+[TestClass]
+public sealed class SystemSettingsServiceTests
+{
+    private static IReadOnlyList<SystemSettingsPage> Load(ISystemSettingsService service)
+    {
+        var pending = service.LoadPagesAsync(CancellationToken.None);
+        return pending.IsCompleted ? pending.Result : pending.AsTask().GetAwaiter().GetResult();
+    }
+
+    [TestMethod]
+    public void WindowsPages_AreBuiltInMsSettingsUris()
+    {
+        var service = new WindowsSystemSettings(new FakeShell());
+
+        var pending = service.LoadPagesAsync(CancellationToken.None);
+        Assert.IsTrue(pending.IsCompletedSuccessfully, "a built-in table needs no thread hop");
+        var pages = pending.Result;
+
+        Assert.IsTrue(pages.Count >= 60, "the main pages of every section");
+        Assert.IsTrue(pages.All(p => p.Id.StartsWith("ms-settings:", StringComparison.Ordinal)));
+        Assert.AreEqual(pages.Count, pages.Select(p => p.Id).Distinct(StringComparer.Ordinal).Count(), "IDs are unique");
+        Assert.IsTrue(pages.All(p => p.Title.Length > 0 && p.Location.StartsWith("Settings › ", StringComparison.Ordinal)));
+        Assert.AreSame(pages, Load(service), "built once");
+        var wifi = pages.Single(p => p.Id == "ms-settings:network-wifi");
+        Assert.AreEqual("Wi-Fi", wifi.Title);
+        CollectionAssert.Contains(wifi.Keywords.ToArray(), "wireless");
+    }
+
+    [TestMethod]
+    public void MacPanes_AreBuiltInSystemPreferencesUrls()
+    {
+        var pages = Load(new MacSystemSettings(new FakeShell()));
+
+        Assert.IsTrue(pages.Count >= 30);
+        Assert.IsTrue(pages.All(p => p.Id.StartsWith("x-apple.systempreferences:com.apple.", StringComparison.Ordinal)));
+        Assert.AreEqual(pages.Count, pages.Select(p => p.Id).Distinct(StringComparer.Ordinal).Count());
+        Assert.IsTrue(pages.All(p => p.Location == "System Settings"));
+        Assert.IsTrue(pages.Any(p => p.Title == "Displays"));
+    }
+
+    [TestMethod]
+    public async Task OpeningAPage_OpensItsUriThroughTheShell()
+    {
+        var shell = new FakeShell();
+        var service = new WindowsSystemSettings(shell);
+        var display = Load(service).Single(p => p.Title == "Display");
+
+        var result = await service.OpenAsync(display, CancellationToken.None);
+
+        Assert.AreEqual(LaunchStatus.Success, result.Status);
+        Assert.AreEqual("ms-settings:display", shell.OpenedUrls.Single().OriginalString);
+
+        shell.NextResult = LaunchResult.Failed("No handler.");
+        Assert.AreEqual(LaunchStatus.Failed, (await service.OpenAsync(display, CancellationToken.None)).Status, "the shell's answer is passed on");
+    }
+
+    [TestMethod]
+    public async Task PagesKeynovaDidNotList_AreNotOpened()
+    {
+        var shell = new FakeShell();
+        var service = new MacSystemSettings(shell);
+
+        var result = await service.OpenAsync(new SystemSettingsPage("x-apple.systempreferences:evil", "Evil", "System Settings", []), CancellationToken.None);
+
+        Assert.AreEqual(LaunchStatus.Failed, result.Status);
+        Assert.AreEqual(0, shell.OpenedUrls.Count);
+    }
+
+    [TestMethod]
+    public async Task WithoutAnImplementation_NothingIsOffered()
+    {
+        var service = new NoSystemSettings();
+
+        Assert.IsFalse(service.IsSupported);
+        Assert.IsNotNull(service.UnavailableReason);
+        Assert.AreEqual(0, Load(service).Count);
+        Assert.AreEqual(LaunchStatus.Failed, (await service.OpenAsync(new SystemSettingsPage("x", "X", "Y", []), CancellationToken.None)).Status);
+    }
+}
+
+[TestClass]
+public sealed class LinuxSystemSettingsTests
+{
+    private sealed class Runner : IProcessRunner
+    {
+        public List<(string Program, string[] Arguments)> Started { get; } = [];
+
+        public void Start(string program, IReadOnlyList<string> arguments, string? workingDirectory) => Started.Add((program, arguments.ToArray()));
+
+        public (int ExitCode, string Output) Run(string program, IReadOnlyList<string> arguments, TimeSpan timeout) => (0, string.Empty);
+    }
+
+    private sealed class Folders : IDisposable
+    {
+        public Folders()
+        {
+            Root = Path.Combine(Path.GetTempPath(), "keynova-settings-" + Guid.NewGuid().ToString("n"));
+            User = Directory.CreateDirectory(Path.Combine(Root, "user")).FullName;
+            System = Directory.CreateDirectory(Path.Combine(Root, "system")).FullName;
+            Bin = Directory.CreateDirectory(Path.Combine(Root, "bin")).FullName;
+            foreach (var program in new[] { "gnome-control-center", "systemsettings" })
+            {
+                var file = Path.Combine(Bin, program);
+                File.WriteAllText(file, "#!/bin/sh\n");
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                }
+            }
+        }
+
+        public string Root { get; }
+
+        public string User { get; }
+
+        public string System { get; }
+
+        public string Bin { get; }
+
+        public void Write(string folder, string name, string content) => File.WriteAllText(Path.Combine(folder, name), "[Desktop Entry]\nType=Application\n" + content);
+
+        public LinuxSystemSettings Service(Runner runner, params string[] desktops) =>
+            new(runner, new LinuxSession(false, true, desktops), [User, System], Bin, "de_DE.UTF-8");
+
+        public void Dispose() => Directory.Delete(Root, recursive: true);
+    }
+
+    private static Folders Create()
+    {
+        var folders = new Folders();
+        folders.Write(folders.System, "gnome-wifi-panel.desktop",
+            "Name=Wi-Fi\nName[de]=WLAN\nKeywords=Network;Wireless;\nExec=gnome-control-center wifi\nNoDisplay=true\nOnlyShowIn=GNOME;Unity;\n");
+        folders.Write(folders.System, "gnome-display-panel.desktop",
+            "Name=Displays\nExec=gnome-control-center display\nNoDisplay=true\nOnlyShowIn=GNOME;\n");
+        folders.Write(folders.System, "gnome-hidden-panel.desktop",
+            "Name=Hidden\nExec=gnome-control-center hidden\nNoDisplay=true\nOnlyShowIn=GNOME;\n");
+        folders.Write(folders.System, "gnome-missing-panel.desktop",
+            "Name=Missing\nExec=not-installed-control-center missing\nOnlyShowIn=GNOME;\n");
+        folders.Write(folders.System, "kcm_kscreen.desktop",
+            "Name=Display Configuration\nX-KDE-Keywords=Monitor,Resolution,Screen\nExec=systemsettings kcm_kscreen\nNoDisplay=true\nOnlyShowIn=KDE;\n");
+        folders.Write(folders.System, "org.gnome.Nautilus.desktop", "Name=Files\nExec=nautilus\n");
+
+        // The user's copy hides the system panel.
+        folders.Write(folders.User, "gnome-hidden-panel.desktop", "Name=Hidden\nHidden=true\n");
+        return folders;
+    }
+
+    [TestMethod]
+    public void GnomePanels_AreReadFromTheirDesktopFiles()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Settings panels are found the Linux way.");
+        }
+
+        using var folders = Create();
+        var service = folders.Service(new Runner(), "ubuntu", "GNOME");
+
+        var pages = service.Scan(CancellationToken.None);
+
+        CollectionAssert.AreEqual(new[] { "Displays", "WLAN" }, pages.Select(p => p.Title).ToArray(),
+            "translated names; other desktops' panels, hidden ones, apps and panels whose program is missing are left out");
+        var wifi = pages.Single(p => p.Title == "WLAN");
+        Assert.AreEqual("gnome-wifi-panel.desktop", wifi.Id);
+        Assert.AreEqual("Settings", wifi.Location);
+        CollectionAssert.AreEqual(new[] { "Network", "Wireless" }, wifi.Keywords.ToArray());
+    }
+
+    [TestMethod]
+    public async Task KdeModules_KeepTheirCommaSeparatedKeywords_AndOpenInSystemSettings()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Settings panels are found the Linux way.");
+        }
+
+        using var folders = Create();
+        var runner = new Runner();
+        var service = folders.Service(runner, "KDE");
+
+        var pages = await service.LoadPagesAsync(CancellationToken.None);
+        var display = pages.Single();
+        var result = await service.OpenAsync(display, CancellationToken.None);
+
+        Assert.AreEqual("Display Configuration", display.Title);
+        Assert.AreEqual("System Settings", display.Location);
+        CollectionAssert.AreEqual(new[] { "Monitor", "Resolution", "Screen" }, display.Keywords.ToArray());
+        Assert.AreEqual(LaunchStatus.Success, result.Status);
+        Assert.AreEqual(Path.Combine(folders.Bin, "systemsettings"), runner.Started.Single().Program, "the program found on PATH, never a shell");
+        CollectionAssert.AreEqual(new[] { "kcm_kscreen" }, runner.Started.Single().Arguments);
+    }
+
+    [TestMethod]
+    public async Task WithoutADesktopSession_NothingIsRead()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Settings panels are found the Linux way.");
+        }
+
+        using var folders = Create();
+        var runner = new Runner();
+        var service = folders.Service(runner);
+
+        var pending = service.LoadPagesAsync(CancellationToken.None);
+
+        Assert.IsFalse(service.IsSupported);
+        Assert.IsNotNull(service.UnavailableReason);
+        Assert.IsTrue(pending.IsCompletedSuccessfully);
+        Assert.AreEqual(0, pending.Result.Count);
+        Assert.AreEqual(LaunchStatus.Failed, (await service.OpenAsync(new SystemSettingsPage("gnome-wifi-panel.desktop", "Wi-Fi", "Settings", []), CancellationToken.None)).Status,
+            "only pages that were listed can be opened");
+        Assert.AreEqual(0, runner.Started.Count);
+    }
+}

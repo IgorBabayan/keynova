@@ -63,6 +63,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISecretStore, MacSecretStore>();
         services.AddSingleton<ISystemPreferences>(_ => new MacSystemPreferences());
         services.AddSingleton<ISystemInfoService, MacSystemInfoService>();
+        services.AddSingleton<ISystemSettingsService, MacSystemSettings>();
         services.AddSingleton<IPlatformCapabilityService>(sp => new MacCapabilityService(() => MacPasteService.IsTrusted, sp.GetRequiredService<ISystemPowerService>()));
         return services;
     }

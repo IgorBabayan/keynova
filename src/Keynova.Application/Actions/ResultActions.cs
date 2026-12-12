@@ -178,8 +178,8 @@ public sealed class ActionService(
             {
                 var result = await a.Execute(ct).ConfigureAwait(false);
 
-                // Opening an indexed row (a Quick Link) counts towards ranking, like opening an application.
-                if (searchItem.Kind == SearchItemKind.Link && a.HidesLauncher && result.Status == CommandStatus.Success
+                // Opening an indexed row (a Quick Link, a settings page) counts towards ranking, like opening an application.
+                if ((searchItem.Kind is SearchItemKind.Link or SearchItemKind.Setting) && a.HidesLauncher && result.Status == CommandStatus.Success
                     && usage is not null && settings.Current.General.TrackUsage)
                 {
                     usage.Record(searchItem.Id, DateTimeOffset.UtcNow);
