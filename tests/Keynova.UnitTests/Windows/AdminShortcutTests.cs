@@ -1,0 +1,126 @@
+using System.Xml.Linq;
+using Keynova.Domain.Input;
+using Keynova.Platform.Windows;
+using Keynova.Platform.Windows.Native;
+
+namespace Keynova.UnitTests.Windows;
+
+// The administrator helper that sees Win shortcuts while an app running as administrator is in front.
+// The hook, the channel and Task Scheduler themselves are covered by manual tests on Windows.
+[TestClass]
+public sealed class AdminShortcutTests
+{
+    private const string Sid = "S-1-5-21-1004336348-1177238915-682003330-1001";
+    private const ShortcutModifiers Win = ShortcutModifiers.Meta;
+
+    [TestMethod]
+    public void Shortcuts_RoundTripThroughTheChannel()
+    {
+        AdminShortcut[] shortcuts = [new(0x20, Win, 7), new(0x41, Win | ShortcutModifiers.Shift, int.MaxValue)];
+
+        var frame = AdminShortcutProtocol.EncodeShortcuts(shortcuts);
+
+        Assert.AreEqual(AdminShortcutProtocol.ShortcutsMessage, frame[0]);
+        Assert.AreEqual(2, frame[1]);
+        CollectionAssert.AreEqual(shortcuts, AdminShortcutProtocol.DecodeShortcuts(frame.AsSpan(2)));
+    }
+
+    [TestMethod]
+    public void Helper_IgnoresShortcutsWithoutTheWinKey()
+    {
+        // The helper sees keys typed into administrator apps: it must never report ordinary typing.
+        var frame = AdminShortcutProtocol.EncodeShortcuts(
+        [
+            new(0x41, ShortcutModifiers.None, 1),
+            new(0x20, ShortcutModifiers.Control, 2),
+            new(0x5B, Win, 3),
+            new(0x20, Win, 4),
+        ]);
+
+        var decoded = AdminShortcutProtocol.DecodeShortcuts(frame.AsSpan(2));
+
+        Assert.HasCount(1, decoded);
+        Assert.AreEqual(4, decoded[0].NativeId);
+    }
+
+    [TestMethod]
+    public void EmptySet_RemovesEveryShortcut()
+    {
+        var frame = AdminShortcutProtocol.EncodeShortcuts([]);
+
+        CollectionAssert.AreEqual(new byte[] { AdminShortcutProtocol.ShortcutsMessage, 0 }, frame);
+        Assert.IsEmpty(AdminShortcutProtocol.DecodeShortcuts(frame.AsSpan(2)));
+    }
+
+    [TestMethod]
+    public void FiredShortcut_RoundTrips()
+    {
+        Span<byte> frame = stackalloc byte[AdminShortcutProtocol.FiredSize];
+        AdminShortcutProtocol.EncodeFired(42, frame);
+
+        Assert.IsTrue(AdminShortcutProtocol.TryDecodeFired(frame, out var id));
+        Assert.AreEqual(42, id);
+        Assert.IsFalse(AdminShortcutProtocol.TryDecodeFired(frame[..3], out _));
+        frame[0] = AdminShortcutProtocol.ShortcutsMessage;
+        Assert.IsFalse(AdminShortcutProtocol.TryDecodeFired(frame, out _));
+    }
+
+    [TestMethod]
+    public void PipeName_DependsOnUserAndExecutableButNotPathCase()
+    {
+        var name = AdminShortcutProtocol.PipeName(Sid, @"C:\Program Files\Keynova\keynova.exe");
+
+        Assert.AreEqual(name, AdminShortcutProtocol.PipeName(Sid, @"c:\program files\keynova\KEYNOVA.EXE"));
+        Assert.AreNotEqual(name, AdminShortcutProtocol.PipeName("S-1-5-21-1-2-3-1002", @"C:\Program Files\Keynova\keynova.exe"));
+        Assert.AreNotEqual(name, AdminShortcutProtocol.PipeName(Sid, @"D:\Portable\keynova.exe"));
+        StringAssert.StartsWith(name, "keynova-admin-");
+    }
+
+    [TestMethod]
+    public void CommandLine_RecognizesOnlyTheHelperModes()
+    {
+        Assert.AreEqual(new AdminShortcutCommand(AdminShortcutMode.Helper), AdminShortcutHost.Parse(["--admin-shortcuts"]));
+        Assert.AreEqual(new AdminShortcutCommand(AdminShortcutMode.Install, Sid), AdminShortcutHost.Parse(["--admin-shortcuts-setup", "install", Sid]));
+        Assert.AreEqual(new AdminShortcutCommand(AdminShortcutMode.Uninstall, Sid), AdminShortcutHost.Parse(["--admin-shortcuts-setup", "uninstall", Sid]));
+
+        Assert.IsNull(AdminShortcutHost.Parse([]));
+        Assert.IsNull(AdminShortcutHost.Parse(["--toggle"]));
+        Assert.IsNull(AdminShortcutHost.Parse(["--admin-shortcuts", "extra"]));
+        Assert.IsNull(AdminShortcutHost.Parse(["--admin-shortcuts-setup", "install"]));
+        Assert.IsNull(AdminShortcutHost.Parse(["--admin-shortcuts-setup", "remove", Sid]));
+        Assert.IsNull(AdminShortcutHost.Parse(["--admin-shortcuts-setup", "install", "S-1-5\" & calc"]), "only a plain SID reaches the elevated setup");
+    }
+
+    [TestMethod]
+    public void HelperCommand_StartsThisKeynova()
+    {
+        Assert.AreEqual((@"C:\Keynova\keynova.exe", "--admin-shortcuts"), AdminShortcutHost.HelperCommand(@"C:\Keynova\keynova.exe", @"C:\Keynova\keynova.dll"));
+        Assert.AreEqual((@"C:\dotnet\dotnet.exe", "\"C:\\src\\keynova.dll\" --admin-shortcuts"), AdminShortcutHost.HelperCommand(@"C:\dotnet\dotnet.exe", @"C:\src\keynova.dll"));
+    }
+
+    [TestMethod]
+    public void SignInTask_RunsTheHelperWithAdministratorRightsForThisUserOnly()
+    {
+        var xml = AdminShortcutSetup.BuildTaskXml(Sid, (@"C:\Tools & Apps\keynova.exe", "--admin-shortcuts"));
+        XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+
+        var task = XDocument.Parse(xml).Root!;
+
+        Assert.AreEqual(Sid, task.Descendants(ns + "LogonTrigger").Single().Element(ns + "UserId")!.Value);
+        var principal = task.Descendants(ns + "Principal").Single();
+        Assert.AreEqual(Sid, principal.Element(ns + "UserId")!.Value);
+        Assert.AreEqual("HighestAvailable", principal.Element(ns + "RunLevel")!.Value);
+        Assert.AreEqual("InteractiveToken", principal.Element(ns + "LogonType")!.Value);
+        Assert.AreEqual("PT0S", task.Descendants(ns + "ExecutionTimeLimit").Single().Value, "runs for the whole session");
+        Assert.AreEqual("false", task.Descendants(ns + "DisallowStartIfOnBatteries").Single().Value);
+        Assert.AreEqual("IgnoreNew", task.Descendants(ns + "MultipleInstancesPolicy").Single().Value);
+        Assert.AreEqual(@"C:\Tools & Apps\keynova.exe", task.Descendants(ns + "Command").Single().Value);
+        Assert.AreEqual("--admin-shortcuts", task.Descendants(ns + "Arguments").Single().Value);
+    }
+
+    [TestMethod]
+    public void TaskName_IsPerUser()
+    {
+        Assert.AreEqual($@"Keynova\Admin shortcuts {Sid}", AdminShortcutSetup.TaskName(Sid));
+    }
+}

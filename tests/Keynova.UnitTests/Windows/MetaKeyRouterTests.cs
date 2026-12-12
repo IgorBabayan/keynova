@@ -170,4 +170,31 @@ public sealed class MetaKeyRouterTests
         Assert.IsTrue(WindowsVirtualKeys.IsModifier(virtualKey));
         Assert.IsFalse(WindowsVirtualKeys.IsModifier(0x20));
     }
+
+    [TestMethod]
+    public void Snapshot_ListsEveryShortcutForTheAdministratorHelper()
+    {
+        var router = new MetaKeyRouter();
+        router.Add(Space, Win, 1);
+        router.Add(A, Win | ShortcutModifiers.Shift, 2);
+        router.Remove(1);
+
+        var snapshot = router.Snapshot();
+
+        Assert.HasCount(1, snapshot);
+        Assert.AreEqual(new AdminShortcut((byte)A, Win | ShortcutModifiers.Shift, 2), snapshot[0]);
+    }
+
+    [TestMethod]
+    public void IsConsumed_IsTrueFromFiringUntilRelease()
+    {
+        var router = new MetaKeyRouter();
+        router.Add(Space, Win, 1);
+
+        Assert.IsFalse(router.IsConsumed(Space));
+        router.OnKey(Space, true, Win, false, out _);
+        Assert.IsTrue(router.IsConsumed(Space));
+        router.OnKey(Space, false, Win, false, out _);
+        Assert.IsFalse(router.IsConsumed(Space));
+    }
 }

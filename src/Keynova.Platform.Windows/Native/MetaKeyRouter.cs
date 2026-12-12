@@ -45,6 +45,13 @@ internal sealed class MetaKeyRouter
 
     public int Count => _nativeIdByCombo.Count;
 
+    /// <summary>The registered shortcuts, for the administrator helper. Not used on the hook path.</summary>
+    public AdminShortcut[] Snapshot() =>
+        [.. _nativeIdByCombo.Select(e => new AdminShortcut((byte)(e.Key & 0xFF), (ShortcutModifiers)(e.Key >> 8), e.Value))];
+
+    /// <summary>Whether <paramref name="virtualKey"/> ran a shortcut and has not been released yet.</summary>
+    public bool IsConsumed(uint virtualKey) => virtualKey == _consumedKey;
+
     public void Add(uint virtualKey, ShortcutModifiers modifiers, int nativeId)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(virtualKey, 256u);

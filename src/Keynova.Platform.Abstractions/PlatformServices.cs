@@ -153,6 +153,22 @@ public interface IAutoStartService
     void SetEnabled(bool enabled);
 }
 
+/// <summary>
+/// Windows hides keys typed into apps running as administrator from programs that are not, so global
+/// shortcuts Keynova has to watch for itself (Win+Space) stop working while such an app is in front.
+/// A small helper started as administrator at sign-in watches for them instead.
+/// </summary>
+public interface IAdminShortcutService
+{
+    bool IsSupported { get; }
+
+    /// <summary>
+    /// Installs (and starts) or removes the helper. Asks for administrator permission, so it may be
+    /// <see cref="LaunchStatus.Cancelled"/>.
+    /// </summary>
+    Task<LaunchResult> SetEnabledAsync(bool enabled, CancellationToken cancellationToken);
+}
+
 public readonly record struct ScreenPoint(int X, int Y);
 
 public interface IWindowPlacementService

@@ -183,6 +183,14 @@
               </StackPanel>
               <ToggleSwitch Grid.Column="1" x:Name="LaunchAtLoginToggle" IsChecked="{Binding LaunchAtLogin}" IsEnabled="{Binding LaunchAtLoginSupported}" />
             </Grid>
+            <Border Classes="row-divider" IsVisible="{Binding AdminShortcutsSupported}" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto" IsVisible="{Binding AdminShortcutsSupported}">
+              <StackPanel Classes="label">
+                <TextBlock Text="Shortcuts in administrator apps" />
+                <TextBlock Classes="detail" Text="Let Win shortcuts such as Win+Space work while an app running as administrator is in front. A small helper starts with administrator rights when you sign in; Windows asks for permission when you change this." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" x:Name="AdminShortcutsToggle" IsChecked="{Binding AdminShortcuts}" IsEnabled="{Binding !AdminShortcutsBusy}" />
+            </Grid>
             <Border Classes="row-divider" />
             <Grid Classes="setting" ColumnDefinitions="*,Auto">
               <StackPanel Classes="label">

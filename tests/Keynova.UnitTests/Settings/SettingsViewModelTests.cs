@@ -231,6 +231,67 @@ public sealed class SettingsViewModelTests
     }
 
     [TestMethod]
+    public async Task AdminShortcuts_InstallsTheHelperAndRemembersIt()
+    {
+        using var f = new SettingsFixture();
+        Assert.IsTrue(f.ViewModel.AdminShortcutsSupported);
+        Assert.IsFalse(f.ViewModel.AdminShortcuts);
+
+        await f.ViewModel.SetAdminShortcutsAsync(true);
+
+        CollectionAssert.AreEqual(new[] { true }, f.AdminShortcuts.Requests);
+        Assert.IsTrue(f.Settings.Current.General.AdminShortcuts);
+        Assert.IsTrue(f.ViewModel.AdminShortcuts);
+        Assert.IsFalse(f.ViewModel.AdminShortcutsBusy);
+        StringAssert.Contains(f.ViewModel.StatusMessage, "administrator");
+
+        await f.ViewModel.SetAdminShortcutsAsync(false);
+
+        CollectionAssert.AreEqual(new[] { true, false }, f.AdminShortcuts.Requests);
+        Assert.IsFalse(f.Settings.Current.General.AdminShortcuts);
+    }
+
+    [TestMethod]
+    public async Task AdminShortcuts_DeclinedPermissionChangesNothing()
+    {
+        using var f = new SettingsFixture();
+        f.AdminShortcuts.Result = LaunchResult.Cancelled;
+
+        await f.ViewModel.SetAdminShortcutsAsync(true);
+
+        Assert.IsFalse(f.Settings.Current.General.AdminShortcuts);
+        Assert.IsFalse(f.ViewModel.AdminShortcuts);
+        Assert.IsFalse(f.ViewModel.StatusIsError);
+        StringAssert.Contains(f.ViewModel.StatusMessage, "Nothing was changed");
+    }
+
+    [TestMethod]
+    public async Task AdminShortcuts_FailuresAreShown()
+    {
+        using var f = new SettingsFixture();
+        f.AdminShortcuts.Result = LaunchResult.Failed("Task Scheduler could not register the helper (error 1).");
+
+        await f.ViewModel.SetAdminShortcutsAsync(true);
+
+        Assert.IsFalse(f.Settings.Current.General.AdminShortcuts);
+        Assert.IsTrue(f.ViewModel.StatusIsError);
+        StringAssert.Contains(f.ViewModel.StatusMessage, "Task Scheduler");
+    }
+
+    [TestMethod]
+    public void AdminShortcuts_IsHiddenWhereUnsupported()
+    {
+        using var f = new SettingsFixture();
+        f.AdminShortcuts.IsSupported = false;
+
+        f.ViewModel.AdminShortcuts = true;
+
+        Assert.IsFalse(f.ViewModel.AdminShortcutsSupported);
+        Assert.IsFalse(f.ViewModel.AdminShortcuts);
+        Assert.IsEmpty(f.AdminShortcuts.Requests);
+    }
+
+    [TestMethod]
     public async Task LauncherShortcut_RecordsAndRegisters()
     {
         using var f = new SettingsFixture();

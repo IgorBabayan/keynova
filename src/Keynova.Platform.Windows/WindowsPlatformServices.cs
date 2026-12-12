@@ -97,7 +97,7 @@ public sealed class WindowsCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.StoreApplications, "Microsoft Store apps", CapabilityStatus.Available, "Packaged apps from the shell's Applications folder"),
         new(CapabilityIds.ApplicationIcons, "Application icons", CapabilityStatus.Available),
         new(CapabilityIds.Elevation, "Run as administrator", CapabilityStatus.Available, "Uses the User Account Control prompt"),
-        new(CapabilityIds.GlobalHotkeys, "Global shortcuts", CapabilityStatus.Available, "RegisterHotKey; keyboard hook for Win shortcuts"),
+        new(CapabilityIds.GlobalHotkeys, "Global shortcuts", CapabilityStatus.Available, "RegisterHotKey; keyboard hook for Win shortcuts, in apps running as administrator only with the helper turned on"),
         new(CapabilityIds.CursorMonitor, "Open on the cursor's monitor", CapabilityStatus.Available),
         new(CapabilityIds.WindowActivation, "Activate running applications", CapabilityStatus.Available),
         new(CapabilityIds.WindowSwitcher, "Switch between open windows", CapabilityStatus.Available, "Windows a taskbar shows; not windows of apps running as administrator"),
@@ -129,6 +129,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IAutoStartService>(sp => new WindowsAutoStartService(
             sp.GetRequiredService<IStartupRegistry>(),
             WindowsAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova.exe", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
+        services.AddSingleton<IAdminShortcutService, WindowsAdminShortcutService>();
         services.AddSingleton<IShellService, ShellService>();
         services.AddSingleton<ISystemPowerService, WindowsPowerService>();
         services.AddSingleton<IClipboardMonitor, WindowsClipboardMonitor>();

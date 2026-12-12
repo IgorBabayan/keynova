@@ -42,6 +42,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly ISettingsService _settings;
     private readonly ISystemPreferences _systemPreferences;
     private readonly IAutoStartService _autoStart;
+    private readonly IAdminShortcutService _adminShortcuts;
     private readonly ApplicationCatalog _catalog;
     private readonly CatalogRefresher _refresher;
     private readonly ApplicationShortcutManager _appShortcuts;
@@ -136,8 +137,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         ISecretStore? secrets = null,
         Keynova.Application.Ai.ApiKeyResolver? keys = null,
         Keynova.Application.Ai.IKeePassXCClient? keePass = null,
-        ISystemPreferences? systemPreferences = null)
+        ISystemPreferences? systemPreferences = null,
+        IAdminShortcutService? adminShortcuts = null)
     {
+        _adminShortcuts = adminShortcuts ?? new Keynova.Platform.Abstractions.Fallback.FallbackAdminShortcutService();
         _systemPreferences = systemPreferences ?? new NoSystemPreferences();
         _updates = updates;
         _schemes = schemes;
@@ -323,6 +326,64 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             }
 
             OnPropertyChanged();
+        }
+    }
+
+    public bool AdminShortcutsSupported => _adminShortcuts.IsSupported;
+
+    /// <summary>True while the administrator permission prompt or the setup is running.</summary>
+    [ObservableProperty]
+    public partial bool AdminShortcutsBusy { get; private set; }
+
+    public bool AdminShortcuts
+    {
+        get => _adminShortcuts.IsSupported && _settings.Current.General.AdminShortcuts;
+        set
+        {
+            if (!_adminShortcuts.IsSupported || AdminShortcutsBusy || value == AdminShortcuts)
+            {
+                return;
+            }
+
+            _ = SetAdminShortcutsAsync(value);
+        }
+    }
+
+    /// <summary>Installs or removes the administrator helper, then records the choice.</summary>
+    internal async Task SetAdminShortcutsAsync(bool enabled)
+    {
+        AdminShortcutsBusy = true;
+        try
+        {
+            var result = await _adminShortcuts.SetEnabledAsync(enabled, CancellationToken.None).ConfigureAwait(false);
+            switch (result.Status)
+            {
+                case LaunchStatus.Success:
+                    await _settings.UpdateAsync(s => s with { General = s.General with { AdminShortcuts = enabled } }).ConfigureAwait(false);
+                    RunOnUi(() => ShowStatus(enabled
+                        ? "Win shortcuts now also work while an app running as administrator is in front."
+                        : "Win shortcuts no longer work while an app running as administrator is in front."));
+                    break;
+                case LaunchStatus.Cancelled:
+                    RunOnUi(() => ShowStatus("Nothing was changed: administrator permission was not given."));
+                    break;
+                default:
+                    RunOnUi(() => ShowStatus(result.Error ?? "The administrator setting could not be changed.", error: true));
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Changing shortcuts in administrator apps failed");
+            RunOnUi(() => ShowStatus($"The administrator setting could not be changed: {ex.Message}", error: true));
+        }
+        finally
+        {
+            RunOnUi(() =>
+            {
+                AdminShortcutsBusy = false;
+                OnPropertyChanged(nameof(AdminShortcuts));
+            });
         }
     }
 

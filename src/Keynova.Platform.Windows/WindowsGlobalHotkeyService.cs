@@ -20,6 +20,11 @@ namespace Keynova.Platform.Windows;
 /// a Win shortcut is registered or one is being recorded, and ignores every key that no shortcut ends with
 /// after a single array read.
 /// </para>
+/// <para>
+/// Windows hides keys typed into apps running as administrator from that hook. When the user turned on the
+/// administrator helper, it watches for the same Win shortcuts while such an app is in front and reports
+/// them through <see cref="AdminShortcutBridge"/>.
+/// </para>
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsGlobalHotkeyService : IGlobalHotkeyService
@@ -37,6 +42,7 @@ public sealed class WindowsGlobalHotkeyService : IGlobalHotkeyService
     private readonly MetaKeyRouter _router = new();
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _ready = new();
+    private readonly AdminShortcutBridge _adminBridge;
     private Action<Shortcut>? _capture;
     private nint _hook;
     private uint _threadId;
@@ -49,6 +55,10 @@ public sealed class WindowsGlobalHotkeyService : IGlobalHotkeyService
         _thread = new Thread(MessageLoop) { IsBackground = true, Name = "Keynova hotkeys" };
         _thread.Start();
         _ready.Wait();
+        _adminBridge = new AdminShortcutBridge(
+            () => AdminShortcutProtocol.PipeName(AdminShortcutHost.CurrentUserSid(), Environment.ProcessPath ?? "keynova.exe"),
+            nativeId => PostThreadMessageW(_threadId, WmHookFired, (nuint)nativeId, 0),
+            logger);
     }
 
     public bool IsSupported => true;
@@ -105,6 +115,7 @@ public sealed class WindowsGlobalHotkeyService : IGlobalHotkeyService
         }
 
         _disposed = true;
+        _adminBridge.Dispose();
         PostThreadMessageW(_threadId, WM_QUIT, 0, 0);
         _thread.Join(TimeSpan.FromSeconds(2));
         _ready.Dispose();
@@ -146,6 +157,7 @@ public sealed class WindowsGlobalHotkeyService : IGlobalHotkeyService
 
         _byId[id] = (nativeId, callback, true);
         _callbacks[nativeId] = callback;
+        _adminBridge.Publish(_router.Snapshot());
         return new HotkeyRegistration(id, shortcut, HotkeyRegistrationStatus.Registered);
     }
 
@@ -193,6 +205,7 @@ public sealed class WindowsGlobalHotkeyService : IGlobalHotkeyService
 
         _router.Remove(existing.NativeId);
         UpdateHookOnLoop();
+        _adminBridge.Publish(_router.Snapshot());
         return true;
     }
 
@@ -299,7 +312,7 @@ public sealed class WindowsGlobalHotkeyService : IGlobalHotkeyService
         }
     }
 
-    private static ShortcutModifiers HeldModifiers()
+    internal static ShortcutModifiers HeldModifiers()
     {
         var held = ShortcutModifiers.None;
         if (IsDown(VK_CONTROL)) held |= ShortcutModifiers.Control;
@@ -322,7 +335,7 @@ public sealed class WindowsGlobalHotkeyService : IGlobalHotkeyService
     /// The shell opens the Start menu when Win is released without another key in between. The shortcut's key
     /// was hidden from it, so an unassigned key stands in for it.
     /// </summary>
-    private static unsafe void KeepStartMenuClosed()
+    internal static unsafe void KeepStartMenuClosed()
     {
         var inputs = stackalloc InputNative.INPUT[2];
         inputs[0] = InputNative.Key(VK_UNASSIGNED, up: false);
