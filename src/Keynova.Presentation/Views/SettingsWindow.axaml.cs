@@ -12,6 +12,11 @@ namespace Keynova.Presentation.Views;
 
 public partial class SettingsWindow : Window, ISettingsShell
 {
+    private readonly SlidingSelection? _navigationSelection;
+
+    /// <summary>The highlight behind the sidebar sections (for tests).</summary>
+    internal SlidingSelection? NavigationSelection => _navigationSelection;
+
     public SettingsWindow()
     {
         InitializeComponent();
@@ -31,6 +36,17 @@ public partial class SettingsWindow : Window, ISettingsShell
         AddHandler(KeyDownEvent, OnNavigationKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
         Deactivated += (_, _) => viewModel.ActiveRecorder?.Cancel();
+
+        // The sidebar's selection glides between sections like the launcher's results.
+        _navigationSelection = new SlidingSelection(Navigation, NavigationHighlight, "nav-row", () => Navigation.SelectedIndex, () => viewModel.AnimationsEnabled);
+        Navigation.SelectionChanged += (_, _) => _navigationSelection.Refresh();
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(SettingsViewModel.AnimationsEnabled))
+            {
+                _navigationSelection.Refresh();
+            }
+        };
         AccessibleLabels.Attach(this);
 
         // Keyboard users start in the section list.

@@ -113,6 +113,12 @@ public sealed class ManifestTests
             Assert.IsGreaterThanOrEqualTo(4.5, Contrast("SecondaryText"), $"{theme.Name}: subtitles");
             Assert.IsGreaterThanOrEqualTo(3.0, Contrast("MutedText"), $"{theme.Name}: hints");
             Assert.IsGreaterThanOrEqualTo(3.0, Contrast("Accent"), $"{theme.Name}: accent");
+
+            // Hover shows on launcher rows (window background) and on the Settings sidebar (surface background).
+            foreach (var surface in new[] { "WindowBackground", "SurfaceBackground", "SelectedBackground" })
+            {
+                Assert.AreNotEqual(theme.Colors[surface], theme.Colors["HoverBackground"], $"{theme.Name}: hover differs from {surface}");
+            }
         }
     }
 

@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Keynova.Application.Settings;
@@ -37,6 +39,88 @@ public sealed class SettingsWindowTests
         Assert.IsTrue(ui.ViewModel.IsShortcuts);
         Assert.IsTrue(ui.Window.ShortcutsPage.IsVisible);
         Assert.IsFalse(ui.Window.GeneralPage.IsVisible);
+    });
+
+    [TestMethod]
+    public void Sidebar_SelectionGlidesBetweenSections() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new SettingsUi();
+        var highlight = ui.Window.FindControl<Border>("NavigationHighlight")!;
+        LauncherUi.Pump();
+
+        Assert.IsTrue(ui.ViewModel.AnimationsEnabled);
+        Assert.IsTrue(highlight.IsVisible);
+        Assert.AreEqual(NavRowBounds(ui, 0), ui.Window.NavigationSelection!.Target);
+        Assert.IsNull(highlight.Transitions, "the first placement jumps straight to the row");
+        Assert.AreEqual(Brushes.Transparent, NavRow(ui, 0).Background, "the row leaves the selection to the highlight");
+
+        ui.Window.Navigation.SelectedIndex = 3;
+        LauncherUi.Pump();
+
+        Assert.AreEqual(NavRowBounds(ui, 3), ui.Window.NavigationSelection.Target);
+        Assert.IsNotNull(highlight.Transitions, "moving between sections eases instead of jumping");
+        Assert.IsInstanceOfType<Avalonia.Animation.Easings.CubicEaseOut>(((Avalonia.Animation.TransformOperationsTransition)highlight.Transitions[0]).Easing);
+    });
+
+    [TestMethod]
+    public void Sidebar_SelectionStepsAsideWhenMotionIsOff() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new SettingsUi();
+        ui.ViewModel.EnableAnimations = false;
+        LauncherUi.Pump();
+        LauncherUi.Pump();
+
+        ui.Window.Navigation.SelectedIndex = 2;
+        LauncherUi.Pump();
+
+        Assert.IsFalse(ui.Window.FindControl<Border>("NavigationHighlight")!.IsVisible);
+        Assert.AreNotEqual(Brushes.Transparent, NavRow(ui, 2).Background, "the row shows the selection instantly");
+        Assert.AreEqual(Brushes.Transparent, NavRow(ui, 0).Background);
+    });
+
+    [TestMethod]
+    public void Sidebar_HoverFadesInLikeTheLauncher() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new SettingsUi();
+        LauncherUi.Pump();
+        var row = NavRow(ui, 4);
+        var fill = HoverFill(row);
+        Assert.AreEqual(0, fill.Opacity);
+        Assert.IsTrue(fill.Transitions!.OfType<Avalonia.Animation.DoubleTransition>().Any(t => t.Property == Visual.OpacityProperty));
+
+        ui.Window.MouseMove(Centre(ui, row));
+        Assert.IsTrue(PumpUntil(() =>
+        {
+            Assert.AreEqual(Brushes.Transparent, row.Background, "the row's own background never animates");
+            return fill.Opacity >= 1;
+        }), $"the hover colour fades in fully (opacity {fill.Opacity})");
+
+        ui.Window.MouseMove(new Point(ui.Window.Bounds.Width - 1, ui.Window.Bounds.Height - 1));
+        Assert.IsTrue(PumpUntil(() => fill.Opacity <= 0), $"and fades out when the pointer leaves (opacity {fill.Opacity})");
+    });
+
+    [TestMethod]
+    public void Sidebar_HoverDoesNotCoverTheSelectedSection() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new SettingsUi();
+        LauncherUi.Pump();
+        var row = NavRow(ui, 0);
+
+        ui.Window.MouseMove(Centre(ui, row));
+        // Longer than the fade would take: it must still be clear.
+        Assert.IsFalse(PumpUntil(() => HoverFill(row).Opacity > 0, TimeSpan.FromMilliseconds(400)));
+        Assert.IsTrue(ui.Window.FindControl<Border>("NavigationHighlight")!.IsVisible, "the gliding highlight shows the selection");
+    });
+
+    [TestMethod]
+    public void Sidebar_HoverUsesAColourDistinctFromTheSidebar() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new SettingsUi();
+        LauncherUi.Pump();
+        var fill = HoverFill(NavRow(ui, 1));
+        var sidebar = ui.Window.FindControl<Border>("Sidebar")!;
+
+        Assert.AreNotEqual(((ISolidColorBrush)sidebar.Background!).Color, ((ISolidColorBrush)fill.Background!).Color, "hover is visible on the sidebar");
     });
 
     [TestMethod]
@@ -135,6 +219,40 @@ public sealed class SettingsWindowTests
 
         Assert.AreEqual(1, ended);
     });
+
+    private static Border NavRow(SettingsUi ui, int index) =>
+        ui.Window.Navigation.ContainerFromIndex(index)!.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("nav-row"));
+
+    private static Rect NavRowBounds(SettingsUi ui, int index)
+    {
+        var row = NavRow(ui, index);
+        var highlight = ui.Window.FindControl<Border>("NavigationHighlight")!;
+        return new Rect(row.TranslatePoint(default, highlight.GetVisualParent()!)!.Value, row.Bounds.Size);
+    }
+
+    private static Border HoverFill(Border row) =>
+        row.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("hover-fill"));
+
+    private static Point Centre(SettingsUi ui, Border row) =>
+        row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), ui.Window)!.Value;
+
+    /// <summary>Pumps frames until <paramref name="done"/> holds or the time is up (default 2 s); false on timeout.</summary>
+    private static bool PumpUntil(Func<bool> done, TimeSpan? timeout = null)
+    {
+        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(2));
+        while (!done())
+        {
+            if (DateTime.UtcNow >= deadline)
+            {
+                return false;
+            }
+
+            LauncherUi.Pump();
+            Thread.Sleep(5);
+        }
+
+        return true;
+    }
 }
 
 [TestClass]

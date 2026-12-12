@@ -73,6 +73,43 @@ public sealed class SettingsViewModelTests
     }
 
     [TestMethod]
+    public void Animations_FollowTheMotionSettings()
+    {
+        using var f = new SettingsFixture();
+        var vm = f.ViewModel;
+        var notified = new List<string?>();
+        vm.PropertyChanged += (_, e) => notified.Add(e.PropertyName);
+
+        Assert.IsTrue(vm.AnimationsEnabled);
+        vm.EnableAnimations = false;
+
+        Assert.IsFalse(vm.AnimationsEnabled);
+        Assert.IsTrue(notified.Any(n => string.IsNullOrEmpty(n) || n == nameof(SettingsViewModel.AnimationsEnabled)), "the sidebar learns that motion changed");
+    }
+
+    [TestMethod]
+    public void Animations_RespectTheSystemsReducedMotion()
+    {
+        using var f = new SettingsFixture();
+        using var vm = new SettingsViewModel(f.Settings, f.AutoStart, f.Catalog, new Keynova.Application.Catalog.CatalogRefresher(),
+            f.AppShortcuts, f.LauncherHotkey, new Keynova.Platform.Abstractions.Fallback.FallbackCapabilityService(),
+            new FakeDirectories(f.Root), new Keynova.UnitTests.Presentation.ImmediateUiDispatcher(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SettingsViewModel>.Instance,
+            systemPreferences: new ReducedMotion());
+
+        Assert.IsFalse(vm.AnimationsEnabled, "reduced motion in the system stills Settings too");
+
+        vm.FollowSystemMotion = false;
+
+        Assert.IsTrue(vm.AnimationsEnabled);
+    }
+
+    private sealed class ReducedMotion : ISystemPreferences
+    {
+        public bool PrefersReducedMotion => true;
+    }
+
+    [TestMethod]
     public void Sliders_AreWrittenOnceTheUserPauses()
     {
         using var f = new SettingsFixture();
