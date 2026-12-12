@@ -43,7 +43,8 @@ public sealed class ProcessControlTests
 
         Assert.AreEqual(LaunchStatus.Success, result.Status, result.Error);
         Assert.IsTrue(idle.WaitForExit(TimeSpan.FromSeconds(5)));
-        Assert.IsFalse(service.GetProcesses().Any(p => p.Id == idle.Id), "gone from the list");
+        // The test still holds a handle to the ended process; Windows may also hand its id to a new program.
+        Assert.IsFalse(service.GetProcesses().Any(p => p.Id == idle.Id && p.Name == listed.Name), "gone from the list");
     }
 
     [TestMethod]

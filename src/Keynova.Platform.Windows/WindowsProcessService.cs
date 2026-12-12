@@ -40,7 +40,7 @@ public sealed class WindowsProcessService : IProcessService
                 try
                 {
                     // SessionId, name and working set come from the system's process snapshot: no handle is opened.
-                    if (process.Id == own || process.SessionId != session || Protected.Contains(process.ProcessName))
+                    if (!IsListed(process.Id, process.SessionId, process.ProcessName, process.WorkingSet64, own, session))
                     {
                         continue;
                     }
@@ -56,6 +56,13 @@ public sealed class WindowsProcessService : IProcessService
 
         return result;
     }
+
+    /// <summary>
+    /// Whether a process from the system's snapshot belongs in the list. A process that has ended stays in the
+    /// snapshot while any program still holds a handle to it, with no memory left: it is not running anymore.
+    /// </summary>
+    internal static bool IsListed(int id, int sessionId, string name, long workingSet, int own, int session) =>
+        id != own && sessionId == session && workingSet > 0 && !Protected.Contains(name);
 
     public LaunchResult Quit(IReadOnlyList<RunningProcess> processes, string name, bool force)
     {
