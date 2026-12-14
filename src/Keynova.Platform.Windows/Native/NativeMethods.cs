@@ -249,6 +249,7 @@ internal static unsafe partial class NativeMethods
     public static partial int ReleaseDC(nint hWnd, nint hDC);
 
     public const uint TOKEN_QUERY = 0x0008;
+    public const int TokenUser = 1;
     public const int TokenElevation = 20;
     public const int ERROR_FILE_NOT_FOUND = 2;
 

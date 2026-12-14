@@ -67,7 +67,7 @@ public static class AdminShortcutHost
         var self = Environment.ProcessPath ?? "keynova.exe";
         exitCode = command.Mode switch
         {
-            AdminShortcutMode.Helper => AdminShortcutHelper.Run(AdminShortcutProtocol.PipeName(CurrentUserSid(), self), self),
+            AdminShortcutMode.Helper => AdminShortcutHelper.Run(CurrentUserSid(), self),
             AdminShortcutMode.Install => AdminShortcutSetup.Install(command.UserSid!, HelperCommand(self, System.Reflection.Assembly.GetEntryAssembly()?.Location)),
             _ => AdminShortcutSetup.Uninstall(command.UserSid!),
         };

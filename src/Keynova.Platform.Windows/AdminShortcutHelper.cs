@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Security.Principal;
 using System.Threading.Channels;
 using Keynova.Platform.Windows.Native;
 using static Keynova.Platform.Windows.Native.NativeMethods;
@@ -31,19 +32,21 @@ internal sealed class AdminShortcutHelper
     private readonly Channel<int> _fired = Channel.CreateUnbounded<int>(new UnboundedChannelOptions { SingleReader = true });
     private readonly string _pipeName;
     private readonly string _executablePath;
+    private readonly string _userSid;
     private uint _threadId;
     private uint _keynovaProcessId;
     private nint _hook;
 
-    private AdminShortcutHelper(string pipeName, string executablePath)
+    private AdminShortcutHelper(string userSid, string executablePath)
     {
-        _pipeName = pipeName;
+        _userSid = userSid;
         _executablePath = executablePath;
+        _pipeName = AdminShortcutProtocol.PipeName(userSid, executablePath);
     }
 
-    public static int Run(string pipeName, string executablePath)
+    public static int Run(string userSid, string executablePath)
     {
-        var helper = new AdminShortcutHelper(pipeName, executablePath);
+        var helper = new AdminShortcutHelper(userSid, executablePath);
         PeekMessageW(out _, 0, 0, 0, PM_NOREMOVE);
         helper._threadId = GetCurrentThreadId();
         new Thread(helper.ConnectionLoop) { IsBackground = true, Name = "Keynova admin channel" }.Start();
@@ -197,7 +200,7 @@ internal sealed class AdminShortcutHelper
                 continue;
             }
 
-            using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, AdminShortcutProtocol.HelperPipeOptions);
             using var stop = new CancellationTokenSource();
             Task? writer = null;
             try
@@ -240,22 +243,53 @@ internal sealed class AdminShortcutHelper
         }
     }
 
-    /// <summary>Talks only to the same Keynova executable, never to another program that took the name.</summary>
+    /// <summary>Talks only to the same Keynova executable of the same user, never to another program that took the name.</summary>
     private bool IsKeynova(NamedPipeClientStream pipe)
     {
-        if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle.DangerousGetHandle(), out var processId))
-        {
-            return false;
-        }
-
-        var path = WindowsWindowActivationService.ProcessPath(processId);
-        if (path is null || !string.Equals(Path.GetFullPath(path), Path.GetFullPath(_executablePath), StringComparison.OrdinalIgnoreCase))
+        if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle.DangerousGetHandle(), out var processId)
+            || !AdminShortcutProtocol.IsTrustedServer(WindowsWindowActivationService.ProcessPath(processId), ProcessUserSid(processId), _executablePath, _userSid))
         {
             return false;
         }
 
         _keynovaProcessId = processId;
         return true;
+    }
+
+    /// <summary>The account <paramref name="processId"/> runs as, or null when it can't be inspected.</summary>
+    private static unsafe string? ProcessUserSid(uint processId)
+    {
+        var process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
+        if (process == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            if (!OpenProcessToken(process, TOKEN_QUERY, out var token))
+            {
+                return null;
+            }
+
+            try
+            {
+                // TOKEN_USER: a pointer to the SID (stored in the same buffer) followed by its attributes.
+                const uint Size = 256;
+                var buffer = stackalloc byte[(int)Size];
+                return GetTokenInformation(token, TokenUser, buffer, Size, out _)
+                    ? new SecurityIdentifier(*(nint*)buffer).Value
+                    : null;
+            }
+            finally
+            {
+                CloseHandle(token);
+            }
+        }
+        finally
+        {
+            CloseHandle(process);
+        }
     }
 
     private void Post(AdminShortcut[] shortcuts)
