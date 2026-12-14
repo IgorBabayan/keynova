@@ -154,6 +154,20 @@ public interface IAutoStartService
 }
 
 /// <summary>
+/// Lists Keynova in the desktop's applications menu for the current user, for copies that weren't installed by a
+/// package (an AppImage or an unpacked build). The entry on disk is the source of truth.
+/// </summary>
+public interface IApplicationMenuService
+{
+    bool IsSupported { get; }
+
+    bool IsEnabled();
+
+    /// <summary>Adds or removes the per-user menu entry. Never requires administrator rights.</summary>
+    void SetEnabled(bool enabled);
+}
+
+/// <summary>
 /// Windows hides keys typed into apps running as administrator from programs that are not, so global
 /// shortcuts Keynova has to watch for itself (Win+Space) stop working while such an app is in front.
 /// A small helper started as administrator at sign-in watches for them instead.

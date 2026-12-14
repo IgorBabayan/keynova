@@ -70,6 +70,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IProcessService, LinuxProcessService>();
         services.AddSingleton<IAutoStartService>(_ => new LinuxAutoStartService(
             LinuxAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
+        services.AddSingleton<IApplicationMenuService>(_ => new LinuxApplicationMenuService(
+            LinuxAutoStartService.BuildProgram(Environment.ProcessPath ?? "keynova", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
         services.AddSingleton<ISystemPowerService>(sp => new LinuxPowerService(
             sp.GetRequiredService<IProcessRunner>(), logger: sp.GetService<Microsoft.Extensions.Logging.ILogger<LinuxPowerService>>()));
         services.AddSingleton<IClipboardMonitor>(sp => new X11ClipboardMonitor(

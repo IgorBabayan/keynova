@@ -63,7 +63,18 @@ internal sealed class SettingsUi : IDisposable
         ];
     }
 
-    public SettingsUi(Func<IAutoStartService>? autoStart = null)
+    public sealed class FakeApplicationMenu : IApplicationMenuService
+    {
+        public bool Enabled { get; set; }
+
+        public bool IsSupported { get; init; } = true;
+
+        public bool IsEnabled() => Enabled;
+
+        public void SetEnabled(bool enabled) => Enabled = enabled;
+    }
+
+    public SettingsUi(Func<IAutoStartService>? autoStart = null, IApplicationMenuService? applicationMenu = null, Keynova.Application.Updates.UpdateService? updates = null)
     {
         var refresher = new CatalogRefresher();
         Catalog = new ApplicationCatalog(Discovery, new CommandRegistry([]), Settings, refresher, NullLogger<ApplicationCatalog>.Instance);
@@ -84,8 +95,10 @@ internal sealed class SettingsUi : IDisposable
             ]),
             Usage,
             Aliases,
+            updates: updates,
             extensions: Extensions,
-            schemes: Extensions);
+            schemes: Extensions,
+            applicationMenu: applicationMenu);
         Window = new SettingsWindow(ViewModel);
         Window.Closed += (_, _) => _closed = true;
         Window.Show();

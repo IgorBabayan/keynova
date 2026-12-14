@@ -57,7 +57,8 @@ public static class ServiceCollectionExtensions
             sp.GetService<Keynova.Application.Ai.ApiKeyResolver>(),
             sp.GetService<Keynova.Application.Ai.IKeePassXCClient>(),
             sp.GetService<ISystemPreferences>(),
-            sp.GetService<Keynova.Platform.Abstractions.IAdminShortcutService>()));
+            sp.GetService<Keynova.Platform.Abstractions.IAdminShortcutService>(),
+            sp.GetService<Keynova.Platform.Abstractions.IApplicationMenuService>()));
         services.AddSingleton<SettingsWindowController>();
         services.AddSingleton<ISettingsWindow>(sp => sp.GetRequiredService<SettingsWindowController>());
         services.AddSingleton<ILauncherController>(sp => sp.GetRequiredService<LauncherController>());

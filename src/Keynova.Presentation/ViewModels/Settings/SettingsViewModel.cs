@@ -43,6 +43,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly ISystemPreferences _systemPreferences;
     private readonly IAutoStartService _autoStart;
     private readonly IAdminShortcutService _adminShortcuts;
+    private readonly IApplicationMenuService _applicationMenu;
     private readonly ApplicationCatalog _catalog;
     private readonly CatalogRefresher _refresher;
     private readonly ApplicationShortcutManager _appShortcuts;
@@ -138,8 +139,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         Keynova.Application.Ai.ApiKeyResolver? keys = null,
         Keynova.Application.Ai.IKeePassXCClient? keePass = null,
         ISystemPreferences? systemPreferences = null,
-        IAdminShortcutService? adminShortcuts = null)
+        IAdminShortcutService? adminShortcuts = null,
+        IApplicationMenuService? applicationMenu = null)
     {
+        _applicationMenu = applicationMenu ?? new Keynova.Platform.Abstractions.Fallback.FallbackApplicationMenuService();
         _adminShortcuts = adminShortcuts ?? new Keynova.Platform.Abstractions.Fallback.FallbackAdminShortcutService();
         _systemPreferences = systemPreferences ?? new NoSystemPreferences();
         _updates = updates;
@@ -330,6 +333,43 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException or PlatformNotSupportedException)
             {
                 ShowStatus($"The startup setting could not be changed: {ex.Message}", error: true);
+            }
+
+            OnPropertyChanged();
+        }
+    }
+
+    public bool ApplicationMenuSupported => _applicationMenu.IsSupported;
+
+    public bool ShowInApplicationsMenu
+    {
+        get
+        {
+            try
+            {
+                return _applicationMenu.IsSupported && _applicationMenu.IsEnabled();
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+                return false;
+            }
+        }
+
+        set
+        {
+            if (!_applicationMenu.IsSupported || value == ShowInApplicationsMenu)
+            {
+                return;
+            }
+
+            try
+            {
+                _applicationMenu.SetEnabled(value);
+                ShowStatus(value ? "Keynova is now in your applications menu." : "Keynova was removed from your applications menu.");
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException or PlatformNotSupportedException)
+            {
+                ShowStatus($"The applications menu entry could not be changed: {ex.Message}", error: true);
             }
 
             OnPropertyChanged();
@@ -804,11 +844,24 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public bool HasUpdateStatus => !string.IsNullOrEmpty(UpdateStatus);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInstallUpdate), nameof(ShowDownloadPage))]
     public partial bool IsUpdateAvailable { get; private set; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand), nameof(InstallUpdateCommand))]
     public partial bool IsCheckingForUpdates { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand), nameof(InstallUpdateCommand))]
+    public partial bool IsInstallingUpdate { get; private set; }
+
+    /// <summary>This copy can replace itself, so "Download and install" is offered instead of the release page.</summary>
+    public bool CanInstallUpdate => _updates?.CanInstall == true;
+
+    public bool ShowInstallUpdate => IsUpdateAvailable && CanInstallUpdate;
+
+    /// <summary>A portable or development copy still gets the release page.</summary>
+    public bool ShowDownloadPage => IsUpdateAvailable && !CanInstallUpdate;
 
     private Uri? _downloadPage;
 
@@ -832,10 +885,46 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
-    private bool CanRunUpdateCheck() => !IsCheckingForUpdates;
+    private bool CanRunUpdateCheck() => !IsCheckingForUpdates && !IsInstallingUpdate;
 
     [RelayCommand]
     private Task OpenDownloadPageAsync() => _downloadPage is { } page ? OpenUriAsync(page) : Task.CompletedTask;
+
+    [RelayCommand(CanExecute = nameof(CanRunUpdateCheck))]
+    private async Task InstallUpdateAsync()
+    {
+        if (_updates is null)
+        {
+            return;
+        }
+
+        var version = _updates.Last?.LatestVersion;
+        IsInstallingUpdate = true;
+        UpdateStatus = $"Downloading Keynova {version}…";
+        try
+        {
+            // The installer reports only when the whole percent changes: at most 101 UI updates per download.
+            var progress = new UpdateProgress(percent => RunOnUi(() => UpdateStatus = $"Downloading Keynova {version}… {percent}%"));
+            var result = await _updates.InstallAsync(progress);
+            UpdateStatus = result.Message;
+            if (result.Succeeded)
+            {
+                // Keynova is quitting; the buttons stay disabled until it does.
+                return;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            UpdateStatus = "The update was cancelled.";
+        }
+
+        IsInstallingUpdate = false;
+    }
+
+    private sealed class UpdateProgress(Action<int> report) : IProgress<int>
+    {
+        public void Report(int value) => report(value);
+    }
 
     private void ShowUpdate(Keynova.Application.Updates.UpdateCheckResult result)
     {

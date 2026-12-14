@@ -204,6 +204,20 @@ public sealed class PackagingTests
     }
 
     [TestMethod]
+    public void DesktopEntry_MatchesTheOneKeynovaAddsToTheMenu()
+    {
+        var packaged = Keynova.Platform.Linux.Desktop.DesktopEntry.Parse(LinuxPackaging.DesktopEntry())!;
+        var added = Keynova.Platform.Linux.Desktop.DesktopEntry.Parse(Keynova.Platform.Linux.LinuxApplicationMenuService.Content(["/opt/keynova/keynova"]))!;
+
+        foreach (var key in new[] { "Type", "Name", "GenericName", "Comment", "Icon", "Terminal", "Categories", "Keywords", "StartupNotify" })
+        {
+            Assert.AreEqual(packaged.Get(key), added.Get(key), key);
+        }
+
+        Assert.AreEqual(Keynova.Platform.Linux.LinuxApplicationMenuService.FileName, "keynova.desktop", "same desktop file ID as the packages, so one replaces the other");
+    }
+
+    [TestMethod]
     public void GeneratedFiles_UseUnixLineEndingsOnEveryCheckout()
     {
         var linux = new Release("1.0.0", "linux-x64");
@@ -335,6 +349,16 @@ public sealed class PackagingTests
         StringAssert.Contains(script, "OutputBaseFilename=keynova-1.2.3-win-x64-setup\n");
         StringAssert.Contains(script, $"Source: \"{Path.Combine(Path.GetFullPath(Path.Combine(output, "app")), "*")}\";");
         StringAssert.Contains(script, $"ValueName: \"{Keynova.Platform.Windows.WindowsAutoStartService.EntryName}\"; ValueType: none; Flags: uninsdeletevalue");
+    }
+
+    [TestMethod]
+    public void Windows_ASilentUpdateStartsTheNewVersion_OnlyWhenKeynovaAsks()
+    {
+        var script = WindowsPackaging.SetupScript(new Release("1.0.0", "win-x64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico");
+
+        StringAssert.Contains(script, "Flags: nowait postinstall skipifsilent\n", "an interactive setup still offers to start Keynova");
+        StringAssert.Contains(script, "Filename: \"{app}\\keynova.exe\"; Flags: nowait skipifnotsilent; Check: LaunchAfterUpdate\n");
+        StringAssert.Contains(script, "[Code]\nfunction LaunchAfterUpdate: Boolean;\nbegin\n  Result := ExpandConstant('{param:launch|0}') = '1';\nend;\n");
     }
 
     [TestMethod]

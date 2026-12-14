@@ -231,6 +231,51 @@ public sealed class SettingsViewModelTests
     }
 
     [TestMethod]
+    public void ApplicationsMenu_ReflectsAndChangesTheEntry()
+    {
+        using var f = new SettingsFixture();
+        Assert.IsTrue(f.ViewModel.ApplicationMenuSupported);
+        Assert.IsFalse(f.ViewModel.ShowInApplicationsMenu);
+
+        f.ViewModel.ShowInApplicationsMenu = true;
+
+        Assert.IsTrue(f.ApplicationMenu.Enabled);
+        Assert.IsTrue(f.ViewModel.ShowInApplicationsMenu);
+        StringAssert.Contains(f.ViewModel.StatusMessage, "now in your applications menu");
+
+        f.ViewModel.ShowInApplicationsMenu = false;
+
+        Assert.IsFalse(f.ApplicationMenu.Enabled);
+        StringAssert.Contains(f.ViewModel.StatusMessage, "removed");
+    }
+
+    [TestMethod]
+    public void ApplicationsMenu_FailuresAreShown()
+    {
+        using var f = new SettingsFixture();
+        f.ApplicationMenu.Failure = new UnauthorizedAccessException("~/.local/share is read-only");
+
+        f.ViewModel.ShowInApplicationsMenu = true;
+
+        Assert.IsTrue(f.ViewModel.StatusIsError);
+        StringAssert.Contains(f.ViewModel.StatusMessage, "read-only");
+        Assert.IsFalse(f.ViewModel.ShowInApplicationsMenu);
+    }
+
+    [TestMethod]
+    public void ApplicationsMenu_IsHiddenWithoutTheService()
+    {
+        using var f = new SettingsFixture();
+        f.ApplicationMenu.IsSupported = false;
+
+        f.ViewModel.ShowInApplicationsMenu = true;
+
+        Assert.IsFalse(f.ViewModel.ApplicationMenuSupported);
+        Assert.IsFalse(f.ApplicationMenu.Enabled);
+        Assert.IsFalse(new Keynova.Platform.Abstractions.Fallback.FallbackApplicationMenuService().IsSupported, "only Linux offers it");
+    }
+
+    [TestMethod]
     public async Task AdminShortcuts_InstallsTheHelperAndRemembersIt()
     {
         using var f = new SettingsFixture();

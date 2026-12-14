@@ -93,6 +93,16 @@ public sealed class FallbackAutoStartService : IAutoStartService
         throw new PlatformNotSupportedException($"Launch at login is not implemented on {FallbackCapabilityService.CurrentPlatformName} yet.");
 }
 
+public sealed class FallbackApplicationMenuService : IApplicationMenuService
+{
+    public bool IsSupported => false;
+
+    public bool IsEnabled() => false;
+
+    public void SetEnabled(bool enabled) =>
+        throw new PlatformNotSupportedException($"An applications menu entry is only created on Linux, not on {FallbackCapabilityService.CurrentPlatformName}.");
+}
+
 public sealed class FallbackAdminShortcutService : IAdminShortcutService
 {
     public bool IsSupported => false;

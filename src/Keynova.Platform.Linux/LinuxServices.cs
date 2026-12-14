@@ -244,19 +244,24 @@ public sealed class LinuxAutoStartService(IReadOnlyList<string> command, Func<st
     /// point at the .AppImage file itself ($APPIMAGE). Only when this process really runs from that mount
     /// ($APPDIR): programs started from another AppImage inherit its variables.
     /// </param>
-    public static IReadOnlyList<string> BuildCommand(string processPath, string? entryAssemblyPath, Func<string, string?>? environment = null)
+    public static IReadOnlyList<string> BuildCommand(string processPath, string? entryAssemblyPath, Func<string, string?>? environment = null) =>
+        [.. BuildProgram(processPath, entryAssemblyPath, environment), "--hide"];
+
+    /// <summary>The program (and the assembly, under the dotnet host) that starts this copy of Keynova, without options.</summary>
+    /// <inheritdoc cref="BuildCommand" path="/param[@name='environment']"/>
+    public static IReadOnlyList<string> BuildProgram(string processPath, string? entryAssemblyPath, Func<string, string?>? environment = null)
     {
         environment ??= Environment.GetEnvironmentVariable;
         if (environment("APPIMAGE") is { Length: > 0 } appImage && Path.IsPathRooted(appImage)
             && environment("APPDIR") is { Length: > 0 } appDir
             && processPath.StartsWith(appDir.TrimEnd('/') + "/", StringComparison.Ordinal))
         {
-            return [appImage, "--hide"];
+            return [appImage];
         }
 
         return Path.GetFileNameWithoutExtension(processPath) == "dotnet" && !string.IsNullOrEmpty(entryAssemblyPath)
-            ? [processPath, entryAssemblyPath, "--hide"]
-            : [processPath, "--hide"];
+            ? [processPath, entryAssemblyPath]
+            : [processPath];
     }
 
     public bool IsEnabled()

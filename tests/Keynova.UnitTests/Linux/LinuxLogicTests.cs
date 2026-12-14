@@ -365,6 +365,128 @@ public sealed class LinuxServiceTests
     }
 
     [TestMethod]
+    public void ApplicationMenu_AddsAnEntryAndIconThatRoundTrip()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("XDG application menus are Linux-only.");
+        }
+
+        var home = Path.Combine(Path.GetTempPath(), "keynova-home-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            IReadOnlyList<string> program = ["/home/u/Apps/Key nova.AppImage"];
+            var service = new LinuxApplicationMenuService(program, key => key == "HOME" ? home : null);
+            Assert.IsFalse(service.IsEnabled());
+
+            service.SetEnabled(true);
+
+            Assert.IsTrue(service.IsEnabled());
+            Assert.AreEqual(Path.Combine(home, ".local", "share", "applications", "keynova.desktop"), service.FilePath);
+            var entry = DesktopEntry.Load(service.FilePath)!;
+            CollectionAssert.AreEqual(program.ToArray(), ExecLine.Parse(entry.Exec!)!.ToArray());
+            Assert.AreEqual("keynova", entry.Icon);
+            Assert.IsFalse(entry.Terminal);
+            CollectionAssert.AreEqual(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }, File.ReadAllBytes(Path.Combine(home, ".local", "share", "icons", "hicolor", "512x512", "apps", "keynova.png"))[..4]);
+            Assert.IsFalse(Directory.EnumerateFiles(home, "*.tmp", SearchOption.AllDirectories).Any(), "no temporary files are left behind");
+
+            Assert.IsFalse(new LinuxApplicationMenuService(["/other/keynova"], key => key == "HOME" ? home : null).IsEnabled(), "another copy's entry is not ours");
+
+            service.SetEnabled(false);
+
+            Assert.IsFalse(service.IsEnabled());
+            Assert.IsFalse(File.Exists(service.FilePath));
+            Assert.IsFalse(File.Exists(service.IconPath));
+            service.SetEnabled(false);
+        }
+        finally
+        {
+            if (Directory.Exists(home))
+            {
+                Directory.Delete(home, recursive: true);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void ApplicationMenu_UsesXdgDataHomeOnlyWhenAbsolute()
+    {
+        var absolute = new LinuxApplicationMenuService(["/opt/keynova/keynova"], key => key switch { "XDG_DATA_HOME" => "/data", "HOME" => "/home/u", _ => null });
+        var relative = new LinuxApplicationMenuService(["/opt/keynova/keynova"], key => key switch { "XDG_DATA_HOME" => "data", "HOME" => "/home/u", _ => null });
+
+        Assert.AreEqual(Path.Combine("/data", "applications", "keynova.desktop"), absolute.FilePath);
+        Assert.AreEqual(Path.Combine("/data", "icons", "hicolor", "512x512", "apps", "keynova.png"), absolute.IconPath);
+        Assert.AreEqual(Path.Combine("/home/u", ".local", "share", "applications", "keynova.desktop"), relative.FilePath);
+    }
+
+    [TestMethod]
+    public void ApplicationMenu_HiddenOrForeignEntriesAreNotOurs()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("XDG application menus are Linux-only.");
+        }
+
+        var home = Path.Combine(Path.GetTempPath(), "keynova-home-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            var service = new LinuxApplicationMenuService(["/opt/keynova/keynova"], key => key == "HOME" ? home : null);
+            Directory.CreateDirectory(Path.GetDirectoryName(service.FilePath)!);
+            File.WriteAllText(service.FilePath, LinuxApplicationMenuService.Content(["/opt/keynova/keynova"]) + "Hidden=true\n");
+
+            Assert.IsFalse(service.IsEnabled(), "a hidden entry is a removed one");
+
+            service.SetEnabled(true);
+
+            Assert.IsTrue(service.IsEnabled(), "turning it on replaces the hidden entry");
+        }
+        finally
+        {
+            if (Directory.Exists(home))
+            {
+                Directory.Delete(home, recursive: true);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void ApplicationMenu_FailsClearlyWithoutAnIcon()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("XDG application menus are Linux-only.");
+        }
+
+        var home = Path.Combine(Path.GetTempPath(), "keynova-home-" + Guid.NewGuid().ToString("n"));
+        try
+        {
+            var service = new LinuxApplicationMenuService(["/opt/keynova/keynova"], key => key == "HOME" ? home : null, icon: () => null);
+
+            Assert.ThrowsExactly<FileNotFoundException>(() => service.SetEnabled(true));
+            Assert.IsFalse(File.Exists(service.FilePath), "no entry without its icon");
+        }
+        finally
+        {
+            if (Directory.Exists(home))
+            {
+                Directory.Delete(home, recursive: true);
+            }
+        }
+    }
+
+    [TestMethod]
+    public void LaunchProgram_HasNoOptions()
+    {
+        CollectionAssert.AreEqual(new[] { "/usr/bin/dotnet", "/opt/keynova/keynova.dll" }, LinuxAutoStartService.BuildProgram("/usr/bin/dotnet", "/opt/keynova/keynova.dll", _ => null).ToArray());
+        CollectionAssert.AreEqual(new[] { "/opt/keynova/keynova" }, LinuxAutoStartService.BuildProgram("/opt/keynova/keynova", "/opt/keynova/keynova.dll", _ => null).ToArray());
+
+        var appImage = new Dictionary<string, string?> { ["APPIMAGE"] = "/home/u/Apps/keynova-x86_64.AppImage", ["APPDIR"] = "/tmp/.mount_keynovA1b2" };
+        CollectionAssert.AreEqual(
+            new[] { "/home/u/Apps/keynova-x86_64.AppImage" },
+            LinuxAutoStartService.BuildProgram("/tmp/.mount_keynovA1b2/usr/lib/keynova/keynova", null, name => appImage.GetValueOrDefault(name)).ToArray());
+    }
+
+    [TestMethod]
     public void AutostartCommand_PointsAtTheAppImageFile()
     {
         var appImage = new Dictionary<string, string?> { ["APPIMAGE"] = "/home/u/Apps/keynova-x86_64.AppImage", ["APPDIR"] = "/tmp/.mount_keynovA1b2" };
