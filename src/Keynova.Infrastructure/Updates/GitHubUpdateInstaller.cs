@@ -338,7 +338,8 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
                     }
 
                     TryDelete(file);
-                    Relaunch(Path.Combine(target.InstallPath, "keynova"));
+                    // A Linux path: joined with '/' whatever the OS the code runs on (Path.Combine uses '\\' on Windows).
+                    Relaunch(target.InstallPath.TrimEnd('/') + "/keynova");
                     return new UpdateInstallResult(true, started);
 
                 default:
