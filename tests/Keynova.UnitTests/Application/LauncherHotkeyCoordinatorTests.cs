@@ -38,7 +38,7 @@ public sealed class LauncherHotkeyCoordinatorTests
         using var coordinator = Create();
         coordinator.Start();
 
-        Assert.AreEqual((LauncherHotkeyCoordinator.HotkeyId, Shortcut.Parse("Alt+Space")), _hotkeys.Registrations.Single());
+        Assert.AreEqual((LauncherHotkeyCoordinator.HotkeyId, Shortcut.Parse("Meta+Space")), _hotkeys.Registrations.Single());
         Assert.IsTrue(coordinator.Status!.IsRegistered);
     }
 

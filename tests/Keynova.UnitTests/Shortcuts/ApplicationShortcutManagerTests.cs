@@ -215,7 +215,7 @@ public sealed class ApplicationShortcutManagerTests
         }.Normalize();
         string? Name(string id) => id == "a" ? "JetBrains Rider" : null;
 
-        Assert.AreEqual("the Keynova launcher", ApplicationShortcutManager.FindConflict(settings, Shortcut.Parse("Alt+Space"), null, Name));
+        Assert.AreEqual("the Keynova launcher", ApplicationShortcutManager.FindConflict(settings, Shortcut.Parse("Meta+Space"), null, Name));
         Assert.AreEqual("JetBrains Rider", ApplicationShortcutManager.FindConflict(settings, Shortcut.Parse("alt+ctrl+r"), "b", Name));
         Assert.IsNull(ApplicationShortcutManager.FindConflict(settings, Shortcut.Parse("Ctrl+Alt+R"), "a", Name), "an application never conflicts with itself");
         Assert.IsNull(ApplicationShortcutManager.FindConflict(settings, Shortcut.Parse("Ctrl+Alt+O"), null, Name), "disabled shortcuts are free");

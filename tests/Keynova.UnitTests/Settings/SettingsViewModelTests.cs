@@ -11,7 +11,7 @@ public sealed class SettingsViewModelTests
 {
     /// <summary>"Alt", "Space" — or "⌥", "Space" on macOS.</summary>
     private static string[] DefaultLauncherKeys =>
-        Keynova.Presentation.ViewModels.KeyCaps.From(Shortcut.Parse("Alt+Space").ToDisplayParts(Shortcut.CurrentPlatform)).ToArray();
+        Keynova.Presentation.ViewModels.KeyCaps.From(Shortcut.Parse("Meta+Space").ToDisplayParts(Shortcut.CurrentPlatform)).ToArray();
 
     [TestMethod]
     public void Navigation_ShowsOneSectionAtATime()
@@ -320,7 +320,7 @@ public sealed class SettingsViewModelTests
         editor.Begin();
         await editor.RecordAsync(ShortcutModifiers.Control, "Space");
 
-        Assert.AreEqual("Alt+Space", f.Settings.Current.Shortcuts.LauncherShortcut);
+        Assert.AreEqual("Meta+Space", f.Settings.Current.Shortcuts.LauncherShortcut);
         Assert.IsTrue(editor.HasError);
         CollectionAssert.AreEqual(DefaultLauncherKeys, editor.Keys.ToArray());
     }
@@ -348,9 +348,9 @@ public sealed class SettingsViewModelTests
         var editor = f.ViewModel.LauncherShortcut;
 
         editor.Begin();
-        await editor.RecordAsync(ShortcutModifiers.Meta, "Space");
+        await editor.RecordAsync(ShortcutModifiers.Control | ShortcutModifiers.Meta, "Space");
 
-        Assert.AreEqual("Meta+Space", f.Settings.Current.Shortcuts.LauncherShortcut, "bound in the desktop's settings instead");
+        Assert.AreEqual("Ctrl+Meta+Space", f.Settings.Current.Shortcuts.LauncherShortcut, "bound in the desktop's settings instead");
         Assert.IsFalse(editor.HasError);
         Assert.IsFalse(f.ViewModel.HasLauncherShortcutError);
         Assert.IsFalse(f.ViewModel.LauncherShortcutHasProblem, "guidance, not an error");

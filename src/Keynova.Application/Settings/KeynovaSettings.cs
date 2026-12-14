@@ -278,9 +278,10 @@ public sealed record AppearanceSettings
 
 public sealed record ShortcutSettings
 {
-    public const string DefaultLauncherShortcut = "Alt+Space";
+    /// <summary>Win+Space on Windows, Super+Space on Linux, Command+Space on macOS.</summary>
+    public const string DefaultLauncherShortcut = "Meta+Space";
 
-    /// <summary>Opens and hides the launcher. Alt is Option on macOS.</summary>
+    /// <summary>Opens and hides the launcher. Meta is Win on Windows, Super on Linux and Command on macOS.</summary>
     public string LauncherShortcut { get; set; } = DefaultLauncherShortcut;
 
     public bool LauncherShortcutEnabled { get; set; } = true;
