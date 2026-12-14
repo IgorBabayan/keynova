@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
 using Keynova.Domain.Input;
@@ -26,12 +27,29 @@ internal static class AdminShortcutProtocol
     public const int EntrySize = 6;
     public const int FiredSize = 5;
 
+    /// <summary>
+    /// How the helper opens the channel. Not <see cref="PipeOptions.CurrentUserOnly"/>: .NET checks it by comparing
+    /// the pipe's owner with the caller's default owner, which is the Administrators group in an elevated
+    /// process, so the helper was refused by every Keynova running without administrator rights. The helper
+    /// checks the other end itself with <see cref="IsTrustedServer"/>.
+    /// </summary>
+    public static readonly PipeOptions HelperPipeOptions = PipeOptions.Asynchronous;
+
     /// <summary>Per user and per Keynova executable, so a portable copy never talks to another copy's helper.</summary>
     public static string PipeName(string userSid, string executablePath)
     {
         var identity = $"{userSid}|{executablePath.ToUpperInvariant()}";
         return "keynova-admin-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..16];
     }
+
+    /// <summary>
+    /// Whether the process at the other end of the channel is this Keynova executable running as the same user,
+    /// whatever its elevation. Anything else that took the name is never talked to.
+    /// </summary>
+    public static bool IsTrustedServer(string? serverPath, string? serverUserSid, string executablePath, string userSid) =>
+        !string.IsNullOrEmpty(serverPath)
+        && string.Equals(serverUserSid, userSid, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(Path.GetFullPath(serverPath), Path.GetFullPath(executablePath), StringComparison.OrdinalIgnoreCase);
 
     public static byte[] EncodeShortcuts(IReadOnlyCollection<AdminShortcut> shortcuts)
     {

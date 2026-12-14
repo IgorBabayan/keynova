@@ -77,6 +77,29 @@ public sealed class AdminShortcutTests
     }
 
     [TestMethod]
+    public void HelperChannel_DoesNotRequireTheSameElevation()
+    {
+        // CurrentUserOnly compares pipe owners, which differ between the elevated helper (Administrators) and
+        // Keynova running without administrator rights (the user), so the helper could never connect.
+        Assert.IsFalse(AdminShortcutProtocol.HelperPipeOptions.HasFlag(System.IO.Pipes.PipeOptions.CurrentUserOnly));
+        Assert.IsTrue(AdminShortcutProtocol.HelperPipeOptions.HasFlag(System.IO.Pipes.PipeOptions.Asynchronous));
+    }
+
+    [TestMethod]
+    public void HelperChannel_TrustsOnlyThisKeynovaOfThisUser()
+    {
+        const string Self = @"C:\Program Files\Keynova\keynova.exe";
+
+        Assert.IsTrue(AdminShortcutProtocol.IsTrustedServer(Self, Sid, Self, Sid));
+        Assert.IsTrue(AdminShortcutProtocol.IsTrustedServer(@"c:\program files\keynova\KEYNOVA.EXE", Sid.ToLowerInvariant(), Self, Sid), "case doesn't matter");
+
+        Assert.IsFalse(AdminShortcutProtocol.IsTrustedServer(@"C:\Temp\keynova.exe", Sid, Self, Sid), "another executable");
+        Assert.IsFalse(AdminShortcutProtocol.IsTrustedServer(Self, "S-1-5-21-1-2-3-1002", Self, Sid), "another user");
+        Assert.IsFalse(AdminShortcutProtocol.IsTrustedServer(null, Sid, Self, Sid), "process path unavailable");
+        Assert.IsFalse(AdminShortcutProtocol.IsTrustedServer(Self, null, Self, Sid), "account unavailable");
+    }
+
+    [TestMethod]
     public void CommandLine_RecognizesOnlyTheHelperModes()
     {
         Assert.AreEqual(new AdminShortcutCommand(AdminShortcutMode.Helper), AdminShortcutHost.Parse(["--admin-shortcuts"]));
