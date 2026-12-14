@@ -150,7 +150,7 @@ public sealed class AppearanceSettingsTests
 [TestClass]
 public sealed class UpdateTests
 {
-    private sealed class Handler(HttpStatusCodeAndBody response) : HttpMessageHandler
+    private sealed class Handler(HttpStatusCodeAndLocation response) : HttpMessageHandler
     {
         public List<HttpRequestMessage> Requests { get; } = [];
 
@@ -162,13 +162,22 @@ public sealed class UpdateTests
                 throw ex;
             }
 
-            return Task.FromResult(new HttpResponseMessage(response.Status) { Content = new StringContent(response.Body) });
+            var message = new HttpResponseMessage(response.Status);
+            if (response.Location is { } location)
+            {
+                message.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute);
+            }
+
+            return Task.FromResult(message);
         }
     }
 
-    private sealed record HttpStatusCodeAndBody(System.Net.HttpStatusCode Status, string Body = "{}", Exception? Throw = null);
+    private sealed record HttpStatusCodeAndLocation(System.Net.HttpStatusCode Status, string? Location = null, Exception? Throw = null);
 
-    private static async Task<(UpdateCheckResult Result, Handler Handler)> CheckAsync(string current, HttpStatusCodeAndBody response)
+    private static HttpStatusCodeAndLocation RedirectTo(string tag) =>
+        new(System.Net.HttpStatusCode.Found, $"https://github.com/IgorBabayan/keynova/releases/tag/{tag}");
+
+    private static async Task<(UpdateCheckResult Result, Handler Handler)> CheckAsync(string current, HttpStatusCodeAndLocation response)
     {
         var handler = new Handler(response);
         using var checker = new GitHubUpdateChecker(handler, current);
@@ -195,9 +204,9 @@ public sealed class UpdateTests
     }
 
     [TestMethod]
-    public async Task ANewerRelease_IsReported()
+    public async Task ANewerRelease_IsReported_FromTheRedirect_WithoutTheApi()
     {
-        var (result, handler) = await CheckAsync("0.1.0", new(System.Net.HttpStatusCode.OK, """{ "tag_name": "v0.2.0", "html_url": "https://github.com/IgorBabayan/keynova/releases/tag/v0.2.0" }"""));
+        var (result, handler) = await CheckAsync("0.1.0", RedirectTo("v0.2.0"));
 
         Assert.AreEqual(UpdateStatus.Available, result.Status);
         Assert.AreEqual("0.2.0", result.LatestVersion);
@@ -205,36 +214,60 @@ public sealed class UpdateTests
         Assert.AreEqual("https://github.com/IgorBabayan/keynova/releases/tag/v0.2.0", result.DownloadPage!.AbsoluteUri);
         var request = handler.Requests.Single();
         Assert.AreEqual(GitHubUpdateChecker.LatestReleaseUrl, request.RequestUri!.AbsoluteUri);
-        Assert.AreEqual(HttpMethod.Get, request.Method);
+        Assert.AreEqual(HttpMethod.Head, request.Method);
         StringAssert.StartsWith(request.Headers.UserAgent.ToString(), "Keynova/");
     }
 
     [TestMethod]
     public async Task TheSameOrOlderRelease_IsUpToDate()
     {
-        var (result, _) = await CheckAsync("0.2.0", new(System.Net.HttpStatusCode.OK, """{ "tag_name": "v0.2.0" }"""));
+        var (result, handler) = await CheckAsync("0.2.0", RedirectTo("v0.2.0"));
 
         Assert.AreEqual(UpdateStatus.UpToDate, result.Status);
+        Assert.AreEqual("https://github.com/IgorBabayan/keynova/releases/tag/v0.2.0", result.DownloadPage!.AbsoluteUri);
+        Assert.AreEqual(1, handler.Requests.Count, "one HEAD request, no API quota");
+    }
+
+    [TestMethod]
+    [DataRow(System.Net.HttpStatusCode.NotFound, null)]
+    [DataRow(System.Net.HttpStatusCode.Found, "https://github.com/IgorBabayan/keynova/releases")]
+    [DataRow(System.Net.HttpStatusCode.OK, null)]
+    public async Task NoReleases_IsSaidPlainly(System.Net.HttpStatusCode status, string? location)
+    {
+        var (result, _) = await CheckAsync("0.1.0", new(status, location));
+
+        Assert.AreEqual(UpdateStatus.NoReleases, result.Status);
+        Assert.AreEqual("No releases have been published yet.", result.Message);
         Assert.AreEqual(GitHubUpdateChecker.ReleasesPage, result.DownloadPage!.AbsoluteUri.TrimEnd('/'));
     }
 
     [TestMethod]
-    public async Task NoReleases_IsSaidPlainly()
+    [DataRow(System.Net.HttpStatusCode.Forbidden)]
+    [DataRow(System.Net.HttpStatusCode.TooManyRequests)]
+    public async Task RateLimiting_IsAReadableFailure(System.Net.HttpStatusCode status)
     {
-        var (result, _) = await CheckAsync("0.1.0", new(System.Net.HttpStatusCode.NotFound));
+        var (result, _) = await CheckAsync("0.1.0", new(status));
 
-        Assert.AreEqual(UpdateStatus.NoReleases, result.Status);
-        Assert.AreEqual("No releases have been published yet.", result.Message);
+        Assert.AreEqual(UpdateStatus.Failed, result.Status);
+        Assert.AreEqual(GitHubUpdateChecker.RateLimitedMessage, result.Message);
     }
 
     [TestMethod]
     public async Task ProblemsAreFailures_NotUpdates()
     {
         Assert.AreEqual(UpdateStatus.Failed, (await CheckAsync("0.1.0", new(System.Net.HttpStatusCode.InternalServerError))).Result.Status);
-        Assert.AreEqual(UpdateStatus.Failed, (await CheckAsync("0.1.0", new(System.Net.HttpStatusCode.OK, """{ "tag_name": "nightly" }"""))).Result.Status);
+        Assert.AreEqual(UpdateStatus.Failed, (await CheckAsync("0.1.0", RedirectTo("nightly"))).Result.Status);
+    }
 
-        var (insecure, _) = await CheckAsync("0.1.0", new(System.Net.HttpStatusCode.OK, """{ "tag_name": "v9.0.0", "html_url": "http://example.com/fake" }"""));
-        Assert.AreEqual("https", insecure.DownloadPage!.Scheme, "only an https page is ever offered");
+    [TestMethod]
+    [DataRow("https://github.com/IgorBabayan/keynova/releases/tag/v1.2.3", "v1.2.3")]
+    [DataRow("https://github.com/IgorBabayan/keynova/releases/tag/v1.2.3/", "v1.2.3")]
+    [DataRow("/IgorBabayan/keynova/releases/tag/1.2.3", "1.2.3")]
+    [DataRow("https://github.com/IgorBabayan/keynova/releases", null)]
+    [DataRow("https://github.com/IgorBabayan/keynova/releases/tag/", null)]
+    public void TheTag_IsReadFromTheRedirect(string location, string? expected)
+    {
+        Assert.AreEqual(expected, GitHubUpdateChecker.ParseReleaseTag(new Uri(location, UriKind.RelativeOrAbsolute)));
     }
 
     private sealed class SlowChecker : IUpdateChecker
