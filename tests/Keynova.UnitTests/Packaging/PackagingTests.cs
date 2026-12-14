@@ -367,11 +367,24 @@ public sealed class PackagingTests
         var script = WindowsPackaging.SetupScript(new Release("1.0.0", "win-x64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico");
 
         // Windows doesn't let a setup without administrator rights close the helper; it quits with Keynova.
-        StringAssert.Contains(script, "function PrepareToInstall(var NeedsRestart: Boolean): String;\nbegin\n  QuitKeynova;\n  Result := '';\nend;\n");
+        StringAssert.Contains(script, "function PrepareToInstall(var NeedsRestart: Boolean): String;\nvar\n  Quit: Boolean;\nbegin\n  Quit := QuitKeynova;\n");
         StringAssert.Contains(script, "function InitializeUninstall: Boolean;\nbegin\n  QuitKeynova;\n  Result := True;\nend;\n");
         StringAssert.Contains(script, "Exec(Executable, '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);\n");
         StringAssert.Contains(script, "WHERE Name = ''keynova.exe''");
         StringAssert.Contains(script, $"for Attempt := 1 to {WindowsPackaging.QuitWaitSteps} do\n");
+    }
+
+    [TestMethod]
+    public void Windows_SetupMovesAsideFilesAHelperFromBeforeStillHolds()
+    {
+        var script = WindowsPackaging.SetupScript(new Release("1.0.0", "win-x64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico");
+
+        // An older helper never quits; a file in use can be renamed but not replaced.
+        StringAssert.Contains(script, "Quit := QuitKeynova;\n  if DirExists(ExpandConstant('{app}')) then\n    ClearProgramFiles(ExpandConstant('{app}'), not Quit);\n");
+        StringAssert.Contains(script, "RenameFile(Path, Path + '.' + Stamp + '.keynova-old');\n");
+        StringAssert.Contains(script, "else if CompareText(ExtractFileExt(Path), '.keynova-old') = 0 then\n          DeleteFile(Path)\n", "a later setup removes them once free");
+        StringAssert.Contains(script, "(Pos('unins', Lowercase(Name)) <> 1)", "the uninstaller and its data stay");
+        StringAssert.Contains(script, "[UninstallDelete]\n; Program files an earlier setup had to move aside while they were in use.\nType: files; Name: \"{app}\\*.keynova-old\"\n");
     }
 
     [TestMethod]

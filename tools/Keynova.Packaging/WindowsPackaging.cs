@@ -76,6 +76,10 @@ public static class WindowsPackaging
             ; Files of the previous version that this one no longer has.
             Type: filesandordirs; Name: "{app}\*.dll"
 
+            [UninstallDelete]
+            ; Program files an earlier setup had to move aside while they were in use.
+            Type: files; Name: "{app}\*{{MovedAsideExtension}}"
+
             [Icons]
             Name: "{autoprograms}\{{Release.Name}}"; Filename: "{app}\{{Release.Executable}}.exe"
 
@@ -109,12 +113,14 @@ public static class WindowsPackaging
             end;
 
             { Keynova's administrator helper runs from Keynova's files with administrator rights, which this setup
-              doesn't have: Windows won't let it close the helper. The helper quits a few seconds after Keynova. }
-            procedure QuitKeynova;
+              doesn't have: Windows won't let it close the helper. The helper quits a few seconds after Keynova.
+              True when every keynova.exe quit. }
+            function QuitKeynova: Boolean;
             var
               ResultCode, Attempt: Integer;
               Executable: String;
             begin
+              Result := True;
               Executable := ExpandConstant('{app}\{{Release.Executable}}.exe');
               if not FileExists(Executable) then
                 Exit;
@@ -125,11 +131,53 @@ public static class WindowsPackaging
                   Exit;
                 Sleep(250);
               end;
+              Result := False;
+            end;
+
+            function IsProgramFile(const Name: String): Boolean;
+            var
+              Extension: String;
+            begin
+              Extension := Lowercase(ExtractFileExt(Name));
+              Result := ((Extension = '.dll') or (Extension = '.exe')) and (Pos('unins', Lowercase(Name)) <> 1);
+            end;
+
+            { Windows lets a program file in use be renamed but not replaced, so files that a helper from before
+              Keynova quit with it still holds are moved aside, and removed by a later setup once they are free.
+              With MoveAside false, only removes files moved aside earlier. }
+            procedure ClearProgramFiles(const Directory: String; MoveAside: Boolean);
+            var
+              FindRec: TFindRec;
+              Path, Stamp: String;
+            begin
+              if not FindFirst(Directory + '\*', FindRec) then
+                Exit;
+              Stamp := GetDateTimeString('yyyymmddhhnnsszzz', #0, #0);
+              try
+                repeat
+                  if (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+                  begin
+                    Path := Directory + '\' + FindRec.Name;
+                    if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+                      ClearProgramFiles(Path, MoveAside)
+                    else if CompareText(ExtractFileExt(Path), '{{MovedAsideExtension}}') = 0 then
+                      DeleteFile(Path)
+                    else if MoveAside and IsProgramFile(FindRec.Name) then
+                      RenameFile(Path, Path + '.' + Stamp + '{{MovedAsideExtension}}');
+                  end;
+                until not FindNext(FindRec);
+              finally
+                FindClose(FindRec);
+              end;
             end;
 
             function PrepareToInstall(var NeedsRestart: Boolean): String;
+            var
+              Quit: Boolean;
             begin
-              QuitKeynova;
+              Quit := QuitKeynova;
+              if DirExists(ExpandConstant('{app}')) then
+                ClearProgramFiles(ExpandConstant('{app}'), not Quit);
               Result := '';
             end;
 
@@ -147,6 +195,9 @@ public static class WindowsPackaging
     /// for a restarting Keynova, with room for Keynova's own shutdown.
     /// </summary>
     internal const int QuitWaitSteps = 40;
+
+    /// <summary>Ends the names of program files the setup had to move aside because they were still in use.</summary>
+    internal const string MovedAsideExtension = ".keynova-old";
 
     /// <summary>A [Setup] value is taken literally to the end of the line.</summary>
     internal static string Directive(string value) =>
