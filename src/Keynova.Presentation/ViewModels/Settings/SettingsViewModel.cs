@@ -220,6 +220,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             s => ApplicationShortcutManager.FindConflict(_settings.Current, s, null, AppName, includeLauncher: false),
             SaveLauncherShortcutAsync);
         Track(LauncherShortcut);
+        LauncherShortcut.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ShortcutEditorViewModel.Error))
+            {
+                OnLauncherShortcutErrorChanged();
+            }
+        };
 
         LoadFromSettings(settings.Current);
         _settings.Changed += OnSettingsChanged;
@@ -683,7 +690,17 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         { } status => status.Error ?? status.Status.ToString(),
     };
 
-    public bool LauncherShortcutHasProblem => _launcherHotkey.Status is { IsRegistered: false };
+    /// <summary>
+    /// A problem to fix. Where the desktop owns global shortcuts (Wayland) the status is guidance instead:
+    /// the chosen combination is kept and bound in the desktop's keyboard settings.
+    /// </summary>
+    public bool LauncherShortcutHasProblem => _launcherHotkey.Status is { IsRegistered: false, Status: not HotkeyRegistrationStatus.Unsupported };
+
+    /// <summary>The recording error, unless the status line already says the same thing.</summary>
+    public string? LauncherShortcutError =>
+        LauncherShortcut.HasError && !string.Equals(LauncherShortcut.Error, LauncherShortcutStatus, StringComparison.Ordinal) ? LauncherShortcut.Error : null;
+
+    public bool HasLauncherShortcutError => LauncherShortcutError is not null;
 
     public ObservableCollection<ApplicationShortcutRow> ApplicationShortcuts { get; } = [];
 
@@ -1151,6 +1168,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             return null;
         }
 
+        if (_launcherHotkey.Status is { Status: HotkeyRegistrationStatus.Unsupported })
+        {
+            // Apps can't register shortcuts here (Wayland); keep the choice, the status line says how to bind it.
+            return null;
+        }
+
         var error = _launcherHotkey.Status?.Error ?? "The shortcut could not be registered.";
         await _settings.UpdateAsync(s => s with { Shortcuts = s.Shortcuts with { LauncherShortcut = previous } });
         return error;
@@ -1423,8 +1446,15 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(LauncherShortcutStatus));
         OnPropertyChanged(nameof(LauncherShortcutHasProblem));
+        OnLauncherShortcutErrorChanged();
         OnPropertyChanged(nameof(ShortcutDiagnostics));
     });
+
+    private void OnLauncherShortcutErrorChanged()
+    {
+        OnPropertyChanged(nameof(LauncherShortcutError));
+        OnPropertyChanged(nameof(HasLauncherShortcutError));
+    }
 
     private void OnIndexChanged(object? sender, EventArgs e) => RunOnUi(() => LoadFromSettings(_settings.Current));
 

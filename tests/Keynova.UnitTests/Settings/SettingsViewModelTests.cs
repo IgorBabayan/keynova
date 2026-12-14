@@ -326,6 +326,38 @@ public sealed class SettingsViewModelTests
     }
 
     [TestMethod]
+    public async Task LauncherShortcut_SameErrorAsTheStatus_IsShownOnce()
+    {
+        using var f = new SettingsFixture();
+        f.Hotkeys.NextStatus = HotkeyRegistrationStatus.Conflict;
+        var editor = f.ViewModel.LauncherShortcut;
+
+        editor.Begin();
+        await editor.RecordAsync(ShortcutModifiers.Control, "Space");
+
+        Assert.AreEqual(editor.Error, f.ViewModel.LauncherShortcutStatus, "the restored shortcut failed the same way");
+        Assert.IsNull(f.ViewModel.LauncherShortcutError);
+        Assert.IsFalse(f.ViewModel.HasLauncherShortcutError);
+    }
+
+    [TestMethod]
+    public async Task LauncherShortcut_WhereTheDesktopOwnsShortcuts_IsKept()
+    {
+        using var f = new SettingsFixture();
+        f.Hotkeys.NextStatus = HotkeyRegistrationStatus.Unsupported;
+        var editor = f.ViewModel.LauncherShortcut;
+
+        editor.Begin();
+        await editor.RecordAsync(ShortcutModifiers.Meta, "Space");
+
+        Assert.AreEqual("Meta+Space", f.Settings.Current.Shortcuts.LauncherShortcut, "bound in the desktop's settings instead");
+        Assert.IsFalse(editor.HasError);
+        Assert.IsFalse(f.ViewModel.HasLauncherShortcutError);
+        Assert.IsFalse(f.ViewModel.LauncherShortcutHasProblem, "guidance, not an error");
+        Assert.AreEqual("Already in use.", f.ViewModel.LauncherShortcutStatus);
+    }
+
+    [TestMethod]
     public async Task ShortcutFields_RejectInvalidAndTakenCombinations()
     {
         using var f = new SettingsFixture();

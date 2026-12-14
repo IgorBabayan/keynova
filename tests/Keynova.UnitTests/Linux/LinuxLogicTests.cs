@@ -177,6 +177,42 @@ public sealed class LinuxSessionTests
     }
 
     [TestMethod]
+    public void StaleWaylandEnvironment_InAnX11Desktop_IsX11()
+    {
+        // Cutefish runs on X11; a Wayland claim inherited from elsewhere must not switch global shortcuts off.
+        var env = Env(("XDG_SESSION_TYPE", "wayland"), ("DISPLAY", ":0"), ("XDG_RUNTIME_DIR", "/run/user/1000"), ("XDG_CURRENT_DESKTOP", "Cutefish"));
+        var session = LinuxSession.Detect(env, _ => false);
+        Assert.IsTrue(session.IsX11);
+        Assert.IsFalse(session.IsWayland);
+
+        var leftover = LinuxSession.Detect(Env(("DISPLAY", ":0"), ("WAYLAND_DISPLAY", "wayland-1"), ("XDG_RUNTIME_DIR", "/run/user/1000")), _ => false);
+        Assert.IsTrue(leftover.IsX11);
+    }
+
+    [TestMethod]
+    public void WaylandSession_IsConfirmedByItsSocket()
+    {
+        var checkedPaths = new List<string>();
+        var session = LinuxSession.Detect(
+            Env(("XDG_SESSION_TYPE", "wayland"), ("DISPLAY", ":0"), ("XDG_RUNTIME_DIR", "/run/user/1000")),
+            path => { checkedPaths.Add(path); return path == "/run/user/1000/wayland-0"; });
+        Assert.IsTrue(session.IsWayland);
+        CollectionAssert.AreEqual(new[] { "/run/user/1000/wayland-0" }, checkedPaths, "wayland-0 is the default display");
+
+        Assert.IsTrue(LinuxSession.Detect(Env(("WAYLAND_DISPLAY", "/tmp/wl"), ("DISPLAY", ":0")), path => path == "/tmp/wl").IsWayland, "absolute socket paths are used as is");
+        Assert.IsTrue(LinuxSession.Detect(Env(("XDG_SESSION_TYPE", "wayland"), ("DISPLAY", ":0")), _ => false).IsWayland, "without XDG_RUNTIME_DIR the socket can't be checked");
+        Assert.IsTrue(LinuxSession.Detect(Env(("XDG_SESSION_TYPE", "wayland"), ("XDG_RUNTIME_DIR", "/run/user/1000")), _ => false).IsWayland, "no X display to fall back to");
+    }
+
+    [TestMethod]
+    public void WaylandMessage_NamesTheCombinationTheLinuxWay()
+    {
+        var message = X11HotkeyService.WaylandMessage(Shortcut.Parse("Meta+Space"));
+        StringAssert.Contains(message, "Super + Space");
+        StringAssert.Contains(message, "keynova --toggle");
+    }
+
+    [TestMethod]
     public void Keys_MapToKeysyms()
     {
         Assert.AreEqual(0x20u, X11Keys.Keysym("Space"));

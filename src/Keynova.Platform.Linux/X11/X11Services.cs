@@ -367,7 +367,7 @@ public sealed unsafe class X11HotkeyService : IGlobalHotkeyService
         {
             // Only Wayland is "unsupported"; an X11 session we couldn't reach is a failure to report as one.
             return _isX11
-                ? new HotkeyRegistration(id, shortcut, HotkeyRegistrationStatus.Failed, $"{shortcut} couldn't be registered: Keynova couldn't connect to the X server.")
+                ? new HotkeyRegistration(id, shortcut, HotkeyRegistrationStatus.Failed, $"{Label(shortcut)} couldn't be registered: Keynova couldn't connect to the X server.")
                 : new HotkeyRegistration(id, shortcut, HotkeyRegistrationStatus.Unsupported, WaylandMessage(shortcut));
         }
 
@@ -400,8 +400,8 @@ public sealed unsafe class X11HotkeyService : IGlobalHotkeyService
 
                 _x.Flush();
                 return code == BadAccess
-                    ? new HotkeyRegistration(id, shortcut, HotkeyRegistrationStatus.Conflict, $"{shortcut} is already used by another application.")
-                    : new HotkeyRegistration(id, shortcut, HotkeyRegistrationStatus.Failed, $"The X server refused {shortcut} (error {code}).");
+                    ? new HotkeyRegistration(id, shortcut, HotkeyRegistrationStatus.Conflict, $"{Label(shortcut)} is already used by another application.")
+                    : new HotkeyRegistration(id, shortcut, HotkeyRegistrationStatus.Failed, $"The X server refused {Label(shortcut)} (error {code}).");
             }
 
             grabbed.Add(mask);
@@ -454,7 +454,10 @@ public sealed unsafe class X11HotkeyService : IGlobalHotkeyService
 
     /// <summary>Wayland lets the desktop own global shortcuts: the user binds one to "keynova --toggle".</summary>
     public static string WaylandMessage(Shortcut shortcut) =>
-        $"Wayland doesn't let apps register {shortcut} themselves. Add a custom shortcut in your desktop's keyboard settings that runs: keynova --toggle";
+        $"Wayland doesn't let apps register shortcuts themselves. In your desktop's keyboard settings, bind {Label(shortcut)} to: keynova --toggle";
+
+    /// <summary>The combination as Linux users know it (Super + Space, not Meta+Space).</summary>
+    private static string Label(Shortcut shortcut) => shortcut.ToDisplayString(KeyLabelPlatform.Linux);
 
     private void Loop()
     {

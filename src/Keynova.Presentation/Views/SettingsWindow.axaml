@@ -397,7 +397,7 @@
               <StackPanel Classes="label">
                 <TextBlock Text="Open Keynova" />
                 <TextBlock Classes="detail" Classes.error="{Binding LauncherShortcutHasProblem}" Text="{Binding LauncherShortcutStatus}" />
-                <TextBlock Classes="detail error" Text="{Binding LauncherShortcut.Error}" IsVisible="{Binding LauncherShortcut.HasError}" />
+                <TextBlock Classes="detail error" Text="{Binding LauncherShortcutError}" IsVisible="{Binding HasLauncherShortcutError}" />
               </StackPanel>
               <Button Grid.Column="1" x:Name="LauncherShortcutButton" Classes="shortcut" Classes.recording="{Binding LauncherShortcut.IsRecording}"
                       Command="{Binding LauncherShortcut.BeginCommand}" Margin="0,0,14,0" AutomationProperties.Name="Launcher shortcut">
