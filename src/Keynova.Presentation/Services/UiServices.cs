@@ -24,11 +24,18 @@ public interface IUiDispatcher
     void Post(Action action);
 }
 
+/// <summary>
+/// Marshals work to the UI thread. The UI dispatcher is captured once, when this is created: background callers then
+/// never look up <see cref="Dispatcher.UIThread"/> themselves, which makes the calling thread the UI thread whenever
+/// none is registered yet (as between headless UI tests) and leaves the real UI thread unable to render.
+/// </summary>
 public sealed class AvaloniaUiDispatcher : IUiDispatcher
 {
-    public bool CheckAccess() => Dispatcher.UIThread.CheckAccess();
+    private readonly Dispatcher _dispatcher = Dispatcher.UIThread;
 
-    public void Post(Action action) => Dispatcher.UIThread.Post(action);
+    public bool CheckAccess() => _dispatcher.CheckAccess();
+
+    public void Post(Action action) => _dispatcher.Post(action);
 }
 
 /// <summary>Decoded application icons, loaded once and shared by every row that shows them.</summary>
