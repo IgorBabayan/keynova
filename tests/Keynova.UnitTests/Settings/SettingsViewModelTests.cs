@@ -11,7 +11,7 @@ public sealed class SettingsViewModelTests
 {
     /// <summary>"Alt", "Space" — or "⌥", "Space" on macOS.</summary>
     private static string[] DefaultLauncherKeys =>
-        Keynova.Presentation.ViewModels.KeyCaps.From(Shortcut.Parse("Alt+Space").ToDisplayParts(Shortcut.CurrentPlatform)).ToArray();
+        Keynova.Presentation.ViewModels.KeyCaps.From(Shortcut.Parse("Meta+Space").ToDisplayParts(Shortcut.CurrentPlatform)).ToArray();
 
     [TestMethod]
     public void Navigation_ShowsOneSectionAtATime()
@@ -320,9 +320,41 @@ public sealed class SettingsViewModelTests
         editor.Begin();
         await editor.RecordAsync(ShortcutModifiers.Control, "Space");
 
-        Assert.AreEqual("Alt+Space", f.Settings.Current.Shortcuts.LauncherShortcut);
+        Assert.AreEqual("Meta+Space", f.Settings.Current.Shortcuts.LauncherShortcut);
         Assert.IsTrue(editor.HasError);
         CollectionAssert.AreEqual(DefaultLauncherKeys, editor.Keys.ToArray());
+    }
+
+    [TestMethod]
+    public async Task LauncherShortcut_SameErrorAsTheStatus_IsShownOnce()
+    {
+        using var f = new SettingsFixture();
+        f.Hotkeys.NextStatus = HotkeyRegistrationStatus.Conflict;
+        var editor = f.ViewModel.LauncherShortcut;
+
+        editor.Begin();
+        await editor.RecordAsync(ShortcutModifiers.Control, "Space");
+
+        Assert.AreEqual(editor.Error, f.ViewModel.LauncherShortcutStatus, "the restored shortcut failed the same way");
+        Assert.IsNull(f.ViewModel.LauncherShortcutError);
+        Assert.IsFalse(f.ViewModel.HasLauncherShortcutError);
+    }
+
+    [TestMethod]
+    public async Task LauncherShortcut_WhereTheDesktopOwnsShortcuts_IsKept()
+    {
+        using var f = new SettingsFixture();
+        f.Hotkeys.NextStatus = HotkeyRegistrationStatus.Unsupported;
+        var editor = f.ViewModel.LauncherShortcut;
+
+        editor.Begin();
+        await editor.RecordAsync(ShortcutModifiers.Control | ShortcutModifiers.Meta, "Space");
+
+        Assert.AreEqual("Ctrl+Meta+Space", f.Settings.Current.Shortcuts.LauncherShortcut, "bound in the desktop's settings instead");
+        Assert.IsFalse(editor.HasError);
+        Assert.IsFalse(f.ViewModel.HasLauncherShortcutError);
+        Assert.IsFalse(f.ViewModel.LauncherShortcutHasProblem, "guidance, not an error");
+        Assert.AreEqual("Already in use.", f.ViewModel.LauncherShortcutStatus);
     }
 
     [TestMethod]

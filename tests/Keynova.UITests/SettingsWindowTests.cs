@@ -175,7 +175,7 @@ public sealed class SettingsWindowTests
         ui.Press(PhysicalKey.Escape);
 
         Assert.IsFalse(ui.ViewModel.LauncherShortcut.IsRecording);
-        Assert.AreEqual("Alt+Space", ui.Settings.Current.Shortcuts.LauncherShortcut);
+        Assert.AreEqual("Meta+Space", ui.Settings.Current.Shortcuts.LauncherShortcut);
     });
 
     [TestMethod]

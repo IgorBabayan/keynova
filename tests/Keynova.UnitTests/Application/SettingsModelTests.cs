@@ -15,7 +15,8 @@ public sealed class SettingsModelTests
         Assert.AreEqual(520, settings.Appearance.MaxWindowHeight);
         Assert.AreEqual(LauncherPosition.TopCenter, settings.Appearance.Position);
         Assert.AreEqual(ThemeMode.System, settings.Appearance.Theme);
-        Assert.AreEqual("Alt+Space", settings.Shortcuts.LauncherShortcut);
+        Assert.AreEqual("Meta+Space", settings.Shortcuts.LauncherShortcut, "Win+Space, Super+Space or Command+Space");
+        Assert.AreEqual(ShortcutSettings.DefaultLauncherShortcut, settings.Shortcuts.LauncherShortcut);
         Assert.IsTrue(settings.General.HideOnFocusLoss);
         Assert.IsTrue(settings.General.ClearSearchOnOpen);
         Assert.IsFalse(settings.Appearance.EnableBlur);

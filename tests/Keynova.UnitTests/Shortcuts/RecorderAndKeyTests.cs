@@ -114,7 +114,7 @@ public sealed class ShortcutRecorderTests
         recorder.Record(ShortcutModifiers.Control | ShortcutModifiers.Alt, "F");
         Assert.AreEqual("Already used by Firefox.", recorder.Message);
 
-        recorder.Record(ShortcutModifiers.Alt, "Space");
+        recorder.Record(ShortcutModifiers.Meta, "Space");
         Assert.AreEqual("Already used by the Keynova launcher.", recorder.Message);
         Assert.IsFalse(recorder.CanSave);
     }

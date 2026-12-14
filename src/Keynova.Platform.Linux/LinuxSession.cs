@@ -3,18 +3,43 @@ namespace Keynova.Platform.Linux;
 /// <summary>What the desktop session offers. X11 features are used only in an X11 session, never through XWayland.</summary>
 public sealed record LinuxSession(bool IsWayland, bool HasX11Display, IReadOnlyList<string> Desktops)
 {
-    public static LinuxSession Current { get; } = Detect(Environment.GetEnvironmentVariable);
+    public static LinuxSession Current { get; } = Detect(Environment.GetEnvironmentVariable, File.Exists);
 
     public bool IsX11 => HasX11Display && !IsWayland;
 
-    public static LinuxSession Detect(Func<string, string?> environment)
+    /// <param name="environment">Reads an environment variable.</param>
+    /// <param name="exists">
+    /// Checks that a path exists. When given, a Wayland session that only the environment claims (a stale
+    /// XDG_SESSION_TYPE or WAYLAND_DISPLAY inherited by an X11 desktop such as Cutefish) is confirmed against the
+    /// compositor's socket, so X11 features aren't turned off in a real X11 session.
+    /// </param>
+    public static LinuxSession Detect(Func<string, string?> environment, Func<string, bool>? exists = null)
     {
         var type = environment("XDG_SESSION_TYPE");
+        var waylandDisplay = environment("WAYLAND_DISPLAY");
+        var hasDisplay = !string.IsNullOrEmpty(environment("DISPLAY"));
         var wayland = string.Equals(type, "wayland", StringComparison.OrdinalIgnoreCase)
-            || (!string.Equals(type, "x11", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(environment("WAYLAND_DISPLAY")));
+            || (!string.Equals(type, "x11", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(waylandDisplay));
+        if (wayland && hasDisplay && exists is not null && WaylandSocket(environment("XDG_RUNTIME_DIR"), waylandDisplay) is { } socket && !exists(socket))
+        {
+            wayland = false;
+        }
+
         var desktops = (environment("XDG_CURRENT_DESKTOP") ?? string.Empty)
             .Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return new LinuxSession(wayland, !string.IsNullOrEmpty(environment("DISPLAY")), desktops);
+        return new LinuxSession(wayland, hasDisplay, desktops);
+    }
+
+    /// <summary>Where a Wayland client would connect (wayland-0 by default), or null when that can't be known.</summary>
+    private static string? WaylandSocket(string? runtimeDirectory, string? display)
+    {
+        var name = string.IsNullOrEmpty(display) ? "wayland-0" : display;
+        if (Path.IsPathRooted(name))
+        {
+            return name;
+        }
+
+        return string.IsNullOrEmpty(runtimeDirectory) ? null : Path.Combine(runtimeDirectory, name);
     }
 }
 

@@ -47,7 +47,7 @@ public sealed class SettingsSerializationTests
 
         StringAssert.Contains(json, "\"schemaVersion\": 1");
         StringAssert.Contains(json, "\"theme\": \"Dark\"");
-        StringAssert.Contains(json, "\"launcherShortcut\": \"Alt+Space\"");
+        StringAssert.Contains(json, "\"launcherShortcut\": \"Meta+Space\"");
     }
 
     [TestMethod]
@@ -58,7 +58,7 @@ public sealed class SettingsSerializationTests
         Assert.IsNotNull(restored);
         Assert.AreEqual(900, restored.Appearance.WindowWidth);
         Assert.AreEqual(520, restored.Appearance.MaxWindowHeight);
-        Assert.AreEqual("Alt+Space", restored.Shortcuts.LauncherShortcut);
+        Assert.AreEqual("Meta+Space", restored.Shortcuts.LauncherShortcut);
     }
 
     [TestMethod]
