@@ -1,4 +1,5 @@
 using System.Reflection;
+using Keynova.Application.Launcher;
 
 namespace Keynova.Application.Updates;
 
@@ -19,6 +20,19 @@ public sealed record UpdateCheckResult(UpdateStatus Status, string Message, stri
 public interface IUpdateChecker
 {
     Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken);
+}
+
+public sealed record UpdateInstallResult(bool Succeeded, string Message);
+
+/// <summary>Downloads a published release and hands it to the installer it came with.</summary>
+public interface IUpdateInstaller
+{
+    /// <summary>Whether this copy can replace itself: installed with the setup, a package, the disk image or run as an AppImage.</summary>
+    bool CanInstall { get; }
+
+    /// <summary>Downloads and verifies the release, then starts installing it. On success Keynova has to quit so the update can finish.</summary>
+    /// <param name="progress">The download in whole percent, reported only when the number changes.</param>
+    Task<UpdateInstallResult> InstallAsync(string version, IProgress<int>? progress, CancellationToken cancellationToken);
 }
 
 public static class AppVersion
@@ -48,12 +62,16 @@ public static class AppVersion
     }
 }
 
-/// <summary>Holds the latest check result and makes sure only one check runs at a time.</summary>
-public sealed class UpdateService(IUpdateChecker checker, TimeProvider? time = null)
+/// <summary>Holds the latest check result and makes sure only one check, and one install, runs at a time.</summary>
+public sealed class UpdateService(IUpdateChecker checker, TimeProvider? time = null, IUpdateInstaller? installer = null, IAppLifetime? lifetime = null)
 {
+    public const string CanNotInstallMessage = "This copy of Keynova can't update itself; download the new version from the release page.";
+    public const string NothingToInstallMessage = "There is no update to install.";
+
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly Lock _gate = new();
     private Task<UpdateCheckResult>? _running;
+    private int _installing;
 
     public event EventHandler<UpdateCheckResult>? Changed;
 
@@ -67,6 +85,54 @@ public sealed class UpdateService(IUpdateChecker checker, TimeProvider? time = n
             {
                 return _running is not null;
             }
+        }
+    }
+
+    /// <summary>Whether "Download and install" can be offered instead of the release page.</summary>
+    public bool CanInstall => installer?.CanInstall == true;
+
+    public bool IsInstalling => Volatile.Read(ref _installing) != 0;
+
+    /// <summary>Installs the version the last check found; Keynova quits when the installer has taken over.</summary>
+    public async Task<UpdateInstallResult> InstallAsync(IProgress<int>? progress = null, CancellationToken cancellationToken = default)
+    {
+        if (installer is null || !installer.CanInstall)
+        {
+            return new UpdateInstallResult(false, CanNotInstallMessage);
+        }
+
+        if (Last is not { Status: UpdateStatus.Available, LatestVersion: { } version })
+        {
+            return new UpdateInstallResult(false, NothingToInstallMessage);
+        }
+
+        if (Interlocked.Exchange(ref _installing, 1) != 0)
+        {
+            return new UpdateInstallResult(false, "The update is already being installed.");
+        }
+
+        try
+        {
+            UpdateInstallResult result;
+            try
+            {
+                result = await installer.InstallAsync(version, progress, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                result = new UpdateInstallResult(false, $"Couldn't install the update: {ex.Message}");
+            }
+
+            if (result.Succeeded)
+            {
+                lifetime?.Shutdown();
+            }
+
+            return result;
+        }
+        finally
+        {
+            Volatile.Write(ref _installing, 0);
         }
     }
 

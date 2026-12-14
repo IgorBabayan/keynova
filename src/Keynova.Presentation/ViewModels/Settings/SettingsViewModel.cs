@@ -844,11 +844,24 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public bool HasUpdateStatus => !string.IsNullOrEmpty(UpdateStatus);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInstallUpdate), nameof(ShowDownloadPage))]
     public partial bool IsUpdateAvailable { get; private set; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand), nameof(InstallUpdateCommand))]
     public partial bool IsCheckingForUpdates { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand), nameof(InstallUpdateCommand))]
+    public partial bool IsInstallingUpdate { get; private set; }
+
+    /// <summary>This copy can replace itself, so "Download and install" is offered instead of the release page.</summary>
+    public bool CanInstallUpdate => _updates?.CanInstall == true;
+
+    public bool ShowInstallUpdate => IsUpdateAvailable && CanInstallUpdate;
+
+    /// <summary>A portable or development copy still gets the release page.</summary>
+    public bool ShowDownloadPage => IsUpdateAvailable && !CanInstallUpdate;
 
     private Uri? _downloadPage;
 
@@ -872,10 +885,46 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
-    private bool CanRunUpdateCheck() => !IsCheckingForUpdates;
+    private bool CanRunUpdateCheck() => !IsCheckingForUpdates && !IsInstallingUpdate;
 
     [RelayCommand]
     private Task OpenDownloadPageAsync() => _downloadPage is { } page ? OpenUriAsync(page) : Task.CompletedTask;
+
+    [RelayCommand(CanExecute = nameof(CanRunUpdateCheck))]
+    private async Task InstallUpdateAsync()
+    {
+        if (_updates is null)
+        {
+            return;
+        }
+
+        var version = _updates.Last?.LatestVersion;
+        IsInstallingUpdate = true;
+        UpdateStatus = $"Downloading Keynova {version}…";
+        try
+        {
+            // The installer reports only when the whole percent changes: at most 101 UI updates per download.
+            var progress = new UpdateProgress(percent => RunOnUi(() => UpdateStatus = $"Downloading Keynova {version}… {percent}%"));
+            var result = await _updates.InstallAsync(progress);
+            UpdateStatus = result.Message;
+            if (result.Succeeded)
+            {
+                // Keynova is quitting; the buttons stay disabled until it does.
+                return;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            UpdateStatus = "The update was cancelled.";
+        }
+
+        IsInstallingUpdate = false;
+    }
+
+    private sealed class UpdateProgress(Action<int> report) : IProgress<int>
+    {
+        public void Report(int value) => report(value);
+    }
 
     private void ShowUpdate(Keynova.Application.Updates.UpdateCheckResult result)
     {

@@ -352,6 +352,16 @@ public sealed class PackagingTests
     }
 
     [TestMethod]
+    public void Windows_ASilentUpdateStartsTheNewVersion_OnlyWhenKeynovaAsks()
+    {
+        var script = WindowsPackaging.SetupScript(new Release("1.0.0", "win-x64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico");
+
+        StringAssert.Contains(script, "Flags: nowait postinstall skipifsilent\n", "an interactive setup still offers to start Keynova");
+        StringAssert.Contains(script, "Filename: \"{app}\\keynova.exe\"; Flags: nowait skipifnotsilent; Check: LaunchAfterUpdate\n");
+        StringAssert.Contains(script, "[Code]\nfunction LaunchAfterUpdate: Boolean;\nbegin\n  Result := ExpandConstant('{param:launch|0}') = '1';\nend;\n");
+    }
+
+    [TestMethod]
     public void Windows_Arm64InstallerOnlyRunsOnArm64()
     {
         var script = WindowsPackaging.SetupScript(new Release("1.0.0", "win-arm64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico");

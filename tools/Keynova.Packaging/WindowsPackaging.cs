@@ -85,6 +85,14 @@ public static class WindowsPackaging
 
             [Run]
             Filename: "{app}\{{Release.Executable}}.exe"; Description: "Start {{Release.Name}}"; Flags: nowait postinstall skipifsilent
+            ; Keynova's "Download and install" runs the setup silently with /LAUNCH=1 and quits; this starts the new version.
+            Filename: "{app}\{{Release.Executable}}.exe"; Flags: nowait skipifnotsilent; Check: LaunchAfterUpdate
+
+            [Code]
+            function LaunchAfterUpdate: Boolean;
+            begin
+              Result := ExpandConstant('{param:launch|0}') = '1';
+            end;
 
             """);
     }

@@ -149,6 +149,41 @@ public sealed class SettingsWindowTests
         Assert.IsTrue(menu.Enabled);
     });
 
+    private sealed class UpdateChecker : Keynova.Application.Updates.IUpdateChecker
+    {
+        public Task<Keynova.Application.Updates.UpdateCheckResult> CheckAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new Keynova.Application.Updates.UpdateCheckResult(
+                Keynova.Application.Updates.UpdateStatus.Available, "Keynova 0.3.7 is available (you have 0.3.5).", "0.3.7", new Uri("https://github.com/IgorBabayan/keynova/releases/tag/v0.3.7")));
+    }
+
+    private sealed class UpdateInstaller(bool canInstall) : Keynova.Application.Updates.IUpdateInstaller
+    {
+        public bool CanInstall => canInstall;
+
+        public Task<Keynova.Application.Updates.UpdateInstallResult> InstallAsync(string version, IProgress<int>? progress, CancellationToken cancellationToken) =>
+            Task.FromResult(new Keynova.Application.Updates.UpdateInstallResult(false, "not in tests"));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AnAvailableUpdate_OffersDownloadAndInstall_WhereKeynovaCanUpdateItself(bool canInstall) => HeadlessSetup.Run(async () =>
+    {
+        var updates = new Keynova.Application.Updates.UpdateService(new UpdateChecker(), installer: new UpdateInstaller(canInstall));
+        using var ui = new SettingsUi(updates: updates);
+        ui.ViewModel.Navigate(Keynova.Presentation.ViewModels.Settings.SettingsSection.About);
+        LauncherUi.Pump();
+        Assert.IsFalse(ui.Window.InstallUpdateButton.IsEffectivelyVisible, "nothing found yet");
+        Assert.IsFalse(ui.Window.DownloadUpdateButton.IsEffectivelyVisible);
+
+        await ui.ViewModel.CheckForUpdatesCommand.ExecuteAsync(null);
+        LauncherUi.Pump();
+
+        Assert.AreEqual("Download and install", ui.Window.InstallUpdateButton.Content);
+        Assert.AreEqual(canInstall, ui.Window.InstallUpdateButton.IsEffectivelyVisible);
+        Assert.AreEqual(!canInstall, ui.Window.DownloadUpdateButton.IsEffectivelyVisible, "a portable copy still opens the release page");
+    });
+
     [TestMethod]
     public void ApplicationsMenuToggle_IsHiddenWhereUnsupported() => HeadlessSetup.Run(() =>
     {

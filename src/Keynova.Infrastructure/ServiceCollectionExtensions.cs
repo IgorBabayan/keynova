@@ -16,7 +16,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISettingsService>(sp => sp.GetRequiredService<JsonSettingsService>());
         services.AddSingleton<KeynovaDatabase>();
         services.AddSingleton<Keynova.Application.Updates.IUpdateChecker, Updates.GitHubUpdateChecker>();
-        services.AddSingleton<Keynova.Application.Updates.UpdateService>();
+        services.AddSingleton<Keynova.Application.Updates.IUpdateInstaller>(_ => new Updates.GitHubUpdateInstaller());
+        services.AddSingleton(sp => new Keynova.Application.Updates.UpdateService(
+            sp.GetRequiredService<Keynova.Application.Updates.IUpdateChecker>(),
+            sp.GetService<TimeProvider>(),
+            sp.GetService<Keynova.Application.Updates.IUpdateInstaller>(),
+            sp.GetService<Keynova.Application.Launcher.IAppLifetime>()));
         services.AddSingleton<Keynova.Application.Ai.IAiClient, Ai.AiClient>();
         services.AddSingleton<Keynova.Application.Ai.IKeePassXCClient, Ai.KeePassXCClient>();
         services.AddSingleton<Keynova.Application.Conversion.IExchangeRateSource>(_ => new Conversion.ExchangeRateApiSource(paths));

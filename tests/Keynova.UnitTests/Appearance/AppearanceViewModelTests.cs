@@ -79,11 +79,95 @@ public sealed class AppearanceViewModelTests
         Assert.IsTrue(f.Settings.Current.Updates.CheckAutomatically);
     }
 
+    private sealed class Installer(UpdateInstallResult result, bool canInstall = true) : IUpdateInstaller
+    {
+        public bool CanInstall => canInstall;
+
+        public List<string> Statuses { get; } = [];
+
+        public SettingsViewModel? ViewModel { get; set; }
+
+        public Task<UpdateInstallResult> InstallAsync(string version, IProgress<int>? progress, CancellationToken cancellationToken)
+        {
+            progress?.Report(42);
+            Statuses.Add(ViewModel!.UpdateStatus!);
+            Statuses.Add(ViewModel.CheckForUpdatesCommand.CanExecute(null) ? "check enabled" : "check disabled");
+            return Task.FromResult(result);
+        }
+    }
+
+    private sealed class Lifetime : Keynova.Application.Launcher.IAppLifetime
+    {
+        public int Shutdowns { get; private set; }
+
+        public void Shutdown() => Shutdowns++;
+    }
+
+    private static UpdateService Available(IUpdateInstaller? installer, Keynova.Application.Launcher.IAppLifetime? lifetime = null) =>
+        new(new FixedChecker(new UpdateCheckResult(UpdateStatus.Available, "Keynova 0.3.7 is available (you have 0.3.5).", "0.3.7", new Uri("https://github.com/IgorBabayan/keynova/releases/tag/v0.3.7"))),
+            installer: installer, lifetime: lifetime);
+
+    [TestMethod]
+    public async Task AnInstallableCopy_OffersDownloadAndInstall_InsteadOfTheReleasePage()
+    {
+        using var f = new SettingsFixture();
+        using var installable = Create(f, Available(new Installer(new(true, "ok"))));
+        using var portable = Create(f, Available(new Installer(new(true, "ok"), canInstall: false)));
+        Assert.IsFalse(installable.ShowInstallUpdate, "nothing found yet");
+
+        await installable.CheckForUpdatesCommand.ExecuteAsync(null);
+        await portable.CheckForUpdatesCommand.ExecuteAsync(null);
+
+        Assert.IsTrue(installable.ShowInstallUpdate);
+        Assert.IsFalse(installable.ShowDownloadPage);
+        Assert.IsFalse(portable.ShowInstallUpdate);
+        Assert.IsTrue(portable.ShowDownloadPage);
+    }
+
+    [TestMethod]
+    public async Task DownloadAndInstall_ShowsProgress_ThenKeynovaQuits()
+    {
+        using var f = new SettingsFixture();
+        var installer = new Installer(new(true, "Installing Keynova 0.3.7. Keynova restarts when it's done."));
+        var lifetime = new Lifetime();
+        using var vm = Create(f, Available(installer, lifetime));
+        installer.ViewModel = vm;
+        await vm.CheckForUpdatesCommand.ExecuteAsync(null);
+
+        await vm.InstallUpdateCommand.ExecuteAsync(null);
+
+        CollectionAssert.AreEqual(new[] { "Downloading Keynova 0.3.7… 42%", "check disabled" }, installer.Statuses);
+        Assert.AreEqual("Installing Keynova 0.3.7. Keynova restarts when it's done.", vm.UpdateStatus);
+        Assert.AreEqual(1, lifetime.Shutdowns);
+        Assert.IsTrue(vm.IsInstallingUpdate, "stays busy while Keynova quits");
+        Assert.IsFalse(vm.InstallUpdateCommand.CanExecute(null));
+    }
+
+    [TestMethod]
+    public async Task AFailedInstall_IsShown_AndCanBeTriedAgain()
+    {
+        using var f = new SettingsFixture();
+        var lifetime = new Lifetime();
+        var installer = new Installer(new(false, "The download of Keynova 0.3.7 is damaged (its checksum doesn't match). Please try again."));
+        using var vm = Create(f, Available(installer, lifetime));
+        installer.ViewModel = vm;
+        await vm.CheckForUpdatesCommand.ExecuteAsync(null);
+
+        await vm.InstallUpdateCommand.ExecuteAsync(null);
+
+        StringAssert.Contains(vm.UpdateStatus, "damaged");
+        Assert.AreEqual(0, lifetime.Shutdowns);
+        Assert.IsFalse(vm.IsInstallingUpdate);
+        Assert.IsTrue(vm.InstallUpdateCommand.CanExecute(null));
+        Assert.IsTrue(vm.CheckForUpdatesCommand.CanExecute(null));
+    }
+
     [TestMethod]
     public void WithoutAnUpdateService_TheSectionIsHidden()
     {
         using var f = new SettingsFixture();
 
         Assert.IsFalse(f.ViewModel.CanCheckForUpdates);
+        Assert.IsFalse(f.ViewModel.CanInstallUpdate);
     }
 }

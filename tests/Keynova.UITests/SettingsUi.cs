@@ -74,7 +74,7 @@ internal sealed class SettingsUi : IDisposable
         public void SetEnabled(bool enabled) => Enabled = enabled;
     }
 
-    public SettingsUi(Func<IAutoStartService>? autoStart = null, IApplicationMenuService? applicationMenu = null)
+    public SettingsUi(Func<IAutoStartService>? autoStart = null, IApplicationMenuService? applicationMenu = null, Keynova.Application.Updates.UpdateService? updates = null)
     {
         var refresher = new CatalogRefresher();
         Catalog = new ApplicationCatalog(Discovery, new CommandRegistry([]), Settings, refresher, NullLogger<ApplicationCatalog>.Instance);
@@ -95,6 +95,7 @@ internal sealed class SettingsUi : IDisposable
             ]),
             Usage,
             Aliases,
+            updates: updates,
             extensions: Extensions,
             schemes: Extensions,
             applicationMenu: applicationMenu);

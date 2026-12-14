@@ -1055,7 +1055,10 @@
                   <TextBlock x:Name="UpdateStatusText" Classes="detail" Text="{Binding UpdateStatus}" IsVisible="{Binding HasUpdateStatus}" />
                   <TextBlock Classes="detail" Text="Asks GitHub for the latest release. Nothing else is sent." IsVisible="{Binding !HasUpdateStatus}" />
                 </StackPanel>
-                <Button Grid.Column="1" Classes="accent" Content="Download…" Command="{Binding OpenDownloadPageCommand}" IsVisible="{Binding IsUpdateAvailable}" Margin="0,0,8,0" />
+                <Panel Grid.Column="1" Margin="0,0,8,0" IsVisible="{Binding IsUpdateAvailable}">
+                  <Button x:Name="InstallUpdateButton" Classes="accent" Content="Download and install" Command="{Binding InstallUpdateCommand}" IsVisible="{Binding ShowInstallUpdate}" />
+                  <Button x:Name="DownloadUpdateButton" Classes="accent" Content="Download…" Command="{Binding OpenDownloadPageCommand}" IsVisible="{Binding ShowDownloadPage}" />
+                </Panel>
                 <Button x:Name="CheckUpdatesButton" Grid.Column="2" Content="Check Now" Command="{Binding CheckForUpdatesCommand}" />
               </Grid>
               <Border Classes="row-divider" />

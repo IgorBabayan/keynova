@@ -40,12 +40,22 @@ public sealed class HostCompositionTests
             typeof(Keynova.Application.Conversion.ExchangeRates), typeof(Keynova.Application.Conversion.IExchangeRateSource),
             typeof(Keynova.Application.Ai.IAiClient), typeof(Keynova.Application.Ai.IKeePassXCClient), typeof(Keynova.Application.Ai.IKeyCommandRunner),
             typeof(ISystemSettingsService), typeof(Keynova.Extensions.BuiltIn.SystemSettingsLibrary),
+            typeof(Keynova.Application.Updates.UpdateService), typeof(Keynova.Application.Updates.IUpdateInstaller),
         ];
 
         foreach (var type in required)
         {
             Assert.IsNotNull(services.GetRequiredService(type), type.Name);
         }
+    }
+
+    [TestMethod]
+    public void ABuildFromSource_DoesNotOfferToInstallUpdates()
+    {
+        using var temp = new TempDirectory();
+        using var host = Program.BuildHost([], new AppPaths(temp.Combine("config"), temp.Combine("data"), temp.Combine("logs")));
+
+        Assert.IsFalse(host.Services.GetRequiredService<Keynova.Application.Updates.UpdateService>().CanInstall, "the test host is neither installed nor an AppImage");
     }
 
     [TestMethod]
