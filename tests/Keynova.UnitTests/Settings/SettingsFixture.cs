@@ -32,6 +32,27 @@ internal sealed class FakeAutoStart : IAutoStartService
     }
 }
 
+internal sealed class FakeApplicationMenu : IApplicationMenuService
+{
+    public bool Enabled { get; set; }
+
+    public bool IsSupported { get; set; } = true;
+
+    public Exception? Failure { get; set; }
+
+    public bool IsEnabled() => Enabled;
+
+    public void SetEnabled(bool enabled)
+    {
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
+        Enabled = enabled;
+    }
+}
+
 internal sealed class FakeAdminShortcuts : IAdminShortcutService
 {
     public bool IsSupported { get; set; } = true;
@@ -119,7 +140,7 @@ internal sealed class SettingsFixture : IDisposable
         LauncherHotkey.Start();
         ViewModel = new SettingsViewModel(Settings, AutoStart, Catalog, refresher, AppShortcuts, LauncherHotkey,
             new FallbackCapabilityService(), new FakeDirectories(Root), new ImmediateUiDispatcher(), NullLogger<SettingsViewModel>.Instance,
-            adminShortcuts: AdminShortcuts)
+            adminShortcuts: AdminShortcuts, applicationMenu: ApplicationMenu)
         {
             Shell = Shell,
         };
@@ -138,6 +159,8 @@ internal sealed class SettingsFixture : IDisposable
     public FakeAutoStart AutoStart { get; } = new();
 
     public FakeAdminShortcuts AdminShortcuts { get; } = new();
+
+    public FakeApplicationMenu ApplicationMenu { get; } = new();
 
     public FakeShell Shell { get; } = new();
 

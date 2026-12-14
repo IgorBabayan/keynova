@@ -11,6 +11,9 @@
     <PackageReference Include="Svg.Skia" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="..\..\assets\keynova.png" LogicalName="keynova.png" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Keynova.UnitTests" />
     <InternalsVisibleTo Include="Keynova.IntegrationTests" />
   </ItemGroup>

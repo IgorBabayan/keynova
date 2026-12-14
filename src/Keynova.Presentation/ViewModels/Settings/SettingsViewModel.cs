@@ -43,6 +43,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     private readonly ISystemPreferences _systemPreferences;
     private readonly IAutoStartService _autoStart;
     private readonly IAdminShortcutService _adminShortcuts;
+    private readonly IApplicationMenuService _applicationMenu;
     private readonly ApplicationCatalog _catalog;
     private readonly CatalogRefresher _refresher;
     private readonly ApplicationShortcutManager _appShortcuts;
@@ -138,8 +139,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         Keynova.Application.Ai.ApiKeyResolver? keys = null,
         Keynova.Application.Ai.IKeePassXCClient? keePass = null,
         ISystemPreferences? systemPreferences = null,
-        IAdminShortcutService? adminShortcuts = null)
+        IAdminShortcutService? adminShortcuts = null,
+        IApplicationMenuService? applicationMenu = null)
     {
+        _applicationMenu = applicationMenu ?? new Keynova.Platform.Abstractions.Fallback.FallbackApplicationMenuService();
         _adminShortcuts = adminShortcuts ?? new Keynova.Platform.Abstractions.Fallback.FallbackAdminShortcutService();
         _systemPreferences = systemPreferences ?? new NoSystemPreferences();
         _updates = updates;
@@ -330,6 +333,43 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException or PlatformNotSupportedException)
             {
                 ShowStatus($"The startup setting could not be changed: {ex.Message}", error: true);
+            }
+
+            OnPropertyChanged();
+        }
+    }
+
+    public bool ApplicationMenuSupported => _applicationMenu.IsSupported;
+
+    public bool ShowInApplicationsMenu
+    {
+        get
+        {
+            try
+            {
+                return _applicationMenu.IsSupported && _applicationMenu.IsEnabled();
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+                return false;
+            }
+        }
+
+        set
+        {
+            if (!_applicationMenu.IsSupported || value == ShowInApplicationsMenu)
+            {
+                return;
+            }
+
+            try
+            {
+                _applicationMenu.SetEnabled(value);
+                ShowStatus(value ? "Keynova is now in your applications menu." : "Keynova was removed from your applications menu.");
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException or PlatformNotSupportedException)
+            {
+                ShowStatus($"The applications menu entry could not be changed: {ex.Message}", error: true);
             }
 
             OnPropertyChanged();

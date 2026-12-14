@@ -137,6 +137,27 @@ public sealed class SettingsWindowTests
     });
 
     [TestMethod]
+    public void ApplicationsMenuToggle_ChangesTheEntry() => HeadlessSetup.Run(() =>
+    {
+        var menu = new SettingsUi.FakeApplicationMenu();
+        using var ui = new SettingsUi(applicationMenu: menu);
+        Assert.IsTrue(ui.Window.ApplicationMenuToggle.IsEffectivelyVisible);
+
+        ui.Window.ApplicationMenuToggle.IsChecked = true;
+        LauncherUi.Pump();
+
+        Assert.IsTrue(menu.Enabled);
+    });
+
+    [TestMethod]
+    public void ApplicationsMenuToggle_IsHiddenWhereUnsupported() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new SettingsUi();
+
+        Assert.IsFalse(ui.Window.ApplicationMenuToggle.IsEffectivelyVisible);
+    });
+
+    [TestMethod]
     public void ThemeChoice_IsSaved() => HeadlessSetup.Run(() =>
     {
         using var ui = new SettingsUi();

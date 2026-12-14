@@ -183,6 +183,14 @@
               </StackPanel>
               <ToggleSwitch Grid.Column="1" x:Name="LaunchAtLoginToggle" IsChecked="{Binding LaunchAtLogin}" IsEnabled="{Binding LaunchAtLoginSupported}" />
             </Grid>
+            <Border Classes="row-divider" IsVisible="{Binding ApplicationMenuSupported}" />
+            <Grid Classes="setting" ColumnDefinitions="*,Auto" IsVisible="{Binding ApplicationMenuSupported}">
+              <StackPanel Classes="label">
+                <TextBlock Text="Show in applications menu" />
+                <TextBlock Classes="detail" Text="Add Keynova to your desktop's app menu, for an AppImage or a copy that wasn't installed from a package." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" x:Name="ApplicationMenuToggle" IsChecked="{Binding ShowInApplicationsMenu}" />
+            </Grid>
             <Border Classes="row-divider" IsVisible="{Binding AdminShortcutsSupported}" />
             <Grid Classes="setting" ColumnDefinitions="*,Auto" IsVisible="{Binding AdminShortcutsSupported}">
               <StackPanel Classes="label">

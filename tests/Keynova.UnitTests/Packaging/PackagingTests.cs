@@ -204,6 +204,20 @@ public sealed class PackagingTests
     }
 
     [TestMethod]
+    public void DesktopEntry_MatchesTheOneKeynovaAddsToTheMenu()
+    {
+        var packaged = Keynova.Platform.Linux.Desktop.DesktopEntry.Parse(LinuxPackaging.DesktopEntry())!;
+        var added = Keynova.Platform.Linux.Desktop.DesktopEntry.Parse(Keynova.Platform.Linux.LinuxApplicationMenuService.Content(["/opt/keynova/keynova"]))!;
+
+        foreach (var key in new[] { "Type", "Name", "GenericName", "Comment", "Icon", "Terminal", "Categories", "Keywords", "StartupNotify" })
+        {
+            Assert.AreEqual(packaged.Get(key), added.Get(key), key);
+        }
+
+        Assert.AreEqual(Keynova.Platform.Linux.LinuxApplicationMenuService.FileName, "keynova.desktop", "same desktop file ID as the packages, so one replaces the other");
+    }
+
+    [TestMethod]
     public void GeneratedFiles_UseUnixLineEndingsOnEveryCheckout()
     {
         var linux = new Release("1.0.0", "linux-x64");
