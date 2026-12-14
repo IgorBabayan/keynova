@@ -98,8 +98,9 @@ public static class AdminShortcutHost
 }
 
 /// <summary>
-/// The sign-in task that starts the helper with the user's administrator rights. Task Scheduler starts it
-/// without a UAC prompt, so the prompt appears only when the setting is changed.
+/// The task that starts the helper with the user's administrator rights. Keynova runs it on demand, and Task
+/// Scheduler starts it without a UAC prompt, so the prompt appears only when the setting is changed. It has no
+/// sign-in trigger: a helper running without Keynova would only hold Keynova's files and block updates.
 /// </summary>
 internal static class AdminShortcutSetup
 {
@@ -113,14 +114,9 @@ internal static class AdminShortcutSetup
             <?xml version="1.0" encoding="UTF-16"?>
             <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
               <RegistrationInfo>
-                <Description>Lets Keynova's Win shortcuts work while an app running as administrator is in front.</Description>
+                <Description>Lets Keynova's Win shortcuts work while an app running as administrator is in front. Started by Keynova.</Description>
+                <SecurityDescriptor>{SecurityDescriptor(user)}</SecurityDescriptor>
               </RegistrationInfo>
-              <Triggers>
-                <LogonTrigger>
-                  <Enabled>true</Enabled>
-                  <UserId>{user}</UserId>
-                </LogonTrigger>
-              </Triggers>
               <Principals>
                 <Principal id="Author">
                   <UserId>{user}</UserId>
@@ -153,6 +149,13 @@ internal static class AdminShortcutSetup
             </Task>
             """;
     }
+
+    /// <summary>Administrators and the system manage the task; the user may only read and run it (Keynova runs it without administrator rights).</summary>
+    public static string SecurityDescriptor(string userSid) => $"D:(A;;FA;;;BA)(A;;FA;;;SY)(A;;GRGX;;;{userSid})";
+
+    /// <summary>Starts the helper; Task Scheduler ignores this while it is already running.</summary>
+    [SupportedOSPlatform("windows")]
+    public static int Run(string userSid) => Schtasks("/Run", "/TN", TaskName(userSid));
 
     [SupportedOSPlatform("windows")]
     public static int Install(string userSid, (string Program, string Arguments) helper)
@@ -215,9 +218,40 @@ internal static class AdminShortcutSetup
 /// it starts.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class WindowsAdminShortcutService(ILogger<WindowsAdminShortcutService> logger) : IAdminShortcutService
+public sealed class WindowsAdminShortcutService(ILogger<WindowsAdminShortcutService> logger, IGlobalHotkeyService? hotkeys = null) : IAdminShortcutService
 {
+    /// <summary>How long a started helper gets to connect before it is started once more.</summary>
+    private static readonly TimeSpan ConnectWait = TimeSpan.FromSeconds(10);
+
     public bool IsSupported => true;
+
+    public void StartHelper() => _ = Task.Run(StartHelperAsync);
+
+    private async Task StartHelperAsync()
+    {
+        try
+        {
+            // Twice: a helper still waiting for the previous Keynova makes Task Scheduler ignore the first start,
+            // and it may quit right after.
+            for (var attempt = 0; attempt < 2 && !HelperConnected; attempt++)
+            {
+                var exitCode = AdminShortcutSetup.Run(AdminShortcutHost.CurrentUserSid());
+                if (exitCode != 0)
+                {
+                    logger.LogWarning("The administrator helper did not start (schtasks exit code {Code}); turn the setting off and on again", exitCode);
+                    return;
+                }
+
+                await Task.Delay(ConnectWait).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            logger.LogWarning(ex, "The administrator helper could not be started");
+        }
+    }
+
+    private bool HelperConnected => hotkeys is WindowsGlobalHotkeyService { AdminHelperConnected: true };
 
     public Task<LaunchResult> SetEnabledAsync(bool enabled, CancellationToken cancellationToken) =>
         Task.Run(() => RunSetup(enabled), cancellationToken);

@@ -170,7 +170,8 @@ public interface IApplicationMenuService
 /// <summary>
 /// Windows hides keys typed into apps running as administrator from programs that are not, so global
 /// shortcuts Keynova has to watch for itself (Win+Space) stop working while such an app is in front.
-/// A small helper started as administrator at sign-in watches for them instead.
+/// A small helper that Keynova starts as administrator (without a prompt, through a task set up once) watches
+/// for them instead, and quits with Keynova.
 /// </summary>
 public interface IAdminShortcutService
 {
@@ -181,6 +182,14 @@ public interface IAdminShortcutService
     /// <see cref="LaunchStatus.Cancelled"/>.
     /// </summary>
     Task<LaunchResult> SetEnabledAsync(bool enabled, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Starts the helper set up earlier, in the background and without a prompt, when it isn't running yet.
+    /// Called once Keynova is ready when the setting is on.
+    /// </summary>
+    void StartHelper()
+    {
+    }
 }
 
 public readonly record struct ScreenPoint(int X, int Y);

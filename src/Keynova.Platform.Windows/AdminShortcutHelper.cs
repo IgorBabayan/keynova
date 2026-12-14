@@ -10,12 +10,16 @@ using static Keynova.Platform.Windows.Native.NativeMethods;
 namespace Keynova.Platform.Windows;
 
 /// <summary>
-/// The process started as administrator at sign-in (<c>keynova --admin-shortcuts</c>). Windows does not show
-/// keys typed into apps running as administrator to Keynova's own keyboard hook; this one sees them.
+/// The process Keynova starts as administrator through its scheduled task (<c>keynova --admin-shortcuts</c>).
+/// Windows does not show keys typed into apps running as administrator to Keynova's own keyboard hook; this one
+/// sees them.
 /// <para>
 /// It only acts while such an app is in front, and only on the Win shortcuts Keynova handed it, so it
-/// never runs a shortcut twice and never reports ordinary typing. Without a running Keynova it has no
-/// shortcuts and no hook installed, and only checks for Keynova every few seconds.
+/// never runs a shortcut twice and never reports ordinary typing.
+/// </para>
+/// <para>
+/// It lives only as long as Keynova: it runs from Keynova's files, and a setup without administrator rights
+/// can't close it, so a lingering helper would block every update. See <see cref="AdminHelperLifetime"/>.
 /// </para>
 /// </summary>
 [SupportedOSPlatform("windows")]
@@ -24,7 +28,7 @@ internal sealed class AdminShortcutHelper
     private const uint WmShortcuts = WM_APP + 1;
     private const uint WmFired = WM_APP + 2;
     private const uint WmFocus = WM_APP + 3;
-    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan PollDelay = TimeSpan.FromMilliseconds(250);
 
     private static AdminShortcutHelper? s_hookOwner;
 
@@ -226,12 +230,13 @@ internal sealed class AdminShortcutHelper
         var header = new byte[2];
         var focus = new byte[AdminShortcutProtocol.FocusSize - 2];
         var entries = new byte[AdminShortcutProtocol.MaxShortcuts * AdminShortcutProtocol.EntrySize];
-        while (true)
+        var lifetime = new AdminHelperLifetime(Environment.TickCount64);
+        while (!lifetime.ShouldExit(Environment.TickCount64))
         {
             // Cheap existence check: connecting to a missing pipe would spin.
             if (!WaitNamedPipeW(@"\\.\pipe\" + _pipeName, 0) && Marshal.GetLastPInvokeError() == ERROR_FILE_NOT_FOUND)
             {
-                Thread.Sleep(RetryDelay);
+                Thread.Sleep(PollDelay);
                 continue;
             }
 
@@ -243,9 +248,11 @@ internal sealed class AdminShortcutHelper
                 pipe.Connect(1000);
                 if (!IsKeynova(pipe))
                 {
-                    Thread.Sleep(RetryDelay);
+                    Thread.Sleep(PollDelay);
                     continue;
                 }
+
+                lifetime.Connected();
 
                 while (_fired.Reader.TryRead(out _))
                 {
@@ -285,8 +292,11 @@ internal sealed class AdminShortcutHelper
             Post([]);
             stop.Cancel();
             writer?.ContinueWith(static _ => { }, TaskScheduler.Default).Wait(TimeSpan.FromSeconds(1));
-            Thread.Sleep(TimeSpan.FromMilliseconds(500));
+            lifetime.Disconnected(Environment.TickCount64);
         }
+
+        // Ends the message loop, which removes the hook; the process then exits and frees Keynova's files.
+        PostThreadMessageW(_threadId, WM_QUIT, 0, 0);
     }
 
     /// <summary>Talks only to the same Keynova executable of the same user, never to another program that took the name.</summary>
@@ -361,4 +371,26 @@ internal sealed class AdminShortcutHelper
             // The reader loop reconnects.
         }
     }
+}
+
+/// <summary>
+/// When the helper quits. It waits a while for the Keynova that started it, and after that Keynova quits only
+/// briefly for a restarting one (which starts the helper again otherwise). Times are <see cref="Environment.TickCount64"/>.
+/// </summary>
+internal sealed class AdminHelperLifetime(long startedAt)
+{
+    /// <summary>A cold Keynova start on a busy sign-in can take a while before its channel opens.</summary>
+    public static readonly TimeSpan StartupWait = TimeSpan.FromSeconds(60);
+
+    /// <summary>Short, so a setup that just quit Keynova doesn't wait long for the helper's files.</summary>
+    public static readonly TimeSpan ReconnectWait = TimeSpan.FromSeconds(3);
+
+    private long _since = startedAt;
+    private bool _served;
+
+    public void Connected() => _served = true;
+
+    public void Disconnected(long now) => _since = now;
+
+    public bool ShouldExit(long now) => now - _since > (long)(_served ? ReconnectWait : StartupWait).TotalMilliseconds;
 }
