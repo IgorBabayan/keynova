@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using Keynova.Presentation.Services;
 
 namespace Keynova.UITests;
@@ -39,5 +40,22 @@ public sealed class UiDispatcherTests
         ui.Post(() => Assert.Fail("posted to a UI thread that no longer exists"));
 
         HeadlessSetup.Run(() => Assert.IsTrue(new AvaloniaUiDispatcher().CheckAccess()));
+    }
+
+    [TestMethod]
+    public void CreatingItOffTheUiThread_DoesNotMakeThatThreadAUiThread()
+    {
+        // As when the host's services are resolved without a UI: a dispatcher made here would never be pumped.
+        HeadlessSetup.Run(() => { });
+        Dispatcher? created = null;
+        var background = new Thread(() =>
+        {
+            _ = new AvaloniaUiDispatcher();
+            created = Dispatcher.FromThread(Thread.CurrentThread);
+        });
+        background.Start();
+        background.Join();
+
+        Assert.IsNull(created);
     }
 }
