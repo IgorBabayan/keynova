@@ -127,6 +127,7 @@ internal static unsafe partial class NativeMethods
 [SupportedOSPlatform("windows")]
 internal static unsafe partial class InputNative
 {
+    public const uint INPUT_MOUSE = 0;
     public const uint INPUT_KEYBOARD = 1;
     public const uint KEYEVENTF_KEYUP = 0x0002;
     public const ushort VK_CONTROL = 0x11;

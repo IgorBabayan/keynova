@@ -23,6 +23,7 @@ internal sealed class AdminShortcutHelper
 {
     private const uint WmShortcuts = WM_APP + 1;
     private const uint WmFired = WM_APP + 2;
+    private const uint WmFocus = WM_APP + 3;
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(3);
 
     private static AdminShortcutHelper? s_hookOwner;
@@ -73,9 +74,15 @@ internal sealed class AdminShortcutHelper
             }
             else if (message.message == WmFired)
             {
-                // Lets Keynova bring its window in front of the administrator app.
+                // Lets Keynova bring its window in front of the administrator app. Windows only lets a process that
+                // may set the foreground itself pass the right on; the hook swallowed the key, so take it first.
+                TakeForegroundRight();
                 AllowSetForegroundWindow(_keynovaProcessId);
                 _fired.Writer.TryWrite((int)message.wParam);
+            }
+            else if (message.message == WmFocus)
+            {
+                FocusKeynova(message.lParam);
             }
         }
 
@@ -105,6 +112,33 @@ internal sealed class AdminShortcutHelper
             _hook = 0;
             s_hookOwner = null;
         }
+    }
+
+    /// <summary>
+    /// Brings Keynova's window in front when Windows refused Keynova itself: an app running without administrator
+    /// rights can't take the foreground from one running as administrator. Only Keynova's own windows.
+    /// </summary>
+    private void FocusKeynova(nint window)
+    {
+        if (!IsWindow(window)
+            || GetWindowThreadProcessId(window, out var processId) == 0
+            || !AdminShortcutProtocol.MayFocus(processId, _keynovaProcessId))
+        {
+            return;
+        }
+
+        TakeForegroundRight();
+        SetForegroundWindow(window);
+    }
+
+    /// <summary>
+    /// Sends an empty mouse input. Windows lets the process that sent the last input set the foreground window;
+    /// nothing moves and no app sees a click.
+    /// </summary>
+    private static unsafe void TakeForegroundRight()
+    {
+        var input = new InputNative.INPUT { type = InputNative.INPUT_MOUSE };
+        InputNative.SendInput(1, &input, sizeof(InputNative.INPUT));
     }
 
     [UnmanagedCallersOnly]
@@ -190,6 +224,7 @@ internal sealed class AdminShortcutHelper
     private void ConnectionLoop()
     {
         var header = new byte[2];
+        var focus = new byte[AdminShortcutProtocol.FocusSize - 2];
         var entries = new byte[AdminShortcutProtocol.MaxShortcuts * AdminShortcutProtocol.EntrySize];
         while (true)
         {
@@ -221,6 +256,17 @@ internal sealed class AdminShortcutHelper
                 while (true)
                 {
                     pipe.ReadExactly(header);
+                    if (header[0] == AdminShortcutProtocol.FocusMessage)
+                    {
+                        pipe.ReadExactly(focus);
+                        if (AdminShortcutProtocol.TryDecodeFocus(focus, out var window))
+                        {
+                            PostThreadMessageW(_threadId, WmFocus, 0, window);
+                        }
+
+                        continue;
+                    }
+
                     if (header[0] != AdminShortcutProtocol.ShortcutsMessage)
                     {
                         break;

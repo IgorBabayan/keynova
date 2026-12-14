@@ -39,9 +39,24 @@ public static class WindowMatcher
 
 /// <summary>Activates the most recently used window of a running application.</summary>
 [SupportedOSPlatform("windows")]
-public sealed unsafe class WindowsWindowActivationService(ILogger<WindowsWindowActivationService> logger) : IWindowActivationService
+public sealed unsafe class WindowsWindowActivationService(ILogger<WindowsWindowActivationService> logger, IGlobalHotkeyService? hotkeys = null) : IWindowActivationService
 {
     public bool IsSupported => true;
+
+    /// <summary>
+    /// Windows refuses Keynova the foreground while an app running as administrator is in front, so the launcher
+    /// would open behind it. The administrator helper, when turned on, brings it to the front instead.
+    /// </summary>
+    public void FocusLauncher(nint window)
+    {
+        if (NeedsFocusHelp(window, Native.InputNative.GetForegroundWindow()))
+        {
+            (hotkeys as WindowsGlobalHotkeyService)?.RequestAdminFocus(window);
+        }
+    }
+
+    /// <summary>Whether the launcher's <paramref name="window"/> is shown but another window is still in front.</summary>
+    internal static bool NeedsFocusHelp(nint window, nint foreground) => window != 0 && foreground != window;
 
     public bool TryActivate(AppEntry entry)
     {

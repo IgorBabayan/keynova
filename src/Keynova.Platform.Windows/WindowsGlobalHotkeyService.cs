@@ -77,6 +77,9 @@ public sealed class WindowsGlobalHotkeyService : IGlobalHotkeyService
             : RunOnLoop(() => RegisterHotKeyOnLoop(id, shortcut, virtualKey, callback));
     }
 
+    /// <summary>Asks the administrator helper, when one is connected, to bring Keynova's <paramref name="window"/> to the front.</summary>
+    internal bool RequestAdminFocus(nint window) => !_disposed && _adminBridge.RequestFocus(window);
+
     public bool Unregister(string id) => !_disposed && RunOnLoop(() => UnregisterOnLoop(id));
 
     /// <summary>

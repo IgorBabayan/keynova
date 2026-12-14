@@ -66,6 +66,45 @@ public sealed class AdminShortcutTests
     }
 
     [TestMethod]
+    public void FocusRequest_RoundTrips()
+    {
+        Span<byte> frame = stackalloc byte[AdminShortcutProtocol.FocusSize];
+        AdminShortcutProtocol.EncodeFocus(0x7654_3210, frame);
+
+        // The helper reads every Keynova → helper frame's two-byte header first, then the rest.
+        Assert.AreEqual(AdminShortcutProtocol.FocusMessage, frame[0]);
+        Assert.IsTrue(AdminShortcutProtocol.TryDecodeFocus(frame[2..], out var window));
+        Assert.AreEqual((nint)0x7654_3210, window);
+    }
+
+    [TestMethod]
+    public void FocusRequest_RejectsNoWindowAndShortFrames()
+    {
+        Span<byte> frame = stackalloc byte[AdminShortcutProtocol.FocusSize];
+        AdminShortcutProtocol.EncodeFocus(0, frame);
+
+        Assert.IsFalse(AdminShortcutProtocol.TryDecodeFocus(frame[2..], out _));
+        Assert.IsFalse(AdminShortcutProtocol.TryDecodeFocus(frame[2..5], out _));
+    }
+
+    [TestMethod]
+    public void Helper_FocusesOnlyKeynovasOwnWindows()
+    {
+        Assert.IsTrue(AdminShortcutProtocol.MayFocus(1200, 1200));
+        Assert.IsFalse(AdminShortcutProtocol.MayFocus(4321, 1200), "another app's window");
+        Assert.IsFalse(AdminShortcutProtocol.MayFocus(0, 0), "no Keynova connected yet");
+    }
+
+    [TestMethod]
+    public void Launcher_AsksForHelpOnlyWhenAnotherWindowStaysInFront()
+    {
+        Assert.IsTrue(WindowsWindowActivationService.NeedsFocusHelp(0x10, 0x20), "an administrator app kept the foreground");
+        Assert.IsTrue(WindowsWindowActivationService.NeedsFocusHelp(0x10, 0), "nothing in front");
+        Assert.IsFalse(WindowsWindowActivationService.NeedsFocusHelp(0x10, 0x10), "Windows already focused it");
+        Assert.IsFalse(WindowsWindowActivationService.NeedsFocusHelp(0, 0x20), "no window yet");
+    }
+
+    [TestMethod]
     public void PipeName_DependsOnUserAndExecutableButNotPathCase()
     {
         var name = AdminShortcutProtocol.PipeName(Sid, @"C:\Program Files\Keynova\keynova.exe");
