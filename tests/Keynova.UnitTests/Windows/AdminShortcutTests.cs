@@ -161,14 +161,15 @@ public sealed class AdminShortcutTests
     }
 
     [TestMethod]
-    public void SignInTask_RunsTheHelperWithAdministratorRightsForThisUserOnly()
+    public void Task_RunsTheHelperWithAdministratorRightsForThisUserOnly()
     {
         var xml = AdminShortcutSetup.BuildTaskXml(Sid, (@"C:\Tools & Apps\keynova.exe", "--admin-shortcuts"));
         XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
 
         var task = XDocument.Parse(xml).Root!;
 
-        Assert.AreEqual(Sid, task.Descendants(ns + "LogonTrigger").Single().Element(ns + "UserId")!.Value);
+        Assert.IsEmpty(task.Descendants(ns + "Triggers"), "Keynova starts it: a helper without Keynova would block updates");
+        Assert.AreEqual(AdminShortcutSetup.SecurityDescriptor(Sid), task.Descendants(ns + "SecurityDescriptor").Single().Value);
         var principal = task.Descendants(ns + "Principal").Single();
         Assert.AreEqual(Sid, principal.Element(ns + "UserId")!.Value);
         Assert.AreEqual("HighestAvailable", principal.Element(ns + "RunLevel")!.Value);
@@ -178,6 +179,44 @@ public sealed class AdminShortcutTests
         Assert.AreEqual("IgnoreNew", task.Descendants(ns + "MultipleInstancesPolicy").Single().Value);
         Assert.AreEqual(@"C:\Tools & Apps\keynova.exe", task.Descendants(ns + "Command").Single().Value);
         Assert.AreEqual("--admin-shortcuts", task.Descendants(ns + "Arguments").Single().Value);
+    }
+
+    [TestMethod]
+    public void Task_CanBeRunButNotChangedByTheUser()
+    {
+        // Keynova runs it without administrator rights; changing what it runs needs them.
+        Assert.AreEqual($"D:(A;;FA;;;BA)(A;;FA;;;SY)(A;;GRGX;;;{Sid})", AdminShortcutSetup.SecurityDescriptor(Sid));
+    }
+
+    [TestMethod]
+    public void Helper_WaitsForTheKeynovaThatStartedIt()
+    {
+        var lifetime = new AdminHelperLifetime(1_000);
+        var wait = (long)AdminHelperLifetime.StartupWait.TotalMilliseconds;
+
+        Assert.IsFalse(lifetime.ShouldExit(1_000 + wait));
+        Assert.IsTrue(lifetime.ShouldExit(1_000 + wait + 1), "no Keynova came: don't hold its files");
+    }
+
+    [TestMethod]
+    public void Helper_QuitsShortlyAfterKeynova()
+    {
+        var lifetime = new AdminHelperLifetime(0);
+        lifetime.Connected();
+        lifetime.Disconnected(500_000);
+        var wait = (long)AdminHelperLifetime.ReconnectWait.TotalMilliseconds;
+
+        Assert.IsFalse(lifetime.ShouldExit(500_000 + wait), "a restarting Keynova reconnects");
+        Assert.IsTrue(lifetime.ShouldExit(500_000 + wait + 1), "a setup is waiting for Keynova's files");
+        Assert.IsLessThan(AdminHelperLifetime.StartupWait, AdminHelperLifetime.ReconnectWait);
+    }
+
+    [TestMethod]
+    public void Helper_ReconnectsWithinTheSetupsWait()
+    {
+        // The setup quits Keynova, then waits for every keynova.exe, the helper included.
+        var setupWait = TimeSpan.FromMilliseconds(250 * Keynova.Packaging.WindowsPackaging.QuitWaitSteps);
+        Assert.IsGreaterThan(AdminHelperLifetime.ReconnectWait + TimeSpan.FromSeconds(3), setupWait);
     }
 
     [TestMethod]

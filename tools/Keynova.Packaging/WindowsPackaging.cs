@@ -94,8 +94,59 @@ public static class WindowsPackaging
               Result := ExpandConstant('{param:launch|0}') = '1';
             end;
 
+            function KeynovaRunning: Boolean;
+            var
+              Locator, Service, Processes: Variant;
+            begin
+              Result := False;
+              try
+                Locator := CreateOleObject('WbemScripting.SWbemLocator');
+                Service := Locator.ConnectServer('.', 'root\CIMV2');
+                Processes := Service.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name = ''{{Release.Executable}}.exe''');
+                Result := Processes.Count > 0;
+              except
+              end;
+            end;
+
+            { Keynova's administrator helper runs from Keynova's files with administrator rights, which this setup
+              doesn't have: Windows won't let it close the helper. The helper quits a few seconds after Keynova. }
+            procedure QuitKeynova;
+            var
+              ResultCode, Attempt: Integer;
+              Executable: String;
+            begin
+              Executable := ExpandConstant('{app}\{{Release.Executable}}.exe');
+              if not FileExists(Executable) then
+                Exit;
+              Exec(Executable, '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+              for Attempt := 1 to {{QuitWaitSteps}} do
+              begin
+                if not KeynovaRunning then
+                  Exit;
+                Sleep(250);
+              end;
+            end;
+
+            function PrepareToInstall(var NeedsRestart: Boolean): String;
+            begin
+              QuitKeynova;
+              Result := '';
+            end;
+
+            function InitializeUninstall: Boolean;
+            begin
+              QuitKeynova;
+              Result := True;
+            end;
+
             """);
     }
+
+    /// <summary>
+    /// How many quarter seconds the setup waits for Keynova and its helper to quit: longer than the helper waits
+    /// for a restarting Keynova, with room for Keynova's own shutdown.
+    /// </summary>
+    internal const int QuitWaitSteps = 40;
 
     /// <summary>A [Setup] value is taken literally to the end of the line.</summary>
     internal static string Directive(string value) =>

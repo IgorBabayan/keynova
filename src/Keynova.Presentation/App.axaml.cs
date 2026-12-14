@@ -103,8 +103,14 @@ public partial class App : Avalonia.Application
 
             // Background priority runs after the first layout and render of the launcher.
             var readyLogger = services.GetRequiredService<ILogger<App>>();
+            var adminShortcuts = StartupPolicy.StartsAdminHelper(settings.General.AdminShortcuts) ? services.GetService<Keynova.Platform.Abstractions.IAdminShortcutService>() : null;
             Avalonia.Threading.Dispatcher.UIThread.Post(
-                () => readyLogger.LogInformation(StartupLog.ReadyTemplate, (long)Math.Round(StartupLog.SinceProcessStart().TotalMilliseconds)),
+                () =>
+                {
+                    readyLogger.LogInformation(StartupLog.ReadyTemplate, (long)Math.Round(StartupLog.SinceProcessStart().TotalMilliseconds));
+                    // The helper quits with Keynova, so every Keynova starts its own (off the UI thread).
+                    adminShortcuts?.StartHelper();
+                },
                 Avalonia.Threading.DispatcherPriority.Background);
 
             desktop.ShutdownRequested += (_, _) =>
@@ -145,6 +151,9 @@ public static class StartupPolicy
     };
 
     /// <summary>Requests that still need work after the launcher has been created and shown (or not).</summary>
+    /// <summary>The administrator helper quits with Keynova, so a Keynova with the setting on starts it.</summary>
+    public static bool StartsAdminHelper(bool adminShortcutsSetting) => adminShortcutsSetting;
+
     public static bool NeedsHandling(InstanceRequest request) =>
         request.Action is InstanceAction.Run or InstanceAction.Command or InstanceAction.Settings;
 }

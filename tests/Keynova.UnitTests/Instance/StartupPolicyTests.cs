@@ -27,4 +27,12 @@ public sealed class StartupPolicyTests
 
         CollectionAssert.AreEquivalent(new[] { InstanceAction.Run, InstanceAction.Command, InstanceAction.Settings }, needing);
     }
+
+    [TestMethod]
+    public void AdminHelper_StartsOnlyWithTheSettingOn()
+    {
+        // The helper quits with Keynova, so each Keynova starts it again.
+        Assert.IsTrue(StartupPolicy.StartsAdminHelper(true));
+        Assert.IsFalse(StartupPolicy.StartsAdminHelper(false));
+    }
 }

@@ -30,6 +30,18 @@ internal sealed class AdminShortcutBridge : IDisposable
         _ = Task.Run(() => AcceptLoopAsync(pipeName(), _stop.Token));
     }
 
+    /// <summary>Whether a helper is connected right now.</summary>
+    public bool IsConnected
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _client is not null;
+            }
+        }
+    }
+
     /// <summary>Replaces the set of shortcuts the helper watches for.</summary>
     public void Publish(IReadOnlyCollection<AdminShortcut> shortcuts)
     {

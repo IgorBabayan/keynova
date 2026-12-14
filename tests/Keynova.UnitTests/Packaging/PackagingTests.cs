@@ -362,6 +362,19 @@ public sealed class PackagingTests
     }
 
     [TestMethod]
+    public void Windows_SetupQuitsKeynovaAndItsHelperBeforeReplacingFiles()
+    {
+        var script = WindowsPackaging.SetupScript(new Release("1.0.0", "win-x64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico");
+
+        // Windows doesn't let a setup without administrator rights close the helper; it quits with Keynova.
+        StringAssert.Contains(script, "function PrepareToInstall(var NeedsRestart: Boolean): String;\nbegin\n  QuitKeynova;\n  Result := '';\nend;\n");
+        StringAssert.Contains(script, "function InitializeUninstall: Boolean;\nbegin\n  QuitKeynova;\n  Result := True;\nend;\n");
+        StringAssert.Contains(script, "Exec(Executable, '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);\n");
+        StringAssert.Contains(script, "WHERE Name = ''keynova.exe''");
+        StringAssert.Contains(script, $"for Attempt := 1 to {WindowsPackaging.QuitWaitSteps} do\n");
+    }
+
+    [TestMethod]
     public void Windows_Arm64InstallerOnlyRunsOnArm64()
     {
         var script = WindowsPackaging.SetupScript(new Release("1.0.0", "win-arm64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico");
