@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Text.Json;
 using Keynova.Application.Settings;
 using Keynova.Application.Updates;
 using Microsoft.Extensions.Hosting;
@@ -10,13 +9,18 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Keynova.Infrastructure.Updates;
 
 /// <summary>
-/// Asks GitHub for the latest published release of Keynova. One anonymous GET request; nothing about the user
-/// or the computer is sent beyond what any HTTPS request carries.
+/// Finds the latest published release of Keynova from the github.com/IgorBabayan/keynova/releases/latest redirect.
+/// One anonymous HEAD request; nothing about the user or the computer is sent beyond what any HTTPS request carries.
+/// Unlike api.github.com, that page has no 60 requests/hour limit for anonymous callers, and the redirect already
+/// names the tag and its release page, so no API call is needed at all.
 /// </summary>
 public sealed class GitHubUpdateChecker : IUpdateChecker, IDisposable
 {
-    public const string LatestReleaseUrl = "https://api.github.com/repos/IgorBabayan/keynova/releases/latest";
+    public const string LatestReleaseUrl = "https://github.com/IgorBabayan/keynova/releases/latest";
     public const string ReleasesPage = "https://github.com/IgorBabayan/keynova/releases";
+    public const string RateLimitedMessage = "GitHub's request limit was reached, please try again later.";
+
+    private const string ReleaseTagPathMarker = "/releases/tag/";
 
     private readonly HttpMessageHandler? _handler;
     private readonly string _currentVersion;
@@ -43,10 +47,12 @@ public sealed class GitHubUpdateChecker : IUpdateChecker, IDisposable
             {
                 if (_client is null)
                 {
-                    _client = _handler is null ? new HttpClient() : new HttpClient(_handler, disposeHandler: false);
+                    // Redirects are read, not followed: the Location header is the answer
+                    _client = _handler is null
+                        ? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false })
+                        : new HttpClient(_handler, disposeHandler: false);
                     _client.Timeout = TimeSpan.FromSeconds(15);
                     _client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Keynova", AppVersion.Parse(_currentVersion)?.ToString() ?? "0"));
-                    _client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
                 }
 
                 return _client;
@@ -56,21 +62,27 @@ public sealed class GitHubUpdateChecker : IUpdateChecker, IDisposable
 
     public async Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken)
     {
-        using var response = await Client.GetAsync(LatestReleaseUrl, cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        using var request = new HttpRequestMessage(HttpMethod.Head, LatestReleaseUrl);
+        using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+        {
+            return new UpdateCheckResult(UpdateStatus.Failed, RateLimitedMessage);
+        }
+
+        var status = (int)response.StatusCode;
+        var redirected = status is >= 300 and < 400;
+        if (!redirected && !response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NotFound)
+        {
+            return new UpdateCheckResult(UpdateStatus.Failed, $"Couldn't check for updates (GitHub answered {status}).");
+        }
+
+        // Without a published release /releases/latest doesn't redirect to a tag (404, or the plain /releases page)
+        var tag = redirected ? ParseReleaseTag(response.Headers.Location) : null;
+        if (tag is null)
         {
             return new UpdateCheckResult(UpdateStatus.NoReleases, "No releases have been published yet.", DownloadPage: new Uri(ReleasesPage));
         }
 
-        if (!response.IsSuccessStatusCode)
-        {
-            return new UpdateCheckResult(UpdateStatus.Failed, $"Couldn't check for updates (GitHub answered {(int)response.StatusCode}).");
-        }
-
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-        var root = json.RootElement;
-        var tag = root.TryGetProperty("tag_name", out var tagElement) ? tagElement.GetString() : null;
         var latest = AppVersion.Parse(tag);
         var current = AppVersion.Parse(_currentVersion);
         if (latest is null || current is null)
@@ -78,12 +90,29 @@ public sealed class GitHubUpdateChecker : IUpdateChecker, IDisposable
             return new UpdateCheckResult(UpdateStatus.Failed, $"Couldn't read the version of the latest release (\"{tag}\").");
         }
 
-        var page = root.TryGetProperty("html_url", out var urlElement) && Uri.TryCreate(urlElement.GetString(), UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps
-            ? url
-            : new Uri(ReleasesPage);
+        var page = new Uri($"{ReleasesPage}/tag/{Uri.EscapeDataString(tag)}");
         return latest > current
             ? new UpdateCheckResult(UpdateStatus.Available, $"Keynova {latest} is available (you have {current}).", latest.ToString(), page)
             : new UpdateCheckResult(UpdateStatus.UpToDate, $"Keynova {current} is the latest version.", latest.ToString(), page);
+    }
+
+    /// <summary>"https://github.com/o/r/releases/tag/v1.2.3" → "v1.2.3"; anything else (e.g. ".../releases") → null.</summary>
+    internal static string? ParseReleaseTag(Uri? location)
+    {
+        if (location is null)
+        {
+            return null;
+        }
+
+        var path = location.IsAbsoluteUri ? location.AbsolutePath : location.OriginalString;
+        var index = path.LastIndexOf(ReleaseTagPathMarker, StringComparison.OrdinalIgnoreCase);
+        if (index < 0)
+        {
+            return null;
+        }
+
+        var tag = Uri.UnescapeDataString(path[(index + ReleaseTagPathMarker.Length)..].TrimEnd('/'));
+        return tag.Length == 0 || tag.Contains('/') ? null : tag;
     }
 
     public void Dispose()

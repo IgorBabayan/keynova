@@ -17,7 +17,7 @@ public enum ShellMode
     Floating,
     /// <summary>Translucent shell over a native backdrop blur.</summary>
     Blurred,
-    /// <summary>Square, margin-less shell when transparency is unavailable.</summary>
+    /// <summary>Square, margin-less shell when transparency is unavailable or the compositor frames the window.</summary>
     Opaque,
 }
 
@@ -137,26 +137,54 @@ public partial class LauncherWindow : Window
 
     private LauncherViewModel? ViewModel => DataContext as LauncherViewModel;
 
+    /// <summary>
+    /// The desktop's compositor draws its own outline, shadow and rounded corners around every window, even an
+    /// undecorated one (most Linux desktops). A transparent shadow margin would then show up as a see-through frame
+    /// around the shell, so the shell fills the window and the compositor's frame takes the shadow's place.
+    /// </summary>
+    public bool CompositorDrawsFrame
+    {
+        get => _compositorDrawsFrame;
+        set
+        {
+            _compositorDrawsFrame = value;
+            UpdateShellMode();
+        }
+    }
+
+    private bool _compositorDrawsFrame;
+
+    /// <summary>Margin around the shell reserved for its shadow; none when the compositor frames the window.</summary>
+    public double ShadowMargin => _compositorDrawsFrame ? 0
+        : this.TryFindResource("LauncherShadowMargin", out var value) && value is Thickness t ? t.Left : 18;
+
+    /// <summary>The transparency to ask for: a backdrop blur, or a transparent window only when the shell floats.</summary>
+    public static IReadOnlyList<WindowTransparencyLevel> TransparencyHintFor(bool enableBlur, bool compositorDrawsFrame) => enableBlur
+        ? [WindowTransparencyLevel.Mica, WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Transparent]
+        // An opaque window needs no alpha channel, which spares the compositor blending it.
+        : compositorDrawsFrame ? [WindowTransparencyLevel.None] : [WindowTransparencyLevel.Transparent];
+
     /// <summary>How the window shell is drawn for the transparency the platform actually granted.</summary>
-    public static ShellMode ShellModeFor(WindowTransparencyLevel level)
+    public static ShellMode ShellModeFor(WindowTransparencyLevel level, bool compositorDrawsFrame = false)
     {
         if (level == WindowTransparencyLevel.AcrylicBlur || level == WindowTransparencyLevel.Mica || level == WindowTransparencyLevel.Blur)
         {
             return ShellMode.Blurred;
         }
 
-        return level == WindowTransparencyLevel.Transparent ? ShellMode.Floating : ShellMode.Opaque;
+        return level == WindowTransparencyLevel.Transparent && !compositorDrawsFrame ? ShellMode.Floating : ShellMode.Opaque;
     }
 
     /// <summary>
-    /// Without a compositor (e.g. bare X11) nothing outside the rounded shell can be transparent, so the
-    /// shadow margin and corners are dropped instead of showing a solid frame.
+    /// Without a compositor (e.g. bare X11), or when the compositor frames the window itself, nothing outside the
+    /// shell should be transparent, so the shadow margin and corners are dropped instead of showing a frame.
     /// </summary>
     public void UpdateShellMode()
     {
-        var mode = ShellModeFor(ActualTransparencyLevel);
+        var mode = ShellModeFor(ActualTransparencyLevel, _compositorDrawsFrame);
         Shell.Classes.Set("opaque", mode == ShellMode.Opaque);
         Shell.Classes.Set("blurred", mode == ShellMode.Blurred);
+        Shell.Classes.Set("flush", _compositorDrawsFrame);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

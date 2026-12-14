@@ -22,6 +22,12 @@
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
   </Style>
+  <!-- The compositor draws the frame, shadow and corners (most Linux desktops); a blurred shell stays translucent. -->
+  <Style Selector="Border.launcher-shell.flush">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+  </Style>
   <Style Selector="Border.launcher-shell.blurred">
     <Setter Property="Background" Value="{DynamicResource WindowBackgroundTranslucentBrush}" />
   </Style>

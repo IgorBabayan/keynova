@@ -60,7 +60,7 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
     /// <summary>Creates the window on the UI thread (kept alive while hidden) and optionally shows it.</summary>
     public void Initialize(bool show)
     {
-        _window = new LauncherWindow(_viewModel);
+        _window = new LauncherWindow(_viewModel) { CompositorDrawsFrame = OperatingSystem.IsLinux() };
         PreloadIcons();
         if (show)
         {
@@ -141,7 +141,7 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
 
     public static void ApplyAppearance(LauncherWindow window, AppearanceSettings appearance)
     {
-        var margin = window.TryFindResource("LauncherShadowMargin", out var value) && value is Thickness t ? t.Left : 18;
+        var margin = window.ShadowMargin;
         var scale = appearance.Scale;
         window.ApplyLayout(scale, appearance.Density == ResultDensity.Compact);
         window.Width = (appearance.WindowWidth + margin * 2) * scale;
@@ -149,9 +149,7 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
         window.Topmost = appearance.AlwaysOnTop;
         window.ShowInTaskbar = appearance.ShowInTaskbar;
         window.Opacity = appearance.Opacity;
-        window.TransparencyLevelHint = appearance.EnableBlur
-            ? [WindowTransparencyLevel.Mica, WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Transparent]
-            : [WindowTransparencyLevel.Transparent];
+        window.TransparencyLevelHint = LauncherWindow.TransparencyHintFor(appearance.EnableBlur, window.CompositorDrawsFrame);
     }
 
     private void Position(LauncherWindow window, AppearanceSettings appearance)

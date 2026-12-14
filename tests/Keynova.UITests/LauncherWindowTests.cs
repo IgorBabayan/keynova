@@ -469,6 +469,42 @@ public sealed class ShellModeTests
     }
 
     [TestMethod]
+    public void CompositorFramedWindows_NeverFloat()
+    {
+        Assert.AreEqual(Presentation.Views.ShellMode.Opaque, Presentation.Views.LauncherWindow.ShellModeFor(WindowTransparencyLevel.Transparent, compositorDrawsFrame: true));
+        Assert.AreEqual(Presentation.Views.ShellMode.Blurred, Presentation.Views.LauncherWindow.ShellModeFor(WindowTransparencyLevel.Blur, compositorDrawsFrame: true));
+        Assert.AreEqual(Presentation.Views.ShellMode.Opaque, Presentation.Views.LauncherWindow.ShellModeFor(WindowTransparencyLevel.None, compositorDrawsFrame: true));
+    }
+
+    [TestMethod]
+    public void TransparencyHint_SkipsAlphaWhenTheCompositorFramesTheWindow()
+    {
+        CollectionAssert.AreEqual(new[] { WindowTransparencyLevel.None }, Presentation.Views.LauncherWindow.TransparencyHintFor(enableBlur: false, compositorDrawsFrame: true).ToArray());
+        CollectionAssert.AreEqual(new[] { WindowTransparencyLevel.Transparent }, Presentation.Views.LauncherWindow.TransparencyHintFor(enableBlur: false, compositorDrawsFrame: false).ToArray());
+        CollectionAssert.Contains(Presentation.Views.LauncherWindow.TransparencyHintFor(enableBlur: true, compositorDrawsFrame: true).ToArray(), WindowTransparencyLevel.AcrylicBlur);
+    }
+
+    [TestMethod]
+    public void CompositorFramedWindow_FillsTheWindowWithTheShell() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi();
+        ui.Window.CompositorDrawsFrame = true;
+        Presentation.Services.LauncherController.ApplyAppearance(ui.Window, new Keynova.Application.Settings.AppearanceSettings());
+        LauncherUi.Pump();
+
+        Assert.IsTrue(ui.Window.Shell.Classes.Contains("flush"));
+        Assert.AreEqual(0, ui.Window.ShadowMargin);
+        Assert.AreEqual(new Avalonia.Thickness(0), ui.Window.Shell.Margin, "no see-through margin around the shell");
+        Assert.AreEqual(new Avalonia.CornerRadius(0), ui.Window.Shell.CornerRadius, "the compositor rounds the corners");
+        Assert.AreEqual(760, ui.Window.Width, 1.0, "the window is no larger than the shell");
+        CollectionAssert.AreEqual(new[] { WindowTransparencyLevel.None }, ui.Window.TransparencyLevelHint.ToArray());
+
+        ui.Window.CompositorDrawsFrame = false;
+        Assert.IsFalse(ui.Window.Shell.Classes.Contains("flush"));
+        Assert.IsGreaterThan(0, ui.Window.ShadowMargin);
+    });
+
+    [TestMethod]
     public void HeadlessWindow_UsesTheFloatingShell() => HeadlessSetup.Run(() =>
     {
         using var ui = new LauncherUi();
@@ -476,6 +512,7 @@ public sealed class ShellModeTests
 
         Assert.IsFalse(ui.Window.Shell.Classes.Contains("opaque"));
         Assert.IsFalse(ui.Window.Shell.Classes.Contains("blurred"));
+        Assert.IsFalse(ui.Window.Shell.Classes.Contains("flush"), "only the controller marks a compositor-framed window");
     });
 }
 
