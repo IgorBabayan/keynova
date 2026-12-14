@@ -192,12 +192,14 @@ public sealed class LinuxSessionTests
     [TestMethod]
     public void WaylandSession_IsConfirmedByItsSocket()
     {
+        // Joined the way the host OS joins paths, so the check also runs on Windows agents ("\" separator).
+        var socket = Path.Combine("/run/user/1000", "wayland-0");
         var checkedPaths = new List<string>();
         var session = LinuxSession.Detect(
             Env(("XDG_SESSION_TYPE", "wayland"), ("DISPLAY", ":0"), ("XDG_RUNTIME_DIR", "/run/user/1000")),
-            path => { checkedPaths.Add(path); return path == "/run/user/1000/wayland-0"; });
+            path => { checkedPaths.Add(path); return path == socket; });
         Assert.IsTrue(session.IsWayland);
-        CollectionAssert.AreEqual(new[] { "/run/user/1000/wayland-0" }, checkedPaths, "wayland-0 is the default display");
+        CollectionAssert.AreEqual(new[] { socket }, checkedPaths, "wayland-0 is the default display");
 
         Assert.IsTrue(LinuxSession.Detect(Env(("WAYLAND_DISPLAY", "/tmp/wl"), ("DISPLAY", ":0")), path => path == "/tmp/wl").IsWayland, "absolute socket paths are used as is");
         Assert.IsTrue(LinuxSession.Detect(Env(("XDG_SESSION_TYPE", "wayland"), ("DISPLAY", ":0")), _ => false).IsWayland, "without XDG_RUNTIME_DIR the socket can't be checked");
