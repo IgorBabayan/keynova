@@ -16,16 +16,21 @@ internal readonly record struct AdminShortcut(byte VirtualKey, ShortcutModifiers
 /// <para>
 /// Fixed-size binary frames, so neither side allocates per key press:
 /// Keynova → helper: <c>[1][count][count × (virtual key, modifiers, id int32 LE)]</c>, the whole set each time;
-/// helper → Keynova: <c>[2][id int32 LE]</c> when a shortcut was pressed.
+/// helper → Keynova: <c>[2][id int32 LE]</c> when a shortcut was pressed;
+/// Keynova → helper: <c>[3][0][window int64 LE]</c> when Windows refused Keynova the foreground for its window.
 /// </para>
 /// </summary>
 internal static class AdminShortcutProtocol
 {
     public const byte ShortcutsMessage = 1;
     public const byte FiredMessage = 2;
+    public const byte FocusMessage = 3;
     public const int MaxShortcuts = byte.MaxValue;
     public const int EntrySize = 6;
     public const int FiredSize = 5;
+
+    /// <summary>Two header bytes (as every Keynova → helper frame has) and the window handle.</summary>
+    public const int FocusSize = 10;
 
     /// <summary>
     /// How the helper opens the channel. Not <see cref="PipeOptions.CurrentUserOnly"/>: .NET checks it by comparing
@@ -108,4 +113,31 @@ internal static class AdminShortcutProtocol
         nativeId = BinaryPrimitives.ReadInt32LittleEndian(frame[1..]);
         return true;
     }
+
+    public static void EncodeFocus(nint window, Span<byte> frame)
+    {
+        frame[0] = FocusMessage;
+        frame[1] = 0;
+        BinaryPrimitives.WriteInt64LittleEndian(frame[2..], window);
+    }
+
+    /// <summary>Reads the window handle that follows a focus frame's two-byte header.</summary>
+    public static bool TryDecodeFocus(ReadOnlySpan<byte> payload, out nint window)
+    {
+        window = 0;
+        if (payload.Length < FocusSize - 2)
+        {
+            return false;
+        }
+
+        window = (nint)BinaryPrimitives.ReadInt64LittleEndian(payload);
+        return window != 0;
+    }
+
+    /// <summary>
+    /// Whether the helper may bring a window owned by <paramref name="windowProcessId"/> to the front: only one of
+    /// the Keynova it is connected to, never another app's window.
+    /// </summary>
+    public static bool MayFocus(uint windowProcessId, uint keynovaProcessId) =>
+        keynovaProcessId != 0 && windowProcessId == keynovaProcessId;
 }

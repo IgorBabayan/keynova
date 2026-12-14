@@ -43,8 +43,31 @@ internal sealed class AdminShortcutBridge : IDisposable
 
         if (client is not null)
         {
-            _ = SendLatestAsync(client, _stop.Token);
+            _ = SendAsync(client, null, _stop.Token);
         }
+    }
+
+    /// <summary>
+    /// Asks the helper to bring <paramref name="window"/> (Keynova's own) to the front. False when no helper is
+    /// connected, so nothing is allocated or written.
+    /// </summary>
+    public bool RequestFocus(nint window)
+    {
+        NamedPipeServerStream? client;
+        lock (_gate)
+        {
+            client = _client;
+        }
+
+        if (client is null || window == 0)
+        {
+            return false;
+        }
+
+        var frame = new byte[AdminShortcutProtocol.FocusSize];
+        AdminShortcutProtocol.EncodeFocus(window, frame);
+        _ = SendAsync(client, frame, _stop.Token);
+        return true;
     }
 
     public void Dispose()
@@ -81,7 +104,7 @@ internal sealed class AdminShortcutBridge : IDisposable
                     _client = server;
                 }
 
-                await SendLatestAsync(server, stopping).ConfigureAwait(false);
+                await SendAsync(server, null, stopping).ConfigureAwait(false);
                 await ReadFiredAsync(server, stopping).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stopping.IsCancellationRequested)
@@ -120,18 +143,23 @@ internal sealed class AdminShortcutBridge : IDisposable
         }
     }
 
-    /// <summary>Sends whatever set is current once the channel is free, so racing updates can't arrive out of order.</summary>
-    private async Task SendLatestAsync(NamedPipeServerStream client, CancellationToken stopping)
+    /// <summary>
+    /// Sends <paramref name="frame"/>, or with null whatever shortcut set is current, once the channel is free, so
+    /// racing updates can't arrive out of order or interleave.
+    /// </summary>
+    private async Task SendAsync(NamedPipeServerStream client, byte[]? frame, CancellationToken stopping)
     {
         try
         {
             await _writeLock.WaitAsync(stopping).ConfigureAwait(false);
             try
             {
-                byte[] frame;
-                lock (_gate)
+                if (frame is null)
                 {
-                    frame = _frame;
+                    lock (_gate)
+                    {
+                        frame = _frame;
+                    }
                 }
 
                 await client.WriteAsync(frame, stopping).ConfigureAwait(false);
