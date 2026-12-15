@@ -130,7 +130,7 @@ Self-contained release packages are available for the following platforms:
 | Linux | x64, ARM64 | `.AppImage`, `.deb`, `.rpm` |
 | macOS | Intel, Apple Silicon | `.dmg` |
 
-Packaged releases include the .NET runtime; a separate SDK is only required to build from source. Check the release notes for platform-specific requirements and the `SHA256SUMS.txt` file for package checksums.
+Packaged releases include the .NET runtime; a separate SDK is only required to build from source. Check the release notes for platform-specific requirements and the `SHA256SUMS.txt` file for package checksums. `SHA256SUMS.txt.sig` is its signature, which Keynova checks before it installs an update.
 
 ### Download via GameDock
 

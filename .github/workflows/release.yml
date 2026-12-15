@@ -39,6 +39,37 @@ jobs:
             exit 1
           fi
 
+      - name: Check the update signing keys
+        # Fails before anything is built when a key is missing or the two do not belong together.
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$UPDATE_SIGNING_KEY" ] || [ -z "$UPDATE_PUBLIC_KEY" ]; then
+            echo "::error::Set the UPDATE_SIGNING_KEY secret and the UPDATE_PUBLIC_KEY variable (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          if [[ "$UPDATE_PUBLIC_KEY" =~ [[:space:]] ]]; then
+            echo "::error::UPDATE_PUBLIC_KEY must be a single line of Base64."
+            exit 1
+          fi
+          umask 077
+          keys=$(mktemp -d); trap 'rm -rf "$keys"' EXIT
+          printf '%s' "$UPDATE_SIGNING_KEY" | base64 -d > "$keys/private.der" || { echo "::error::UPDATE_SIGNING_KEY is not Base64."; exit 1; }
+          printf '%s' "$UPDATE_PUBLIC_KEY" | base64 -d > "$keys/public.der" || { echo "::error::UPDATE_PUBLIC_KEY is not Base64."; exit 1; }
+          details=$(openssl pkey -pubin -inform DER -in "$keys/public.der" -noout -text 2>/dev/null || true)
+          if [[ "$details" != *prime256v1* ]]; then
+            echo "::error::UPDATE_PUBLIC_KEY is not an ECDSA P-256 public key."
+            exit 1
+          fi
+          echo "Keynova key check" > "$keys/probe"
+          openssl dgst -sha256 -sign "$keys/private.der" -keyform DER -out "$keys/probe.sig" "$keys/probe" 2>/dev/null \
+            || { echo "::error::UPDATE_SIGNING_KEY is not a private key."; exit 1; }
+          openssl dgst -sha256 -verify "$keys/public.der" -keyform DER -signature "$keys/probe.sig" "$keys/probe" > /dev/null 2>&1 \
+            || { echo "::error::UPDATE_SIGNING_KEY and UPDATE_PUBLIC_KEY are not a pair."; exit 1; }
+          echo "The update signing keys are set and match."
+
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
@@ -78,6 +109,8 @@ jobs:
     runs-on: windows-latest
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      # Built into the app: it installs only updates signed with the matching private key.
+      UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -88,7 +121,7 @@ jobs:
           global-json-file: global.json
 
       - name: Publish
-        run: dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -p:Version=$env:VERSION -o publish
+        run: dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -p:Version=$env:VERSION "-p:UpdatePublicKey=$env:UPDATE_PUBLIC_KEY" -o publish
 
       - name: Lay out the zip and the setup script
         run: dotnet run --project tools/Keynova.Packaging -c Release -- windows --version $env:VERSION --rid ${{ matrix.rid }} --publish publish --out dist --repo .
@@ -124,6 +157,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      # Built into the app: it installs only updates signed with the matching private key.
+      UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
       # The .deb "Maintainer" (repository variable PACKAGE_MAINTAINER, e.g. "Name <email>").
       MAINTAINER: ${{ vars.PACKAGE_MAINTAINER || format('{0} <{0}@users.noreply.github.com>', github.repository_owner) }}
     steps:
@@ -139,7 +174,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm xvfb
 
       - name: Publish
-        run: dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -p:Version="$VERSION" -o publish
+        run: dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -p:Version="$VERSION" -p:UpdatePublicKey="$UPDATE_PUBLIC_KEY" -o publish
 
       - name: Lay out the packages
         id: names
@@ -187,6 +222,8 @@ jobs:
     runs-on: macos-latest
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      # Built into the app: it installs only updates signed with the matching private key.
+      UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
       # Optional: with these secrets the app is signed with a Developer ID and notarized; without them it is only
       # ad-hoc signed, and macOS asks users to confirm before the first start.
       MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
@@ -232,7 +269,7 @@ jobs:
           mkdir -p dist
           for RID in osx-arm64 osx-x64; do
             echo "::group::$RID"
-            dotnet publish src/Keynova.Desktop -c Release -r "$RID" --self-contained true -p:Version="$VERSION" -o "publish/$RID"
+            dotnet publish src/Keynova.Desktop -c Release -r "$RID" --self-contained true -p:Version="$VERSION" -p:UpdatePublicKey="$UPDATE_PUBLIC_KEY" -o "publish/$RID"
             dotnet run --project tools/Keynova.Packaging -c Release --no-build -- macos --version "$VERSION" --rid "$RID" --publish "publish/$RID" --out "staging/$RID" --repo .
             DMG="dist/$(dotnet run --project tools/Keynova.Packaging -c Release --no-build -- names --version "$VERSION" --rid "$RID" | sed -n 's/^dmg=//p')"
             APP="staging/$RID/dmg/Keynova.app"
@@ -291,6 +328,21 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS.txt
+
+      # SHA256SUMS.txt.sig (ECDSA P-256 over SHA-256, DER) covers every package through its checksum. The app checks
+      # it before it installs an update.
+      - name: Sign the checksums
+        working-directory: dist
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          keys=$(mktemp -d); trap 'rm -rf "$keys"' EXIT
+          (umask 077; printf '%s' "$UPDATE_SIGNING_KEY" | base64 -d > "$keys/private.der")
+          printf '%s' "$UPDATE_PUBLIC_KEY" | base64 -d > "$keys/public.der"
+          openssl dgst -sha256 -sign "$keys/private.der" -keyform DER -out SHA256SUMS.txt.sig SHA256SUMS.txt
+          openssl dgst -sha256 -verify "$keys/public.der" -keyform DER -signature SHA256SUMS.txt.sig SHA256SUMS.txt
 
       - name: Publish
         run: |
