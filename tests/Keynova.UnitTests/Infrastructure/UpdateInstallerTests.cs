@@ -15,6 +15,9 @@ public sealed class UpdateInstallerTests
     private const string Version = "0.3.7";
     private const int ProcessId = 4242;
 
+    private static readonly ECDsa SigningKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    private static readonly string PublicKey = Convert.ToBase64String(SigningKey.ExportSubjectPublicKeyInfo());
+
     private sealed class TempDirectory : IDisposable
     {
         public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "keynova-update-tests", Guid.NewGuid().ToString("N"));
@@ -46,11 +49,14 @@ public sealed class UpdateInstallerTests
             return Task.FromResult(new HttpResponseMessage(status) { Content = new ByteArrayContent(body) });
         }
 
-        public void Publish(string asset, byte[] body, string? checksum = null)
+        public void Publish(string asset, byte[] body, string? checksum = null, ECDsa? signedWith = null)
         {
             Files[GitHubUpdateInstaller.AssetUri(Version, asset).AbsoluteUri] = (HttpStatusCode.OK, body);
             var sums = $"{checksum ?? Convert.ToHexStringLower(SHA256.HashData(body))}  {asset}\n{new string('0', 64)}  other.zip\n";
-            Files[GitHubUpdateInstaller.AssetUri(Version, GitHubUpdateInstaller.ChecksumsFile).AbsoluteUri] = (HttpStatusCode.OK, System.Text.Encoding.UTF8.GetBytes(sums));
+            var bytes = System.Text.Encoding.UTF8.GetBytes(sums);
+            Files[GitHubUpdateInstaller.AssetUri(Version, GitHubUpdateInstaller.ChecksumsFile).AbsoluteUri] = (HttpStatusCode.OK, bytes);
+            Files[GitHubUpdateInstaller.AssetUri(Version, GitHubUpdateInstaller.SignatureFile).AbsoluteUri] =
+                (HttpStatusCode.OK, (signedWith ?? SigningKey).SignData(bytes, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence));
         }
     }
 
@@ -113,7 +119,7 @@ public sealed class UpdateInstallerTests
     {
         var releases = new Releases();
         var runner = new Runner();
-        return (new GitHubUpdateInstaller(releases, runner, target, Path.Combine(temp.Path, "downloads"), ProcessId), releases, runner);
+        return (new GitHubUpdateInstaller(releases, runner, target, Path.Combine(temp.Path, "downloads"), ProcessId, PublicKey), releases, runner);
     }
 
     // ── Which install is this ─────────────────────────────────────────────────
@@ -242,8 +248,63 @@ public sealed class UpdateInstallerTests
 
         Assert.IsFalse(result.Succeeded);
         StringAssert.Contains(result.Message, "no checksum for keynova-0.3.7-win-arm64-setup.exe");
-        Assert.HasCount(1, releases.Requests, "only the checksums");
+        Assert.HasCount(2, releases.Requests, "only the checksums and their signature");
         Assert.IsEmpty(runner.Started);
+    }
+
+    [TestMethod]
+    public async Task AReleaseSignedWithAnotherKey_IsNotDownloaded()
+    {
+        using var temp = new TempDirectory();
+        using var otherKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var (installer, releases, runner) = Create(temp, new UpdateTarget(UpdatePackage.WindowsSetup, "x64", @"C:\Keynova"));
+        releases.Publish("keynova-0.3.7-win-x64-setup.exe", [1, 2, 3], signedWith: otherKey);
+
+        var result = await installer.InstallAsync(Version, null, CancellationToken.None);
+
+        Assert.IsFalse(result.Succeeded);
+        StringAssert.Contains(result.Message, "signature of Keynova 0.3.7 isn't valid");
+        Assert.HasCount(2, releases.Requests, "only the checksums and their signature");
+        Assert.IsEmpty(runner.Started);
+    }
+
+    [TestMethod]
+    public async Task ChecksumsChangedAfterSigning_AreRejected()
+    {
+        using var temp = new TempDirectory();
+        var (installer, releases, runner) = Create(temp, new UpdateTarget(UpdatePackage.WindowsSetup, "x64", @"C:\Keynova"));
+        releases.Publish("keynova-0.3.7-win-x64-setup.exe", [1, 2, 3]);
+        var sums = GitHubUpdateInstaller.AssetUri(Version, GitHubUpdateInstaller.ChecksumsFile).AbsoluteUri;
+        releases.Files[sums] = (HttpStatusCode.OK, [.. releases.Files[sums].Body, (byte)'\n']);
+
+        var result = await installer.InstallAsync(Version, null, CancellationToken.None);
+
+        Assert.IsFalse(result.Succeeded);
+        StringAssert.Contains(result.Message, "isn't valid");
+        Assert.IsEmpty(runner.Started);
+    }
+
+    [TestMethod]
+    public async Task AnUnsignedRelease_IsNotInstalled()
+    {
+        using var temp = new TempDirectory();
+        var (installer, releases, runner) = Create(temp, new UpdateTarget(UpdatePackage.WindowsSetup, "x64", @"C:\Keynova"));
+        releases.Publish("keynova-0.3.7-win-x64-setup.exe", [1, 2, 3]);
+        releases.Files.Remove(GitHubUpdateInstaller.AssetUri(Version, GitHubUpdateInstaller.SignatureFile).AbsoluteUri);
+
+        var result = await installer.InstallAsync(Version, null, CancellationToken.None);
+
+        Assert.IsFalse(result.Succeeded);
+        StringAssert.Contains(result.Message, "Couldn't download the signature");
+        Assert.IsEmpty(runner.Started);
+    }
+
+    [TestMethod]
+    public void UnreadableSignaturesAndKeys_DoNotVerify()
+    {
+        Assert.IsFalse(UpdateSignature.Verify([1], [1, 2, 3], PublicKey));
+        Assert.IsFalse(UpdateSignature.Verify([1], [1, 2, 3], "not a key"));
+        Assert.IsFalse(UpdateSignature.Verify([1], [1, 2, 3], "AAAA"));
     }
 
     [TestMethod]

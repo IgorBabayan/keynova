@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using Keynova.Application.Updates;
 using Keynova.Platform.Abstractions;
 
@@ -106,14 +107,15 @@ public sealed record UpdateTarget(UpdatePackage Package, string Architecture, st
 }
 
 /// <summary>
-/// Downloads the release file for this install from GitHub, checks it against the release's SHA256SUMS.txt and starts
-/// installing it: the silent setup on Windows, the replaced AppImage, the package through pkexec on Linux, or the app
+/// Downloads the release file for this install from GitHub, checks it against the release's signed SHA256SUMS.txt and
+/// starts installing it: the silent setup on Windows, the replaced AppImage, the package through pkexec on Linux, or the app
 /// copied from the disk image on macOS. Keynova restarts on the new version after it quits.
 /// </summary>
 public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
 {
     public const string DownloadBase = "https://github.com/IgorBabayan/keynova/releases/download";
     public const string ChecksumsFile = "SHA256SUMS.txt";
+    public const string SignatureFile = ChecksumsFile + ".sig";
 
     /// <summary>Waits for Keynova ($1) to exit, then starts the new version ($2).</summary>
     public const string RelaunchScript = "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$2\"";
@@ -130,6 +132,7 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
     private readonly Lazy<UpdateTarget?> _target;
     private readonly string _downloads;
     private readonly int _processId;
+    private readonly string? _publicKey;
     private readonly Lock _gate = new();
     private HttpClient? _client;
 
@@ -139,13 +142,15 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
     }
 
     /// <param name="target">The install to update; detected from this process when null.</param>
-    public GitHubUpdateInstaller(HttpMessageHandler? handler, IProcessRunner? runner, UpdateTarget? target, string? downloadDirectory, int? processId = null)
+    /// <param name="publicKey">The key updates must be signed with; the one built into this build when null.</param>
+    public GitHubUpdateInstaller(HttpMessageHandler? handler, IProcessRunner? runner, UpdateTarget? target, string? downloadDirectory, int? processId = null, string? publicKey = null)
     {
         _handler = handler;
         _runner = runner ?? new ProcessRunner();
         _target = target is null ? new Lazy<UpdateTarget?>(UpdateTarget.DetectCurrent) : new Lazy<UpdateTarget?>(target);
         _downloads = downloadDirectory ?? Path.Combine(Path.GetTempPath(), "keynova-update");
         _processId = processId ?? Environment.ProcessId;
+        _publicKey = publicKey ?? UpdateSignature.BuiltInPublicKey;
     }
 
     public bool CanInstall => _target.Value is not null;
@@ -186,8 +191,13 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
             return new UpdateInstallResult(false, $"\"{version}\" isn't a version that can be installed.");
         }
 
+        if (_publicKey is null)
+        {
+            return new UpdateInstallResult(false, "This build of Keynova has no update key, so it can't check updates. Please install the new version from GitHub.");
+        }
+
         var asset = target.AssetName(version);
-        string? expected;
+        byte[] checksums;
         using (var sums = await GetAsync(AssetUri(version, ChecksumsFile), cancellationToken).ConfigureAwait(false))
         {
             if (!sums.IsSuccessStatusCode)
@@ -195,9 +205,24 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
                 return new UpdateInstallResult(false, $"Couldn't download the checksums of Keynova {version} (GitHub answered {(int)sums.StatusCode}).");
             }
 
-            expected = FindChecksum(await sums.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false), asset);
+            checksums = await sums.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        using (var signature = await GetAsync(AssetUri(version, SignatureFile), cancellationToken).ConfigureAwait(false))
+        {
+            if (!signature.IsSuccessStatusCode)
+            {
+                return new UpdateInstallResult(false, $"Couldn't download the signature of Keynova {version} (GitHub answered {(int)signature.StatusCode}).");
+            }
+
+            var signatureBytes = await signature.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            if (!UpdateSignature.Verify(checksums, signatureBytes, _publicKey))
+            {
+                return new UpdateInstallResult(false, $"The signature of Keynova {version} isn't valid, so it wasn't installed.");
+            }
+        }
+
+        var expected = FindChecksum(Encoding.UTF8.GetString(checksums), asset);
         if (expected is null)
         {
             return new UpdateInstallResult(false, $"Keynova {version} has no checksum for {asset}.");

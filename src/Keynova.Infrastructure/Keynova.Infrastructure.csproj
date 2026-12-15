@@ -18,4 +18,8 @@
     <InternalsVisibleTo Include="Keynova.UnitTests" />
     <InternalsVisibleTo Include="Keynova.IntegrationTests" />
   </ItemGroup>
+  <!-- The public update key (release.yml passes it): updates must be signed with the matching private key. -->
+  <ItemGroup Condition="'$(UpdatePublicKey)' != ''">
+    <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" />
+  </ItemGroup>
 </Project>
