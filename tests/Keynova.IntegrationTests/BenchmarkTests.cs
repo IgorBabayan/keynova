@@ -223,16 +223,9 @@ public sealed class BenchmarkTests
     }
 
     [TestMethod]
-    public void AFailedStart_FailsTheRun_ExceptOnMacOS()
-    {
-        Assert.IsTrue(Cli.ReadyFailureIsFatal(macOS: false));
-        Assert.IsFalse(Cli.ReadyFailureIsFatal(macOS: true));
-    }
-
-    [TestMethod]
     public void ReadyScenario_StartsTheRealApp_AndReadsWhenItWasReady()
     {
-        // Needs a desktop session: Linux CI has Xvfb; Windows and macOS are measured by the CI step itself.
+        // Needs a desktop session: Linux CI has Xvfb; Windows is measured by the CI step itself.
         if (!OperatingSystem.IsLinux() || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))
         {
             Assert.Inconclusive("Needs Linux with an X display.");

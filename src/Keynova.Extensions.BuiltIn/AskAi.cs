@@ -136,7 +136,7 @@ public sealed class AskAiFollowUpCommand(AiAnswers answers, AiProvider? provider
             Placeholder = "Ask more about it",
             MaxLength = AiService.MaxPromptLength,
             Info = (conversation.Count == 1 ? "The question and answer before it are sent too" : $"The {conversation.Count} questions and answers before it are sent too")
-                + $" (the latest {AiService.MaxHistoryTurns} at most). Ctrl+Enter (⌘+Enter on a Mac) asks.",
+                + $" (the latest {AiService.MaxHistoryTurns} at most). Ctrl+Enter asks.",
         },
     ], "Ask");
 
@@ -179,7 +179,7 @@ public sealed class AskAiCommand(AiAnswers answers) : IFormCommand
             Required = true,
             Placeholder = "Ask anything",
             MaxLength = AiService.MaxPromptLength,
-            Info = "Ctrl+Enter (⌘+Enter on a Mac) asks. Set up the provider and key in Settings → Extensions → Ask AI.",
+            Info = "Ctrl+Enter asks. Set up the provider and key in Settings → Extensions → Ask AI.",
         },
         new FormField
         {

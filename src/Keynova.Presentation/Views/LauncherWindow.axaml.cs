@@ -307,7 +307,7 @@ public partial class LauncherWindow : Window
             return;
         }
 
-        var mod = e.KeyModifiers.HasFlag(LauncherViewModel.ModKey == Domain.Input.ShortcutModifiers.Meta ? KeyModifiers.Meta : KeyModifiers.Control);
+        var mod = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         if (mod && e.Key == Key.OemComma)
         {
             vm.OpenSettings();
@@ -331,7 +331,7 @@ public partial class LauncherWindow : Window
 
         if (vm.Form.IsOpen && !vm.IsActionPanelOpen)
         {
-            // Fields take typing and Tab; Enter submits (Ctrl/Cmd + Enter in a multi-line field), Escape cancels.
+            // Fields take typing and Tab; Enter submits (Ctrl + Enter in a multi-line field), Escape cancels.
             var inMultiline = FocusManager?.GetFocusedElement() is TextBox { AcceptsReturn: true };
             var inOpenDropdown = FocusManager?.GetFocusedElement() is ComboBox { IsDropDownOpen: true };
             e.Handled = e.Key switch

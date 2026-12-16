@@ -5,7 +5,7 @@ using Keynova.Domain.Input;
 
 namespace Keynova.Presentation.ViewModels;
 
-/// <summary>The searchable contextual action list (Ctrl/Cmd + K).</summary>
+/// <summary>The searchable contextual action list (Ctrl + K).</summary>
 public sealed partial class ActionPanelViewModel : ObservableObject
 {
     private IReadOnlyList<ResultAction> _actions = [];

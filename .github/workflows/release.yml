@@ -214,101 +214,9 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  # Both Mac builds on one runner: macOS runners (arm64 above all) are the scarcest on GitHub, and a job that waits
-  # too long for one fails without starting. If it happens anyway, "Re-run failed jobs" finishes the same release.
-  package-macos:
-    name: Package macOS (osx-arm64, osx-x64)
-    needs: [check, test]
-    runs-on: macos-latest
-    env:
-      VERSION: ${{ needs.check.outputs.version }}
-      # Built into the app: it installs only updates signed with the matching private key.
-      UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
-      # Optional: with these secrets the app is signed with a Developer ID and notarized; without them it is only
-      # ad-hoc signed, and macOS asks users to confirm before the first start.
-      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
-      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-      MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
-
-      - uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-
-      - name: Set up the signing keychain
-        if: env.MACOS_CERTIFICATE != ''
-        run: |
-          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
-          KEYCHAIN_PASSWORD="$(uuidgen)"
-          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security set-keychain-settings -lut 3600 "$KEYCHAIN"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
-          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
-          rm -f "$RUNNER_TEMP/certificate.p12"
-
-      - name: Build the packaging tool
-        run: dotnet build tools/Keynova.Packaging -c Release
-
-      - name: Publish, sign and build the disk images
-        run: |
-          set -euo pipefail
-          if [ -z "$MACOS_CERTIFICATE" ]; then
-            echo "::warning::No signing certificate: the apps are ad-hoc signed and not notarized."
-          elif [ -z "$APPLE_ID" ]; then
-            echo "::warning::Signed but not notarized (APPLE_ID isn't set)."
-          fi
-          mkdir -p dist
-          for RID in osx-arm64 osx-x64; do
-            echo "::group::$RID"
-            dotnet publish src/Keynova.Desktop -c Release -r "$RID" --self-contained true -p:Version="$VERSION" -p:UpdatePublicKey="$UPDATE_PUBLIC_KEY" -o "publish/$RID"
-            dotnet run --project tools/Keynova.Packaging -c Release --no-build -- macos --version "$VERSION" --rid "$RID" --publish "publish/$RID" --out "staging/$RID" --repo .
-            DMG="dist/$(dotnet run --project tools/Keynova.Packaging -c Release --no-build -- names --version "$VERSION" --rid "$RID" | sed -n 's/^dmg=//p')"
-            APP="staging/$RID/dmg/Keynova.app"
-            ENTITLEMENTS="staging/$RID/keynova.entitlements"
-
-            if [ -z "$MACOS_CERTIFICATE" ]; then
-              codesign --force --deep --sign - "$APP"
-            else
-              # Inside out: every native library and helper first (the .NET assemblies aren't Mach-O and are
-              # covered by the app's seal), then the app with the hardened runtime.
-              find "$APP/Contents/MacOS" -type f -print0 | while IFS= read -r -d '' FILE; do
-                if file -b "$FILE" | grep -q "Mach-O"; then
-                  codesign --force --timestamp --options runtime --entitlements "$ENTITLEMENTS" --sign "$MACOS_SIGNING_IDENTITY" "$FILE"
-                fi
-              done
-              codesign --force --timestamp --options runtime --entitlements "$ENTITLEMENTS" --sign "$MACOS_SIGNING_IDENTITY" "$APP"
-            fi
-            codesign --verify --deep --strict --verbose=2 "$APP"
-
-            hdiutil create -volname Keynova -srcfolder "staging/$RID/dmg" -ov -format UDZO "$DMG"
-            if [ -n "$MACOS_CERTIFICATE" ]; then
-              codesign --force --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$DMG"
-              if [ -n "$APPLE_ID" ]; then
-                xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
-                xcrun stapler staple "$DMG"
-              fi
-            fi
-            echo "::endgroup::"
-          done
-
-      - uses: actions/upload-artifact@v6
-        with:
-          name: package-macos
-          path: dist/*.dmg
-          if-no-files-found: error
-
   publish:
     name: Publish the release
-    needs: [check, package-windows, package-linux, package-macos]
+    needs: [check, package-windows, package-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -316,8 +224,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.check.outputs.version }}
       MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
-      MAC_SIGNED: ${{ secrets.MACOS_CERTIFICATE != '' }}
-      MAC_NOTARIZED: ${{ secrets.MACOS_CERTIFICATE != '' && secrets.APPLE_ID != '' }}
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -356,15 +262,6 @@ jobs:
             # A draft left by an earlier, unfinished release run.
             gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
           fi
-          {
-            echo "Windows installers aren't code-signed yet, so SmartScreen may ask before the first start."
-            if [ "$MAC_NOTARIZED" = "true" ]; then
-              echo "The macOS disk images are signed and notarized."
-            elif [ "$MAC_SIGNED" = "true" ]; then
-              echo "The macOS disk images are signed but not notarized: open Keynova with Control-click → Open the first time."
-            else
-              echo "The macOS disk images aren't signed: open Keynova with Control-click → Open the first time."
-            fi
-          } > "$RUNNER_TEMP/notes.md"
+          echo "Windows installers aren't code-signed yet, so SmartScreen may ask before the first start." > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "Keynova $VERSION" \
             --target "$MERGE_SHA" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --latest

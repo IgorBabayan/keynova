@@ -6,10 +6,9 @@ public enum TargetOs
 {
     Windows,
     Linux,
-    MacOS,
 }
 
-/// <summary>One package build: a version and a .NET runtime identifier (win-x64, linux-arm64, osx-arm64, ...).</summary>
+/// <summary>One package build: a version and a .NET runtime identifier (win-x64, linux-arm64, ...).</summary>
 public sealed partial record Release
 {
     public const string Name = "Keynova";
@@ -18,9 +17,6 @@ public sealed partial record Release
     public const string Summary = "Keyboard-first launcher for applications, commands and files";
     public const string Homepage = "https://github.com/IgorBabayan/keynova";
     public const string Publisher = "Keynova contributors";
-
-    /// <summary>Same as the macOS login item's label, so the system sees one app.</summary>
-    public const string BundleIdentifier = "io.github.igorbabayan.keynova";
 
     public Release(string version, string runtimeIdentifier)
     {
@@ -36,8 +32,6 @@ public sealed partial record Release
             "win-arm64" => (TargetOs.Windows, "arm64"),
             "linux-x64" => (TargetOs.Linux, "x64"),
             "linux-arm64" => (TargetOs.Linux, "arm64"),
-            "osx-x64" => (TargetOs.MacOS, "x64"),
-            "osx-arm64" => (TargetOs.MacOS, "arm64"),
             _ => throw new ArgumentException($"Unsupported runtime identifier '{runtimeIdentifier}'.", nameof(runtimeIdentifier)),
         };
         Version = version;
@@ -70,15 +64,11 @@ public sealed partial record Release
             ["setup"] = $"keynova-{Version}-win-{Architecture}-setup.exe",
             ["zip"] = $"keynova-{Version}-win-{Architecture}.zip",
         },
-        TargetOs.Linux => new Dictionary<string, string>
+        _ => new Dictionary<string, string>
         {
             ["appimage"] = $"keynova-{Version}-{AppImageArchitecture}.AppImage",
             ["deb"] = $"keynova_{Version}_{DebianArchitecture}.deb",
             ["rpm"] = $"keynova-{Version}-1.{RpmArchitecture}.rpm",
-        },
-        _ => new Dictionary<string, string>
-        {
-            ["dmg"] = $"keynova-{Version}-macos-{Architecture}.dmg",
         },
     };
 

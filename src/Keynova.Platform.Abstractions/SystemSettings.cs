@@ -16,7 +16,7 @@ public interface ISystemSettingsService
     string? UnavailableReason => null;
 
     /// <summary>
-    /// The pages. Completes synchronously when they are built in (Windows, macOS); reads the disk on the thread pool
+    /// The pages. Completes synchronously when they are built in (Windows); reads the disk on the thread pool
     /// where they are discovered (Linux). Called once; the caller keeps the result.
     /// </summary>
     ValueTask<IReadOnlyList<SystemSettingsPage>> LoadPagesAsync(CancellationToken cancellationToken);
@@ -25,7 +25,7 @@ public interface ISystemSettingsService
 }
 
 /// <summary>
-/// Settings pages opened by URI through the shell: ms-settings: on Windows, x-apple.systempreferences: on macOS.
+/// Settings pages opened by URI through the shell: ms-settings: on Windows.
 /// The table is a compile-time constant, so loading it costs nothing.
 /// </summary>
 public abstract class UriSystemSettingsService : ISystemSettingsService

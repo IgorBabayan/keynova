@@ -133,7 +133,6 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
         if (_window is { IsVisible: true })
         {
             _window.Hide();
-            _activation?.ReturnFocus();
         }
 
         _viewModel.OnHidden();

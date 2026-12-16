@@ -8,7 +8,7 @@ namespace Keynova.UITests;
 [TestClass]
 public sealed class AliasEditorUiTests
 {
-    private static RawInputModifiers Mod => OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+    private static RawInputModifiers Mod => RawInputModifiers.Control;
 
     [TestMethod]
     public void SetAlias_FromTheKeyboard_ThenFindTheAppByIt() => HeadlessSetup.Run(() =>

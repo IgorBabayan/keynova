@@ -179,6 +179,6 @@ public sealed class KeyCapTests
     public void Enter_IsDrawnAsTheReturnGlyph()
     {
         CollectionAssert.AreEqual(new[] { "Ctrl", "↵" }, KeyCaps.From(["Ctrl", "Enter"]).ToArray());
-        CollectionAssert.AreEqual(new[] { "⌘", "K" }, KeyCaps.From(["⌘", "K"]).ToArray());
+        CollectionAssert.AreEqual(new[] { "Super", "K" }, KeyCaps.From(["Super", "K"]).ToArray());
     }
 }

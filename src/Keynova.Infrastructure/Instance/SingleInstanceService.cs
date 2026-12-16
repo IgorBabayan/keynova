@@ -7,7 +7,7 @@ namespace Keynova.Infrastructure.Instance;
 /// <summary>
 /// One Keynova process per user. Primacy is decided by an exclusive lock on a file in the user's data
 /// directory (released by the OS even after a crash). The primary process accepts requests on a named pipe
-/// (a Unix domain socket on Linux/macOS) restricted to the current user: <see cref="PipeOptions.CurrentUserOnly"/>
+/// (a Unix domain socket on Linux) restricted to the current user: <see cref="PipeOptions.CurrentUserOnly"/>
 /// makes .NET verify the peer's identity on both ends.
 /// </summary>
 public sealed class SingleInstanceService : ISingleInstanceService

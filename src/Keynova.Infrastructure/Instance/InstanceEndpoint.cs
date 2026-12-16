@@ -6,7 +6,7 @@ namespace Keynova.Infrastructure.Instance;
 /// <summary>Where the single-instance lock and the request channel live for the current user.</summary>
 public sealed record InstanceEndpoint(string LockFilePath, string PipeName, string RuntimeDirectory)
 {
-    // Unix domain socket paths are limited to ~104–108 bytes.
+    // Unix domain socket paths are limited to 108 bytes.
     private const int MaxSocketPathLength = 100;
 
     /// <summary>On Unix the channel is a socket file; on Windows a named pipe.</summary>

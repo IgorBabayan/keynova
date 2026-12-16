@@ -9,7 +9,7 @@ namespace Keynova.UnitTests.Settings;
 [TestClass]
 public sealed class SettingsViewModelTests
 {
-    /// <summary>"Alt", "Space" — or "⌥", "Space" on macOS.</summary>
+    /// <summary>"Win", "Space" on Windows; "Super", "Space" on Linux.</summary>
     private static string[] DefaultLauncherKeys =>
         Keynova.Presentation.ViewModels.KeyCaps.From(Shortcut.Parse("Meta+Space").ToDisplayParts(Shortcut.CurrentPlatform)).ToArray();
 

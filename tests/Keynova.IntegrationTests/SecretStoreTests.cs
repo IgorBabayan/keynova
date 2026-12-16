@@ -19,11 +19,6 @@ public sealed class SecretStoreTests
             return new Keynova.Platform.Linux.LinuxSecretStore();
         }
 
-        if (OperatingSystem.IsMacOS())
-        {
-            return new Keynova.Platform.MacOS.MacSecretStore();
-        }
-
         return null;
     }
 
@@ -44,7 +39,7 @@ public sealed class SecretStoreTests
         }
         catch (SecretStoreException ex)
         {
-            // A Linux session without a keyring daemon, or a keychain that asks for approval (CI).
+            // A Linux session without a keyring daemon (CI).
             Assert.Inconclusive($"The credential store isn't usable here: {ex.Message}");
             return;
         }

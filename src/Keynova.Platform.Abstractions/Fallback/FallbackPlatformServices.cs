@@ -119,7 +119,7 @@ public sealed class FallbackWindowPlacementService : IWindowPlacementService
 public sealed class FallbackCapabilityService : IPlatformCapabilityService
 {
     public static string CurrentPlatformName =>
-        OperatingSystem.IsMacOS() ? "macOS" : OperatingSystem.IsLinux() ? "Linux" : OperatingSystem.IsWindows() ? "Windows" : "this platform";
+        OperatingSystem.IsLinux() ? "Linux" : OperatingSystem.IsWindows() ? "Windows" : "this platform";
 
     public string PlatformName => CurrentPlatformName;
 
@@ -134,7 +134,7 @@ public sealed class FallbackCapabilityService : IPlatformCapabilityService
         new(CapabilityIds.WindowSwitcher, "Switch between open windows", CapabilityStatus.NotImplemented),
         new(CapabilityIds.AutoStart, "Launch at login", CapabilityStatus.NotImplemented),
         new(CapabilityIds.Tray, "Tray icon", CapabilityStatus.Limited, "Shown where the desktop provides a tray; otherwise use the Quit Keynova command or keynova --quit."),
-        new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, OperatingSystem.IsMacOS() ? "open" : "xdg-open"),
+        new(CapabilityIds.OpenFiles, "Open files, folders and links", CapabilityStatus.Available, "xdg-open"),
         new(CapabilityIds.Power, "Lock, sleep, restart and shut down", CapabilityStatus.NotImplemented),
         new(CapabilityIds.Processes, "Quit and force quit apps", CapabilityStatus.NotImplemented),
         new(CapabilityIds.ClipboardHistory, "Clipboard history", CapabilityStatus.NotImplemented),

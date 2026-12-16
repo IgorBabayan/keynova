@@ -11,7 +11,7 @@ public enum ShortcutModifiers
     Control = 1,
     Alt = 2,
     Shift = 4,
-    /// <summary>Windows key, Super, or Command depending on the platform.</summary>
+    /// <summary>The Windows key, called Super on Linux.</summary>
     Meta = 8,
 }
 
@@ -20,12 +20,11 @@ public enum KeyLabelPlatform
 {
     Windows,
     Linux,
-    MacOS,
 }
 
 /// <summary>
 /// A normalized keyboard shortcut: modifier flags plus exactly one key, e.g. <c>Ctrl+Alt+R</c>.
-/// Two shortcuts written differently ("alt + space", "Option+Space") compare equal after parsing.
+/// Two shortcuts written differently ("alt + space", "Alt+Space") compare equal after parsing.
 /// </summary>
 public readonly record struct Shortcut
 {
@@ -50,9 +49,7 @@ public readonly record struct Shortcut
     public static IReadOnlyCollection<string> SupportedKeys => KeyAliases.Values.Distinct(StringComparer.Ordinal).ToArray();
 
     public static KeyLabelPlatform CurrentPlatform =>
-        OperatingSystem.IsMacOS() ? KeyLabelPlatform.MacOS
-        : OperatingSystem.IsWindows() ? KeyLabelPlatform.Windows
-        : KeyLabelPlatform.Linux;
+        OperatingSystem.IsWindows() ? KeyLabelPlatform.Windows : KeyLabelPlatform.Linux;
 
     public static Shortcut Parse(string text) =>
         TryParse(text, out var shortcut) ? shortcut : throw new FormatException($"'{text}' is not a valid shortcut.");
@@ -149,7 +146,7 @@ public readonly record struct Shortcut
         return builder.ToString();
     }
 
-    /// <summary>Individual labels in platform order, e.g. ["Ctrl", "Alt", "R"] or ["⌥", "Space"].</summary>
+    /// <summary>Individual labels in platform order, e.g. ["Ctrl", "Alt", "R"].</summary>
     public IReadOnlyList<string> ToDisplayParts(KeyLabelPlatform platform)
     {
         if (string.IsNullOrEmpty(Key))
@@ -158,31 +155,19 @@ public readonly record struct Shortcut
         }
 
         var parts = new List<string>(5);
-        if (platform == KeyLabelPlatform.MacOS)
-        {
-            if (Modifiers.HasFlag(ShortcutModifiers.Control)) parts.Add("⌃");
-            if (Modifiers.HasFlag(ShortcutModifiers.Alt)) parts.Add("⌥");
-            if (Modifiers.HasFlag(ShortcutModifiers.Shift)) parts.Add("⇧");
-            if (Modifiers.HasFlag(ShortcutModifiers.Meta)) parts.Add("⌘");
-        }
-        else
-        {
-            if (Modifiers.HasFlag(ShortcutModifiers.Control)) parts.Add("Ctrl");
-            if (Modifiers.HasFlag(ShortcutModifiers.Alt)) parts.Add("Alt");
-            if (Modifiers.HasFlag(ShortcutModifiers.Shift)) parts.Add("Shift");
-            if (Modifiers.HasFlag(ShortcutModifiers.Meta)) parts.Add(platform == KeyLabelPlatform.Windows ? "Win" : "Super");
-        }
-
-        parts.Add(KeyLabel(Key, platform));
+        if (Modifiers.HasFlag(ShortcutModifiers.Control)) parts.Add("Ctrl");
+        if (Modifiers.HasFlag(ShortcutModifiers.Alt)) parts.Add("Alt");
+        if (Modifiers.HasFlag(ShortcutModifiers.Shift)) parts.Add("Shift");
+        if (Modifiers.HasFlag(ShortcutModifiers.Meta)) parts.Add(platform == KeyLabelPlatform.Windows ? "Win" : "Super");
+        parts.Add(KeyLabel(Key));
         return parts;
     }
 
     public string ToDisplayString(KeyLabelPlatform platform) =>
-        string.Join(platform == KeyLabelPlatform.MacOS ? " " : " + ", ToDisplayParts(platform));
+        string.Join(" + ", ToDisplayParts(platform));
 
-    private static string KeyLabel(string key, KeyLabelPlatform platform) => key switch
+    private static string KeyLabel(string key) => key switch
     {
-        "Enter" => platform == KeyLabelPlatform.MacOS ? "↩" : "Enter",
         "Escape" => "Esc",
         "Up" => "↑",
         "Down" => "↓",
@@ -207,10 +192,10 @@ public readonly record struct Shortcut
 
     private static ShortcutModifiers ParseModifier(string part) => part.ToUpperInvariant() switch
     {
-        "CTRL" or "CONTROL" or "CTL" or "⌃" => ShortcutModifiers.Control,
-        "ALT" or "OPTION" or "OPT" or "⌥" => ShortcutModifiers.Alt,
-        "SHIFT" or "⇧" => ShortcutModifiers.Shift,
-        "META" or "WIN" or "WINDOWS" or "SUPER" or "CMD" or "COMMAND" or "⌘" => ShortcutModifiers.Meta,
+        "CTRL" or "CONTROL" or "CTL" => ShortcutModifiers.Control,
+        "ALT" => ShortcutModifiers.Alt,
+        "SHIFT" => ShortcutModifiers.Shift,
+        "META" or "WIN" or "WINDOWS" or "SUPER" => ShortcutModifiers.Meta,
         _ => ShortcutModifiers.None,
     };
 
@@ -240,7 +225,7 @@ public readonly record struct Shortcut
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["Space"] = "Space", ["Spacebar"] = "Space",
-            ["Enter"] = "Enter", ["Return"] = "Enter", ["↩"] = "Enter",
+            ["Enter"] = "Enter", ["Return"] = "Enter",
             ["Tab"] = "Tab",
             ["Escape"] = "Escape", ["Esc"] = "Escape",
             ["Backspace"] = "Backspace", ["Back"] = "Backspace",

@@ -97,14 +97,6 @@ public interface IWindowActivationService
     bool TryActivate(AppEntry entry);
 
     /// <summary>
-    /// Called after the launcher hides. Where the system leaves a windowless app active (macOS),
-    /// hands focus back to the app the user was in; elsewhere the system already did.
-    /// </summary>
-    void ReturnFocus()
-    {
-    }
-
-    /// <summary>
     /// Called after the launcher is shown, with its native window handle. Where the window manager's focus-stealing
     /// prevention can refuse the app's own activation request (X11), asks again as the user's action so typing
     /// goes straight to the search box; elsewhere the system already focused it.
@@ -209,7 +201,7 @@ public interface ISystemPreferences
     /// <summary>True when the user turned animations off system-wide (Windows: "Animation effects").</summary>
     bool PrefersReducedMotion { get; }
 
-    /// <summary>The system asks for high contrast (Windows contrast themes, GNOME high contrast, macOS Increase contrast).</summary>
+    /// <summary>The system asks for high contrast (Windows contrast themes, GNOME high contrast).</summary>
     bool PrefersHighContrast => false;
 
     /// <summary>The colours the user chose for high contrast, where the system has them (Windows); otherwise null.</summary>
@@ -365,8 +357,8 @@ public interface ISystemInfoService
 public sealed class SecretStoreException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>
-/// The operating system's store for secrets of the signed-in user: Windows Credential Manager, the Secret Service
-/// (GNOME Keyring, KWallet, KeePassXC) or the macOS Keychain. Calls may block on an unlock prompt: never call them on the
+/// The operating system's store for secrets of the signed-in user: Windows Credential Manager or the Secret Service
+/// (GNOME Keyring, KWallet, KeePassXC). Calls may block on an unlock prompt: never call them on the
 /// UI thread.
 /// </summary>
 public interface ISecretStore

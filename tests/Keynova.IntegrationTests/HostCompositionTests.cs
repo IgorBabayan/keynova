@@ -84,7 +84,7 @@ public sealed class HostCompositionTests
             providers,
             "calculation first, then unit and currency conversions and emoji shortcodes; search shortcuts before Quick Links; the web search stays the first fallback, Ask AI comes after it");
         Assert.IsInstanceOfType<Keynova.Presentation.Services.LauncherController>(host.Services.GetRequiredService<Keynova.Application.Launcher.ICommandPresenter>());
-        Assert.AreEqual(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || (OperatingSystem.IsLinux() && Keynova.Platform.Linux.LinuxSession.Current.IsX11), host.Services.GetRequiredService<Keynova.Platform.Abstractions.IPasteService>().IsSupported);
+        Assert.AreEqual(OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && Keynova.Platform.Linux.LinuxSession.Current.IsX11), host.Services.GetRequiredService<Keynova.Platform.Abstractions.IPasteService>().IsSupported);
         Assert.IsNotNull(host.Services.GetRequiredService<Keynova.Platform.Abstractions.IAlertSoundService>(), "timers and reminders can play the system's sound");
     }
 
@@ -109,12 +109,6 @@ public sealed class HostCompositionTests
         Assert.AreEqual(OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && Keynova.Platform.Linux.LinuxSession.Current.IsX11),
             commands.Single(c => c.Id == "keynova.switch-windows").IsAvailable, "Windows and X11 only, for now");
         Assert.AreEqual(OperatingSystem.IsWindows() || OperatingSystem.IsLinux(), commands.Single(c => c.Id == "keynova.kill-process").IsAvailable, "Windows and Linux, for now");
-
-        if (OperatingSystem.IsMacOS())
-        {
-            Assert.IsTrue(commands.Single(c => c.Id == "keynova.shut-down").IsAvailable, "asks loginwindow through osascript");
-            Assert.IsTrue(commands.Single(c => c.Id == "keynova.clipboard-history").IsAvailable);
-        }
 
         if (OperatingSystem.IsLinux())
         {
@@ -146,7 +140,7 @@ public sealed class HostCompositionTests
 
         StringAssert.StartsWith(
             platform.PlatformName,
-            OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : "Linux");
+            OperatingSystem.IsWindows() ? "Windows" : "Linux");
         if (OperatingSystem.IsLinux())
         {
             Assert.IsInstanceOfType<Keynova.Platform.Linux.LinuxCapabilityService>(platform);
@@ -157,13 +151,6 @@ public sealed class HostCompositionTests
         if (OperatingSystem.IsWindows())
         {
             Assert.IsInstanceOfType<Keynova.Platform.Windows.WindowsSecretStore>(host.Services.GetRequiredService<ISecretStore>());
-        }
-
-        if (OperatingSystem.IsMacOS())
-        {
-            Assert.IsInstanceOfType<Keynova.Platform.MacOS.MacCapabilityService>(platform);
-            Assert.IsInstanceOfType<Keynova.Platform.MacOS.MacApplicationDiscoveryService>(host.Services.GetRequiredService<IApplicationDiscoveryService>());
-            Assert.IsInstanceOfType<Keynova.Platform.MacOS.MacSecretStore>(host.Services.GetRequiredService<ISecretStore>());
         }
     }
 }

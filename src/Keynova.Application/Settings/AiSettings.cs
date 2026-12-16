@@ -9,7 +9,7 @@ public enum AiProvider
 /// <summary>Where Keynova gets the API key from. The key itself is never written to the settings file.</summary>
 public enum ApiKeySource
 {
-    /// <summary>The operating system's credential store (Windows Credential Manager, Secret Service, Keychain).</summary>
+    /// <summary>The operating system's credential store (Windows Credential Manager, Secret Service).</summary>
     CredentialStore,
 
     /// <summary>An environment variable such as <c>OPENAI_API_KEY</c>.</summary>

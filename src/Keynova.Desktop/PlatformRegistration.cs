@@ -1,7 +1,6 @@
 using Keynova.Platform.Abstractions;
 using Keynova.Platform.Abstractions.Fallback;
 using Keynova.Platform.Linux;
-using Keynova.Platform.MacOS;
 using Keynova.Platform.Windows;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -23,11 +22,6 @@ internal static class PlatformRegistration
         if (OperatingSystem.IsLinux())
         {
             return services.AddKeynovaLinuxPlatform();
-        }
-
-        if (OperatingSystem.IsMacOS())
-        {
-            return services.AddKeynovaMacPlatform();
         }
 
         services.AddSingleton<IApplicationDiscoveryService, FallbackDiscoveryService>();

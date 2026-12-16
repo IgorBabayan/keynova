@@ -8,8 +8,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Keynova.Platform.Abstractions;
 
 /// <summary>
-/// Opens URLs and paths through the platform's shell: ShellExecute on Windows, xdg-open on Linux and
-/// open on macOS (what .NET does for <c>UseShellExecute</c>). Targets are passed as a single file name,
+/// Opens URLs and paths through the platform's shell: ShellExecute on Windows and xdg-open on Linux
+/// (what .NET does for <c>UseShellExecute</c>). Targets are passed as a single file name,
 /// never as command text, so nothing typed can be interpreted as a command.
 /// </summary>
 public sealed class ShellService(ILogger<ShellService>? logger = null) : IShellService
@@ -49,12 +49,6 @@ public sealed class ShellService(ILogger<ShellService>? logger = null) : IShellS
         {
             // Windows paths cannot contain quotes, so quoting the path is safe.
             startInfo = new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true };
-        }
-        else if (OperatingSystem.IsMacOS())
-        {
-            startInfo = new ProcessStartInfo("open") { UseShellExecute = false };
-            startInfo.ArgumentList.Add("-R");
-            startInfo.ArgumentList.Add(path);
         }
         else
         {
@@ -175,7 +169,7 @@ public class SystemInfoService : ISystemInfoService
         return gc > 0 ? ((ulong)gc, null) : null;
     }
 
-    protected virtual IEnumerable<(string Name, ulong Free, ulong Total)> GetDrives()
+    private static IEnumerable<(string Name, ulong Free, ulong Total)> GetDrives()
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var drive in DriveInfo.GetDrives())

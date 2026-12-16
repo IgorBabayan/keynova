@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Keynova.Presentation.Services;
 
 /// <summary>
-/// The tray icon (notification area on Windows, StatusNotifier on Linux, menu bar on macOS).
+/// The tray icon (notification area on Windows, StatusNotifier on Linux).
 /// Only items backed by working features are shown.
 /// </summary>
 public sealed class TrayController : IDisposable

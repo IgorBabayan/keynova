@@ -153,15 +153,6 @@ public sealed class UpdateInstallerTests
     }
 
     [TestMethod]
-    public void MacOS_TheAppBundleIsReplaced()
-    {
-        Assert.AreEqual(
-            new UpdateTarget(UpdatePackage.MacDiskImage, "arm64", "/Applications/Keynova.app"),
-            UpdateTarget.Detect(OSPlatform.OSX, Architecture.Arm64, "/Applications/Keynova.app/Contents/MacOS/", _ => null, _ => false));
-        Assert.IsNull(UpdateTarget.Detect(OSPlatform.OSX, Architecture.Arm64, "/Users/igor/keynova/bin/", _ => null, _ => false));
-    }
-
-    [TestMethod]
     public void UnknownProcessorsAndSystems_AreNotUpdated()
     {
         Assert.IsNull(UpdateTarget.Detect(OSPlatform.Windows, Architecture.X86, @"C:\Keynova\", _ => null, _ => true));
@@ -177,8 +168,6 @@ public sealed class UpdateInstallerTests
     [DataRow("linux-arm64", UpdatePackage.Deb, "deb")]
     [DataRow("linux-x64", UpdatePackage.Rpm, "rpm")]
     [DataRow("linux-arm64", UpdatePackage.Rpm, "rpm")]
-    [DataRow("osx-x64", UpdatePackage.MacDiskImage, "dmg")]
-    [DataRow("osx-arm64", UpdatePackage.MacDiskImage, "dmg")]
     public void AssetNames_MatchWhatTheReleaseWorkflowPublishes(string rid, UpdatePackage package, string artifact)
     {
         var release = new Release(Version, rid);
@@ -396,58 +385,6 @@ public sealed class UpdateInstallerTests
         Assert.IsFalse(result.Succeeded);
         StringAssert.Contains(result.Message, expected);
         Assert.IsEmpty(runner.Started, "nothing restarts");
-    }
-
-    [TestMethod]
-    public async Task MacOS_CopiesTheAppFromTheDiskImage_AndSwapsTheBundle()
-    {
-        using var temp = new TempDirectory();
-        var bundle = Path.Combine(temp.Path, "Keynova.app");
-        Directory.CreateDirectory(bundle);
-        await File.WriteAllTextAsync(Path.Combine(bundle, "version"), "old");
-        var (installer, releases, runner) = Create(temp, new UpdateTarget(UpdatePackage.MacDiskImage, "arm64", bundle));
-        releases.Publish("keynova-0.3.7-macos-arm64.dmg", [9]);
-        runner.OnRun = (program, arguments) =>
-        {
-            if (program == "ditto")
-            {
-                Directory.CreateDirectory(arguments[1]);
-                File.WriteAllText(Path.Combine(arguments[1], "version"), "new");
-            }
-
-            return (0, "");
-        };
-
-        var result = await installer.InstallAsync(Version, null, CancellationToken.None);
-
-        Assert.IsTrue(result.Succeeded, result.Message);
-        CollectionAssert.AreEqual(new[] { "hdiutil", "ditto", "hdiutil" }, runner.Ran.Select(r => r.Program).ToArray());
-        Assert.AreEqual("detach", runner.Ran[2].Arguments[0], "the disk image is always ejected");
-        Assert.AreEqual("new", await File.ReadAllTextAsync(Path.Combine(bundle, "version")));
-        Assert.AreEqual("old", await File.ReadAllTextAsync(Path.Combine(bundle + ".previous", "version")), "the running app keeps its files until it quits");
-        CollectionAssert.AreEqual(
-            new[] { "-c", GitHubUpdateInstaller.MacRelaunchScript, "keynova-update", "4242", bundle, bundle + ".previous" },
-            runner.Started.Single().Arguments.ToArray());
-    }
-
-    [TestMethod]
-    public async Task MacOS_AFailedCopy_LeavesTheAppAlone()
-    {
-        using var temp = new TempDirectory();
-        var bundle = Path.Combine(temp.Path, "Keynova.app");
-        Directory.CreateDirectory(bundle);
-        var (installer, releases, runner) = Create(temp, new UpdateTarget(UpdatePackage.MacDiskImage, "x64", bundle));
-        releases.Publish("keynova-0.3.7-macos-x64.dmg", [9]);
-        runner.OnRun = (program, _) => program == "ditto" ? (1, "ditto: No space left on device") : (0, "");
-
-        var result = await installer.InstallAsync(Version, null, CancellationToken.None);
-
-        Assert.IsFalse(result.Succeeded);
-        StringAssert.Contains(result.Message, "No space left on device");
-        Assert.IsTrue(Directory.Exists(bundle));
-        Assert.IsFalse(Directory.Exists(bundle + ".previous"));
-        Assert.AreEqual("detach", runner.Ran[^1].Arguments[0]);
-        Assert.IsEmpty(runner.Started);
     }
 
     [TestMethod]
