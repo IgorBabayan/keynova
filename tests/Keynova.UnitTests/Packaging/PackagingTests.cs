@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Xml.Linq;
 using Keynova.Packaging;
 
 namespace Keynova.UnitTests.Packaging;
@@ -36,8 +35,6 @@ public sealed class PackagingTests
     [DataRow("win-arm64", "keynova-1.2.3-win-arm64-setup.exe", "keynova-1.2.3-win-arm64.zip")]
     [DataRow("linux-x64", "keynova-1.2.3-x86_64.AppImage", "keynova_1.2.3_amd64.deb", "keynova-1.2.3-1.x86_64.rpm")]
     [DataRow("linux-arm64", "keynova-1.2.3-aarch64.AppImage", "keynova_1.2.3_arm64.deb", "keynova-1.2.3-1.aarch64.rpm")]
-    [DataRow("osx-arm64", "keynova-1.2.3-macos-arm64.dmg")]
-    [DataRow("osx-x64", "keynova-1.2.3-macos-x64.dmg")]
     public void Artifacts_AreNamedPerPlatformConvention(string rid, params string[] expected)
     {
         var release = new Release("1.2.3", rid);
@@ -135,7 +132,7 @@ public sealed class PackagingTests
     {
         if (OperatingSystem.IsWindows())
         {
-            Assert.Inconclusive("Linux and macOS packages are built on Linux and macOS (they hold Unix links and modes).");
+            Assert.Inconclusive("Linux packages are built on Linux (they hold Unix links and modes).");
         }
 
         var publish = FakePublish("keynova");
@@ -179,7 +176,7 @@ public sealed class PackagingTests
     {
         if (OperatingSystem.IsWindows())
         {
-            Assert.Inconclusive("Linux and macOS packages are built on Linux and macOS (they hold Unix links and modes).");
+            Assert.Inconclusive("Linux packages are built on Linux (they hold Unix links and modes).");
         }
 
         var output = Path.Combine(_temp, "out");
@@ -227,8 +224,6 @@ public sealed class PackagingTests
             LinuxPackaging.DesktopEntry(),
             LinuxPackaging.DebianControl(linux, "Igor <i@example.org>", 1),
             LinuxPackaging.RpmSpec(linux, "/tmp/root"),
-            MacPackaging.InfoPlist(new Release("1.0.0", "osx-arm64")),
-            MacPackaging.Entitlements(),
             WindowsPackaging.SetupScript(new Release("1.0.0", "win-x64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico"),
         ];
 
@@ -251,79 +246,6 @@ public sealed class PackagingTests
     [DataRow("/tmp/%{x}")]
     public void RpmSpec_RefusesPathsThatNeedShellQuoting(string root) =>
         Assert.ThrowsExactly<ArgumentException>(() => LinuxPackaging.RpmSpec(new Release("1.0.0", "linux-x64"), root));
-
-    [TestMethod]
-    public void MacOS_BuildsTheAppBundle()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Inconclusive("Linux and macOS packages are built on Linux and macOS (they hold Unix links and modes).");
-        }
-
-        var layout = MacPackaging.Prepare(new Release("2.0.1", "osx-arm64"), FakePublish("keynova"), Path.Combine(_temp, "out"), RepositoryRoot);
-
-        Assert.AreEqual("Keynova.app", Path.GetFileName(layout.AppBundle));
-        Assert.IsTrue(File.Exists(Path.Combine(layout.AppBundle, "Contents", "MacOS", "keynova")));
-        Assert.IsTrue(File.Exists(Path.Combine(layout.AppBundle, "Contents", "Resources", "keynova.icns")));
-        Assert.IsTrue(File.Exists(Path.Combine(layout.AppBundle, "Contents", "Resources", "LICENSE")));
-
-        // codesign takes a folder with a dot in its name in Contents/MacOS for a nested bundle and refuses the app.
-        var program = Path.Combine(layout.AppBundle, "Contents", "MacOS");
-        foreach (var folder in Directory.EnumerateDirectories(program, "*", SearchOption.AllDirectories))
-        {
-            Assert.DoesNotContain('.', Path.GetFileName(folder), $"{Path.GetRelativePath(program, folder)} would break signing");
-        }
-
-        Assert.IsFalse(Directory.Exists(Path.Combine(program, "extensions")));
-        var bundled = Path.Combine(layout.AppBundle, "Contents", "Resources", "extensions");
-        Assert.IsTrue(File.Exists(Path.Combine(bundled, "keynova.themes", "extension.json")), "the extensions are data");
-        Assert.AreEqual(bundled, Keynova.Extensions.Hosting.ExtensionDirectories.BundledDirectory(program), "and Keynova finds them there");
-        Assert.AreEqual("/Applications", new FileInfo(Path.Combine(layout.DiskImageRoot, "Applications")).LinkTarget);
-
-        var plist = Plist(File.ReadAllText(Path.Combine(layout.AppBundle, "Contents", "Info.plist")));
-        Assert.AreEqual("keynova", plist["CFBundleExecutable"]);
-        Assert.AreEqual("2.0.1", plist["CFBundleShortVersionString"]);
-        Assert.AreEqual("keynova", plist["CFBundleIconFile"]);
-        Assert.AreEqual(MacPackaging.MinimumSystemVersion, plist["LSMinimumSystemVersion"]);
-        Assert.AreEqual("true", plist["LSUIElement"], "a launcher stays out of the Dock");
-        Assert.IsTrue(plist.ContainsKey("NSAppleEventsUsageDescription"), "the power commands use Apple Events");
-
-        // The login item and the bundle must agree, or macOS treats them as two apps.
-        Assert.AreEqual(Keynova.Platform.MacOS.MacAutoStartService.Label, plist["CFBundleIdentifier"]);
-
-        var entitlements = Plist(File.ReadAllText(layout.Entitlements));
-        Assert.AreEqual("true", entitlements["com.apple.security.cs.allow-jit"]);
-        Assert.AreEqual("true", entitlements["com.apple.security.automation.apple-events"]);
-        Assert.IsFalse(entitlements.ContainsKey("com.apple.security.cs.disable-library-validation"));
-    }
-
-    [TestMethod]
-    public void Plist_EscapesText()
-    {
-        var plist = MacPackaging.InfoPlist(new Release("1.0.0", "osx-x64"));
-
-        // Parses as XML (so the copyright sign and every value made it through intact).
-        Assert.AreEqual("Copyright © Keynova contributors", Plist(plist)["NSHumanReadableCopyright"]);
-    }
-
-    [TestMethod]
-    public void Icns_HoldsThePngAtTwoSizes()
-    {
-        var png = File.ReadAllBytes(Path.Combine(RepositoryRoot, "assets", "keynova.png"));
-
-        var icns = MacPackaging.Icns(png);
-
-        Assert.AreEqual("icns", System.Text.Encoding.ASCII.GetString(icns, 0, 4));
-        Assert.AreEqual(icns.Length, System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(icns.AsSpan(4)));
-        Assert.AreEqual("ic09", System.Text.Encoding.ASCII.GetString(icns, 8, 4));
-        Assert.AreEqual(8 + png.Length, System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(icns.AsSpan(12)));
-        CollectionAssert.AreEqual(png, icns.AsSpan(16, png.Length).ToArray());
-        Assert.AreEqual("ic14", System.Text.Encoding.ASCII.GetString(icns, 16 + png.Length, 4));
-    }
-
-    [TestMethod]
-    public void Icns_RefusesOtherSizes() =>
-        Assert.ThrowsExactly<ArgumentException>(() => MacPackaging.Icns(new byte[40]));
 
     [TestMethod]
     public void Windows_BuildsTheZipAndAPerUserInstaller()
@@ -419,17 +341,5 @@ public sealed class PackagingTests
         }
 
         return publish;
-    }
-
-    private static Dictionary<string, string> Plist(string xml)
-    {
-        var dict = XDocument.Parse(xml).Root!.Element("dict")!.Elements().ToList();
-        var values = new Dictionary<string, string>();
-        for (var i = 0; i < dict.Count; i += 2)
-        {
-            values[dict[i].Value] = dict[i + 1].Name.LocalName is "true" or "false" ? dict[i + 1].Name.LocalName : dict[i + 1].Value;
-        }
-
-        return values;
     }
 }

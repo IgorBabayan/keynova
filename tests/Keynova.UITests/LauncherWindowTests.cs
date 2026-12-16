@@ -161,7 +161,7 @@ public sealed class LauncherWindowTests
     {
         using var ui = new LauncherUi();
         ui.Type("rider");
-        ui.Press(PhysicalKey.K, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        ui.Press(PhysicalKey.K, RawInputModifiers.Control);
         ui.Press(PhysicalKey.ArrowDown);
         LauncherUi.Pump();
 
@@ -193,7 +193,7 @@ public sealed class LauncherWindowTests
     {
         using var ui = new LauncherUi();
         ui.Type("rider");
-        ui.Press(PhysicalKey.K, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        ui.Press(PhysicalKey.K, RawInputModifiers.Control);
         Assert.AreSame(ui.Window.ActionFilterBox, ui.Focused);
 
         ui.Window.Activate();
@@ -302,7 +302,7 @@ public sealed class LauncherWindowTests
         using var ui = new LauncherUi();
         ui.Type("terminal");
 
-        ui.Press(PhysicalKey.Enter, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        ui.Press(PhysicalKey.Enter, RawInputModifiers.Control);
 
         Assert.IsTrue(ui.Launcher.Launches.Single().Elevated);
     });
@@ -312,7 +312,7 @@ public sealed class LauncherWindowTests
     {
         using var ui = new LauncherUi();
         ui.Type("firefox");
-        var mod = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        var mod = RawInputModifiers.Control;
 
         ui.Press(PhysicalKey.D, mod);
         LauncherUi.Pump();
@@ -358,7 +358,7 @@ public sealed class LauncherWindowTests
     {
         using var ui = new LauncherUi();
         ui.Type("rider");
-        var mod = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        var mod = RawInputModifiers.Control;
 
         ui.Press(PhysicalKey.K, mod);
         Assert.IsTrue(ui.Window.ActionPanel.IsVisible);

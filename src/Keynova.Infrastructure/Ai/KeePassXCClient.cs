@@ -156,7 +156,7 @@ public sealed class KeePassXCClient : IKeePassXCClient
         throw NotRunning(null);
     }
 
-    /// <summary>Where KeePassXC 2.7+ (also as a Flatpak), older versions and macOS put the socket, in that order.</summary>
+    /// <summary>Where KeePassXC 2.7+ (also as a Flatpak) and older versions put the socket, in that order.</summary>
     internal static IEnumerable<string> SocketPaths(string? runtimeDirectory, string temporaryDirectory)
     {
         if (!string.IsNullOrEmpty(runtimeDirectory))

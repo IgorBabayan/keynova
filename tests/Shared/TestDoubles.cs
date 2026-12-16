@@ -86,10 +86,6 @@ internal sealed class FakeActivation : IWindowActivationService
 
     public bool IsSupported { get; set; } = true;
 
-    public int FocusReturns { get; private set; }
-
-    public void ReturnFocus() => FocusReturns++;
-
     public List<nint> FocusRequests { get; } = [];
 
     public void FocusLauncher(nint window) => FocusRequests.Add(window);

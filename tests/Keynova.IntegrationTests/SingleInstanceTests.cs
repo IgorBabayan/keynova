@@ -218,7 +218,7 @@ public sealed class SingleInstanceTests
         var endpoint = EndpointIn(temp);
         if (!endpoint.IsSocketPath)
         {
-            // macOS temp paths can exceed the ~104-byte socket path limit; Keynova then uses a pipe name,
+            // A long temp path can exceed the socket path limit; Keynova then uses a pipe name,
             // which .NET still restricts to the current user. Installed paths are well within the limit.
             Assert.Inconclusive($"Socket path too long for this temp directory; fell back to '{endpoint.PipeName}'.");
         }

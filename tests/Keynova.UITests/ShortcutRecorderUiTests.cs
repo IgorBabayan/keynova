@@ -10,7 +10,7 @@ namespace Keynova.UITests;
 [TestClass]
 public sealed class ShortcutRecorderUiTests
 {
-    private static RawInputModifiers Mod => OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+    private static RawInputModifiers Mod => RawInputModifiers.Control;
 
     private static void OpenRecorderFor(LauncherUi ui, string query)
     {

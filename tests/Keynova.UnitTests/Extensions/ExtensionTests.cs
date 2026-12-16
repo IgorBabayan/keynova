@@ -330,26 +330,14 @@ public sealed class ColorSchemeTests
 public sealed class ExtensionDirectoriesTests
 {
     [TestMethod]
-    public void BundledExtensions_AreFoundBesideTheProgramOrInTheAppBundle()
+    public void BundledExtensions_AreBesideTheProgram_InstalledOnesInTheDataFolder()
     {
-        var root = Directory.CreateTempSubdirectory("keynova-bundled-");
-        try
-        {
-            var program = Path.Combine(root.FullName, "Keynova.app", "Contents", "MacOS");
-            Directory.CreateDirectory(program);
-            var beside = Path.Combine(program, "extensions");
-            Assert.AreEqual(beside, ExtensionDirectories.BundledDirectory(program), "nothing shipped: the usual place, empty");
+        var data = Path.Combine(Path.GetTempPath(), "keynova-data");
 
-            var resources = Path.Combine(root.FullName, "Keynova.app", "Contents", "Resources", "extensions");
-            Directory.CreateDirectory(resources);
-            Assert.AreEqual(resources, ExtensionDirectories.BundledDirectory(program), "Keynova.app keeps them in Contents/Resources");
+        var directories = ExtensionDirectories.For(data);
 
-            Directory.CreateDirectory(beside);
-            Assert.AreEqual(beside, ExtensionDirectories.BundledDirectory(program), "Windows and Linux keep them beside the program");
-        }
-        finally
-        {
-            root.Delete(recursive: true);
-        }
+        Assert.AreEqual(Path.Combine(AppContext.BaseDirectory, "extensions"), directories.Bundled);
+        Assert.AreEqual(Path.Combine(data, "extensions"), directories.User);
+        Assert.AreEqual(Path.Combine(data, "extension-data"), directories.Data);
     }
 }

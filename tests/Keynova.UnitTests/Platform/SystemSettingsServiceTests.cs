@@ -1,6 +1,5 @@
 using Keynova.Platform.Abstractions;
 using Keynova.Platform.Linux;
-using Keynova.Platform.MacOS;
 using Keynova.Platform.Windows;
 using Keynova.Tests.Shared;
 
@@ -35,18 +34,6 @@ public sealed class SystemSettingsServiceTests
     }
 
     [TestMethod]
-    public void MacPanes_AreBuiltInSystemPreferencesUrls()
-    {
-        var pages = Load(new MacSystemSettings(new FakeShell()));
-
-        Assert.IsTrue(pages.Count >= 30);
-        Assert.IsTrue(pages.All(p => p.Id.StartsWith("x-apple.systempreferences:com.apple.", StringComparison.Ordinal)));
-        Assert.AreEqual(pages.Count, pages.Select(p => p.Id).Distinct(StringComparer.Ordinal).Count());
-        Assert.IsTrue(pages.All(p => p.Location == "System Settings"));
-        Assert.IsTrue(pages.Any(p => p.Title == "Displays"));
-    }
-
-    [TestMethod]
     public async Task OpeningAPage_OpensItsUriThroughTheShell()
     {
         var shell = new FakeShell();
@@ -66,9 +53,9 @@ public sealed class SystemSettingsServiceTests
     public async Task PagesKeynovaDidNotList_AreNotOpened()
     {
         var shell = new FakeShell();
-        var service = new MacSystemSettings(shell);
+        var service = new WindowsSystemSettings(shell);
 
-        var result = await service.OpenAsync(new SystemSettingsPage("x-apple.systempreferences:evil", "Evil", "System Settings", []), CancellationToken.None);
+        var result = await service.OpenAsync(new SystemSettingsPage("ms-settings:evil", "Evil", "Settings", []), CancellationToken.None);
 
         Assert.AreEqual(LaunchStatus.Failed, result.Status);
         Assert.AreEqual(0, shell.OpenedUrls.Count);

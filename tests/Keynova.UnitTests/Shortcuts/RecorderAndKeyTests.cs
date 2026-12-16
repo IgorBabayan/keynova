@@ -213,7 +213,7 @@ public sealed class ShortcutRecorderTests
 
         var row = f.ViewModel.Results[0];
         Assert.IsTrue(row.AccessoryIsShortcut);
-        Assert.AreEqual(OperatingSystem.IsMacOS() ? "⌃ ⌥ R" : "Ctrl Alt R", row.Accessory);
+        Assert.AreEqual("Ctrl Alt R", row.Accessory);
     }
 
     [TestMethod]

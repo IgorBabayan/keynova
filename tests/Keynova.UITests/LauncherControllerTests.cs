@@ -8,7 +8,7 @@ namespace Keynova.UITests;
 public sealed class LauncherControllerTests
 {
     [TestMethod]
-    public void HidingTheLauncher_HandsFocusBack() => HeadlessSetup.Run(() =>
+    public void HidingTheLauncher_HidesItsWindow() => HeadlessSetup.Run(() =>
     {
         using var ui = new LauncherUi();
         using var controller = new LauncherController(
@@ -20,11 +20,10 @@ public sealed class LauncherControllerTests
         controller.Hide();
         LauncherUi.Pump();
         Assert.IsFalse(controller.Window!.IsVisible);
-        Assert.AreEqual(1, ui.Activation.FocusReturns, "on macOS this hides Keynova so the previous app is active again");
 
         controller.Hide();
         LauncherUi.Pump();
-        Assert.AreEqual(1, ui.Activation.FocusReturns, "only when a visible launcher was hidden");
+        Assert.IsFalse(controller.Window.IsVisible, "hiding it again changes nothing");
         controller.Window.Close();
     });
 

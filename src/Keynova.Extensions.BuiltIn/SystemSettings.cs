@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Keynova.Extensions.BuiltIn;
 
 /// <summary>
-/// The pages of the system settings app as launcher rows, loaded once on first use. Built-in tables (Windows, macOS)
+/// The pages of the system settings app as launcher rows, loaded once on first use. Built-in tables (Windows)
 /// are ready at once; discovered panels (Linux) arrive from the thread pool and <see cref="Loaded"/> is raised.
 /// </summary>
 public sealed class SystemSettingsLibrary

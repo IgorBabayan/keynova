@@ -2,7 +2,7 @@
   <img src="assets/keynova.png" alt="Keynova logo" width="112" />
   <h1>Keynova</h1>
   <p><strong>Your keyboard. Your workflow. One launcher.</strong></p>
-  <p>A free, open-source Raycast alternative for Windows, Linux, and macOS.<br />A modern application launcher, command palette, and productivity tool built with C# and Avalonia UI.</p>
+  <p>A free, open-source Raycast alternative for Windows and Linux.<br />A modern application launcher, command palette, and productivity tool built with C# and Avalonia UI.</p>
   <p>
     <a href="https://igorbabayan.github.io/keynova/"><img alt="Official website" src="https://img.shields.io/badge/Website-Keynova-5EA2F7?logo=github" /></a>
     <a href="https://github.com/IgorBabayan/keynova/releases/latest"><img alt="GitHub releases" src="https://img.shields.io/github/v/release/IgorBabayan/keynova?color=5EA2F7&label=Release" /></a>
@@ -10,7 +10,7 @@
     <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white" />
     <img alt="Avalonia UI 12" src="https://img.shields.io/badge/Avalonia_UI-12-8B5CF6" />
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-green.svg" /></a>
-    <img alt="Windows, Linux, macOS" src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-5865F2" />
+    <img alt="Windows, Linux" src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-5865F2" />
   </p>
   <p><a href="https://igorbabayan.github.io/keynova/">Official Website</a> · <a href="https://github.com/IgorBabayan/keynova/releases/latest">Download</a> · <a href="https://github.com/IgorBabayan/game-dock/releases/latest">Download via GameDock</a> · <a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#build-from-source">Build from source</a> · <a href="https://github.com/IgorBabayan/keynova/issues">Report an issue</a></p>
   <img src="docs/screenshots/launcher.png" alt="Keynova application launcher with favorites and search results" width="760" />
@@ -74,7 +74,7 @@ Designed as an open-source, cross-platform Raycast alternative, Keynova combines
 ### Desktop integration
 
 - Launch automatically at login and optionally start hidden.
-- Show a system tray or menu bar icon where supported.
+- Show a system tray icon where supported.
 - Hide the launcher after executing an action or losing focus.
 - Configure whether the launcher clears its search when reopened.
 - Keep application usage ranking local to the computer.
@@ -128,7 +128,6 @@ Self-contained release packages are available for the following platforms:
 | --- | --- | --- |
 | Windows | x64, ARM64 | `.exe` installer, portable `.zip` |
 | Linux | x64, ARM64 | `.AppImage`, `.deb`, `.rpm` |
-| macOS | Intel, Apple Silicon | `.dmg` |
 
 Packaged releases include the .NET runtime; a separate SDK is only required to build from source. Check the release notes for platform-specific requirements and the `SHA256SUMS.txt` file for package checksums. `SHA256SUMS.txt.sig` is its signature, which Keynova checks before it installs an update.
 
@@ -151,10 +150,6 @@ chmod +x ./keynova-0.1.0-x86_64.AppImage
 
 This example uses the v0.1.0 x64 package. Substitute the actual downloaded filename for your version and architecture. AppImage may require FUSE support on your distribution. Debian/Ubuntu and RPM-based distributions can use their corresponding native package format.
 
-### macOS
-
-Open the downloaded DMG and drag Keynova into Applications. macOS may require approval on first launch if the package is not notarized. Review the release notes and only approve a build you trust.
-
 ## Platform compatibility
 
 Keynova uses platform-specific services rather than assuming every desktop environment offers the same capabilities.
@@ -162,7 +157,6 @@ Keynova uses platform-specific services rather than assuming every desktop envir
 - **Windows:** native application discovery, global hotkeys, window activation, and supported elevated launches.
 - **Linux (X11):** desktop-entry discovery, global shortcuts, clipboard history, and limited window activation.
 - **Linux (Wayland):** application discovery and launching are supported by the platform layer, but native global shortcut registration, clipboard monitoring, automatic paste, and activation of existing windows are not currently implemented for Wayland.
-- **macOS:** native application bundle discovery and platform-specific shortcut and desktop integrations. Elevated GUI launches are not supported by the macOS platform layer.
 
 Check **Settings → Advanced** for capabilities available in your current desktop session.
 
@@ -179,7 +173,7 @@ For a compositor such as Hyprland, use your compositor's native keybinding confi
 ## Quick start
 
 1. Start Keynova.
-2. Press `Alt + Space` (Option + Space on macOS) where native global shortcuts are available, or use your compositor shortcut on Wayland.
+2. Press `Alt + Space` where native global shortcuts are available, or use your compositor shortcut on Wayland.
 3. Type an application name, command, URL, or calculation.
 4. Select a result and press `Enter` to execute its primary action.
 5. Open Settings to customize the launcher, shortcuts, themes, and extensions.

@@ -16,11 +16,10 @@ public enum UpdatePackage
     AppImage,
     Deb,
     Rpm,
-    MacDiskImage,
 }
 
 /// <summary>How this copy was installed: the package that updates it, the CPU it runs on and what gets replaced.</summary>
-/// <param name="InstallPath">The install folder (Windows), the .AppImage file, /opt/keynova or the Keynova.app bundle.</param>
+/// <param name="InstallPath">The install folder (Windows), the .AppImage file, or /opt/keynova.</param>
 public sealed record UpdateTarget(UpdatePackage Package, string Architecture, string InstallPath)
 {
     public const string LinuxInstallDirectory = "/opt/keynova";
@@ -36,8 +35,7 @@ public sealed record UpdateTarget(UpdatePackage Package, string Architecture, st
             UpdatePackage.WindowsSetup => $"keynova-{version}-win-{Architecture}-setup.exe",
             UpdatePackage.AppImage => $"keynova-{version}-{rpmArchitecture}.AppImage",
             UpdatePackage.Deb => $"keynova_{version}_{(Architecture == "x64" ? "amd64" : "arm64")}.deb",
-            UpdatePackage.Rpm => $"keynova-{version}-1.{rpmArchitecture}.rpm",
-            _ => $"keynova-{version}-macos-{Architecture}.dmg",
+            _ => $"keynova-{version}-1.{rpmArchitecture}.rpm",
         };
     }
 
@@ -46,7 +44,6 @@ public sealed record UpdateTarget(UpdatePackage Package, string Architecture, st
     {
         var os = OperatingSystem.IsWindows() ? OSPlatform.Windows
             : OperatingSystem.IsLinux() ? OSPlatform.Linux
-            : OperatingSystem.IsMacOS() ? OSPlatform.OSX
             : OSPlatform.Create("other");
         return Detect(os, RuntimeInformation.ProcessArchitecture, AppContext.BaseDirectory, Environment.GetEnvironmentVariable, File.Exists);
     }
@@ -89,27 +86,14 @@ public sealed record UpdateTarget(UpdatePackage Package, string Architecture, st
                 : null;
         }
 
-        if (os == OSPlatform.OSX)
-        {
-            const string executableFolder = "/Contents/MacOS";
-            if (directory.EndsWith(executableFolder, StringComparison.Ordinal))
-            {
-                var bundle = directory[..^executableFolder.Length];
-                if (bundle.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
-                {
-                    return new UpdateTarget(UpdatePackage.MacDiskImage, architecture, bundle);
-                }
-            }
-        }
-
         return null;
     }
 }
 
 /// <summary>
 /// Downloads the release file for this install from GitHub, checks it against the release's signed SHA256SUMS.txt and
-/// starts installing it: the silent setup on Windows, the replaced AppImage, the package through pkexec on Linux, or the app
-/// copied from the disk image on macOS. Keynova restarts on the new version after it quits.
+/// starts installing it: the silent setup on Windows, the replaced AppImage or the package through pkexec on Linux.
+/// Keynova restarts on the new version after it quits.
 /// </summary>
 public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
 {
@@ -120,12 +104,8 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
     /// <summary>Waits for Keynova ($1) to exit, then starts the new version ($2).</summary>
     public const string RelaunchScript = "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$2\"";
 
-    /// <summary>Waits for Keynova ($1) to exit, removes the previous bundle ($3) and opens the new one ($2).</summary>
-    public const string MacRelaunchScript = "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; rm -rf \"$3\"; exec open \"$2\"";
-
     private const int BufferSize = 128 * 1024;
     private static readonly TimeSpan PackageTimeout = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan ToolTimeout = TimeSpan.FromMinutes(2);
 
     private readonly HttpMessageHandler? _handler;
     private readonly IProcessRunner _runner;
@@ -349,8 +329,7 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
                     Relaunch(target.InstallPath);
                     return new UpdateInstallResult(true, started);
 
-                case UpdatePackage.Deb:
-                case UpdatePackage.Rpm:
+                default:
                     string[] command = target.Package == UpdatePackage.Deb
                         ? ["apt-get", "install", "-y", "--allow-downgrades", file]
                         : ["rpm", "-U", "--replacepkgs", file];
@@ -366,9 +345,6 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
                     // A Linux path: joined with '/' whatever the OS the code runs on (Path.Combine uses '\\' on Windows).
                     Relaunch(target.InstallPath.TrimEnd('/') + "/keynova");
                     return new UpdateInstallResult(true, started);
-
-                default:
-                    return InstallFromDiskImage(target.InstallPath, file, started);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
@@ -389,42 +365,6 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
 
         File.Move(staged, appImage, overwrite: true);
         TryDelete(downloaded);
-    }
-
-    private UpdateInstallResult InstallFromDiskImage(string bundle, string diskImage, string started)
-    {
-        var mount = Path.Combine(_downloads, "mount");
-        var fresh = bundle + ".update";
-        var previous = bundle + ".previous";
-        Directory.CreateDirectory(mount);
-        var (attached, attachOutput) = _runner.Run("hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, diskImage], ToolTimeout);
-        if (attached != 0)
-        {
-            return new UpdateInstallResult(false, $"Couldn't open the disk image: {LastLine(attachOutput)}");
-        }
-
-        try
-        {
-            DeleteDirectory(fresh);
-            var (copied, copyOutput) = _runner.Run("ditto", [Path.Combine(mount, "Keynova.app"), fresh], ToolTimeout);
-            if (copied != 0 || !Directory.Exists(fresh))
-            {
-                DeleteDirectory(fresh);
-                return new UpdateInstallResult(false, $"Couldn't copy the new version: {LastLine(copyOutput)}");
-            }
-        }
-        finally
-        {
-            _runner.Run("hdiutil", ["detach", mount, "-quiet"], ToolTimeout);
-        }
-
-        // The running app keeps its files open; it is moved aside, not deleted, and removed after it quits.
-        DeleteDirectory(previous);
-        Directory.Move(bundle, previous);
-        Directory.Move(fresh, bundle);
-        TryDelete(diskImage);
-        _runner.Start("/bin/sh", ["-c", MacRelaunchScript, "keynova-update", _processId.ToString(System.Globalization.CultureInfo.InvariantCulture), bundle, previous], null);
-        return new UpdateInstallResult(true, started);
     }
 
     /// <summary>Starts the new version once this process has exited (a second instance would hand over to this one).</summary>
@@ -458,14 +398,6 @@ public sealed class GitHubUpdateInstaller : IUpdateInstaller, IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Debug.WriteLine($"Couldn't delete {file}: {ex.Message}");
-        }
-    }
-
-    private static void DeleteDirectory(string directory)
-    {
-        if (Directory.Exists(directory))
-        {
-            Directory.Delete(directory, recursive: true);
         }
     }
 

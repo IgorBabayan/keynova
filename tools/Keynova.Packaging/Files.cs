@@ -37,7 +37,7 @@ internal static class Files
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
-        // Unix line endings and no BOM: these files are read by dpkg, rpm, shells and plist parsers.
+        // Unix line endings and no BOM: these files are read by dpkg, rpm and shells.
         File.WriteAllText(path, content.ReplaceLineEndings("\n"), new System.Text.UTF8Encoding(false));
         MarkExecutable(path, executable);
     }

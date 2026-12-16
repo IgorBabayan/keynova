@@ -55,7 +55,7 @@ public sealed partial class ReleaseWorkflowTests
 
         StringAssert.Contains(jobs["test"], "uses: ./.github/workflows/ci.yml");
         var packaging = jobs.Where(j => j.Key.StartsWith("package-", StringComparison.Ordinal)).ToList();
-        Assert.AreEqual(3, packaging.Count);
+        Assert.AreEqual(2, packaging.Count);
         foreach (var (name, body) in packaging)
         {
             StringAssert.Contains(body, "needs: [check, test]", name);
@@ -67,7 +67,7 @@ public sealed partial class ReleaseWorkflowTests
     {
         var jobs = Jobs(Read("release.yml"));
 
-        StringAssert.Contains(jobs["publish"], "needs: [check, package-windows, package-linux, package-macos]");
+        StringAssert.Contains(jobs["publish"], "needs: [check, package-windows, package-linux]");
         StringAssert.Contains(jobs["publish"], "--target \"$MERGE_SHA\"", "the tag is the merged commit");
         StringAssert.Contains(jobs["publish"], "is already released", "a version is released once");
     }
@@ -91,7 +91,7 @@ public sealed partial class ReleaseWorkflowTests
         var release = Read("release.yml");
         var publishes = PublishCommand().Matches(release);
 
-        Assert.AreEqual(3, publishes.Count);
+        Assert.AreEqual(2, publishes.Count);
         foreach (Match publish in publishes)
         {
             Assert.IsTrue(publish.Value.Contains("-p:Version=$env:VERSION", StringComparison.Ordinal) || publish.Value.Contains("-p:Version=\"$VERSION\"", StringComparison.Ordinal), publish.Value);
@@ -102,23 +102,13 @@ public sealed partial class ReleaseWorkflowTests
     private static partial Regex PublishCommand();
 
     [TestMethod]
-    public void BothMacBuilds_ShareOneRunner()
-    {
-        // macOS runners are the scarcest on GitHub: a job that waits too long for one fails without starting.
-        var mac = Jobs(Read("release.yml"))["package-macos"];
-
-        Assert.IsFalse(mac.Contains("matrix", StringComparison.Ordinal));
-        StringAssert.Contains(mac, "for RID in osx-arm64 osx-x64; do");
-        StringAssert.Contains(mac, "codesign --verify --deep --strict", "each app is verified");
-    }
-
-    [TestMethod]
     public void TheTestWorkflowCanBeCalled()
     {
         var ci = Read("ci.yml");
 
         StringAssert.Contains(ci, "\n  workflow_call:\n    inputs:\n      ref:\n");
         StringAssert.Contains(ci, "ref: ${{ inputs.ref }}", "it tests the commit it is given");
+        StringAssert.Contains(ci, "os: [windows-latest, ubuntu-latest]", "on every system a package is built for");
         StringAssert.Contains(ci, "branches-ignore: [release]", "release pull requests are tested once, by the release workflow");
         Assert.IsFalse(Jobs(ci).Keys.Any(k => k.StartsWith("publish", StringComparison.Ordinal)), "packaging belongs to the release workflow");
     }

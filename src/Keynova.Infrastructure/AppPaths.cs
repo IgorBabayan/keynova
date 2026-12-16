@@ -15,13 +15,13 @@ public sealed class AppPaths : Keynova.Application.Launcher.IAppDirectories
         RuntimeDirectory = runtimeDirectory ?? dataDirectory;
     }
 
-    /// <summary>Windows: %APPDATA%\Keynova · Linux: $XDG_CONFIG_HOME/keynova · macOS: ~/Library/Application Support/Keynova.</summary>
+    /// <summary>Windows: %APPDATA%\Keynova · Linux: $XDG_CONFIG_HOME/keynova.</summary>
     public string ConfigDirectory { get; }
 
-    /// <summary>Windows: %LOCALAPPDATA%\Keynova · Linux: $XDG_DATA_HOME/keynova · macOS: ~/Library/Application Support/Keynova.</summary>
+    /// <summary>Windows: %LOCALAPPDATA%\Keynova · Linux: $XDG_DATA_HOME/keynova.</summary>
     public string DataDirectory { get; }
 
-    /// <summary>Windows: %LOCALAPPDATA%\Keynova\logs · Linux: $XDG_STATE_HOME/keynova/logs · macOS: ~/Library/Logs/Keynova.</summary>
+    /// <summary>Windows: %LOCALAPPDATA%\Keynova\logs · Linux: $XDG_STATE_HOME/keynova/logs.</summary>
     public string LogDirectory { get; }
 
     /// <summary>Private per-user directory for the instance socket. Linux: $XDG_RUNTIME_DIR/keynova when available.</summary>
@@ -45,12 +45,6 @@ public sealed class AppPaths : Keynova.Application.Launcher.IAppDirectories
             var roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             return new AppPaths(Path.Combine(roaming, "Keynova"), Path.Combine(local, "Keynova"), Path.Combine(local, "Keynova", "logs"));
-        }
-
-        if (OperatingSystem.IsMacOS())
-        {
-            var support = Path.Combine(home, "Library", "Application Support", "Keynova");
-            return new AppPaths(support, support, Path.Combine(home, "Library", "Logs", "Keynova"));
         }
 
         string Xdg(string variable, string fallback) =>

@@ -75,13 +75,10 @@ public sealed class ActionService(
 {
     public static Shortcut PrimaryShortcut { get; } = new(ShortcutModifiers.None, "Enter");
 
-    private static readonly ShortcutModifiers ModKey =
-        Shortcut.CurrentPlatform == KeyLabelPlatform.MacOS ? ShortcutModifiers.Meta : ShortcutModifiers.Control;
+    public static Shortcut SecondaryShortcut { get; } = new(ShortcutModifiers.Control, "Enter");
 
-    public static Shortcut SecondaryShortcut { get; } = new(ModKey, "Enter");
-
-    /// <summary>Ctrl/Cmd + D adds the selected result to favorites or removes it.</summary>
-    public static Shortcut FavoriteShortcut { get; } = new(ModKey, "D");
+    /// <summary>Ctrl + D adds the selected result to favorites or removes it.</summary>
+    public static Shortcut FavoriteShortcut { get; } = new(ShortcutModifiers.Control, "D");
 
     public IReadOnlyList<ResultAction> GetActions(SearchItem item)
     {

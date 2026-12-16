@@ -153,7 +153,7 @@ public sealed partial class FormFieldViewModel : ObservableObject
     partial void OnSelectedOptionChanged(FormOption? value) => Value = value?.Value ?? string.Empty;
 }
 
-/// <summary>A command's form in the launcher. Enter (or Ctrl/Cmd + Enter in a multi-line field) submits.</summary>
+/// <summary>A command's form in the launcher. Enter (or Ctrl + Enter in a multi-line field) submits.</summary>
 public sealed partial class FormViewModel : ObservableObject
 {
     [ObservableProperty]

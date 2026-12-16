@@ -13,7 +13,6 @@
     <ProjectReference Include="..\..\src\Keynova.Infrastructure\Keynova.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Keynova.Platform.Windows\Keynova.Platform.Windows.csproj" />
     <ProjectReference Include="..\..\src\Keynova.Platform.Linux\Keynova.Platform.Linux.csproj" />
-    <ProjectReference Include="..\..\src\Keynova.Platform.MacOS\Keynova.Platform.MacOS.csproj" />
     <ProjectReference Include="..\..\tools\Keynova.Benchmarks\Keynova.Benchmarks.csproj" />
   </ItemGroup>
   <ItemGroup>

@@ -8,10 +8,9 @@ public sealed class ShortcutTests
     [TestMethod]
     [DataRow("Alt+Space", ShortcutModifiers.Alt, "Space")]
     [DataRow("alt + space", ShortcutModifiers.Alt, "Space")]
-    [DataRow("Option+Space", ShortcutModifiers.Alt, "Space")]
     [DataRow("Ctrl+Alt+R", ShortcutModifiers.Control | ShortcutModifiers.Alt, "R")]
     [DataRow("control+shift+f5", ShortcutModifiers.Control | ShortcutModifiers.Shift, "F5")]
-    [DataRow("Cmd+,", ShortcutModifiers.Meta, "Comma")]
+    [DataRow("Meta+,", ShortcutModifiers.Meta, "Comma")]
     [DataRow("Win+Esc", ShortcutModifiers.Meta, "Escape")]
     [DataRow("Super+Return", ShortcutModifiers.Meta, "Enter")]
     [DataRow("Ctrl++", ShortcutModifiers.Control, "Plus")]
@@ -36,6 +35,8 @@ public sealed class ShortcutTests
     [DataRow("Ctrl+Banana")]
     [DataRow("+A")]
     [DataRow("F25")]
+    [DataRow("Option+Space")]
+    [DataRow("Cmd+Space")]
     public void TryParse_RejectsInvalidInput(string text)
     {
         Assert.IsFalse(Shortcut.TryParse(text, out _));
@@ -44,7 +45,7 @@ public sealed class ShortcutTests
     [TestMethod]
     public void EquivalentSpellings_AreEqual_SoDuplicatesCanBeDetected()
     {
-        var shortcuts = new[] { "Ctrl+Alt+R", "alt+ctrl+r", "Control + Option + R" }.Select(Shortcut.Parse).ToList();
+        var shortcuts = new[] { "Ctrl+Alt+R", "alt+ctrl+r", "Control + Alt + R" }.Select(Shortcut.Parse).ToList();
 
         Assert.HasCount(1, shortcuts.Distinct());
     }
@@ -65,7 +66,6 @@ public sealed class ShortcutTests
 
         Assert.AreEqual("Ctrl + Alt + Win + Space", shortcut.ToDisplayString(KeyLabelPlatform.Windows));
         Assert.AreEqual("Ctrl + Alt + Super + Space", shortcut.ToDisplayString(KeyLabelPlatform.Linux));
-        Assert.AreEqual("⌃ ⌥ ⌘ Space", shortcut.ToDisplayString(KeyLabelPlatform.MacOS));
     }
 
     [TestMethod]
@@ -73,7 +73,7 @@ public sealed class ShortcutTests
     {
         CollectionAssert.AreEqual(new[] { "Ctrl", "," }, Shortcut.Parse("Ctrl+,").ToDisplayParts(KeyLabelPlatform.Windows).ToArray());
         CollectionAssert.AreEqual(new[] { "↑" }, Shortcut.Parse("Up").ToDisplayParts(KeyLabelPlatform.Windows).ToArray());
-        CollectionAssert.AreEqual(new[] { "⌘", "↩" }, Shortcut.Parse("Cmd+Enter").ToDisplayParts(KeyLabelPlatform.MacOS).ToArray());
+        CollectionAssert.AreEqual(new[] { "Super", "Enter" }, Shortcut.Parse("Meta+Enter").ToDisplayParts(KeyLabelPlatform.Linux).ToArray());
     }
 
     [TestMethod]

@@ -13,26 +13,9 @@ namespace Keynova.Extensions.Hosting;
 public sealed record ExtensionDirectories(string Bundled, string User, string Data)
 {
     public static ExtensionDirectories For(string dataDirectory) => new(
-        BundledDirectory(AppContext.BaseDirectory),
+        Path.Combine(AppContext.BaseDirectory, "extensions"),
         Path.Combine(dataDirectory, "extensions"),
         Path.Combine(dataDirectory, "extension-data"));
-
-    /// <summary>
-    /// The extensions shipped with Keynova: beside the program, or in Keynova.app's Contents/Resources (the program
-    /// runs from Contents/MacOS, which holds only code: codesign takes a folder there with a dot in its name, such
-    /// as keynova.themes, for a nested bundle and refuses to sign the app).
-    /// </summary>
-    public static string BundledDirectory(string programDirectory)
-    {
-        var beside = Path.Combine(programDirectory, "extensions");
-        if (Directory.Exists(beside))
-        {
-            return beside;
-        }
-
-        var resources = Path.GetFullPath(Path.Combine(programDirectory, "..", "Resources", "extensions"));
-        return Directory.Exists(resources) ? resources : beside;
-    }
 }
 
 public sealed record InstalledExtension(string Directory, bool IsBundled, ExtensionManifest? Manifest, string? Error, ExtensionState State)

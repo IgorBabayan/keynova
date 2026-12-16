@@ -83,7 +83,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         Rows = [];
         SelectedIndex = -1;
         PrimaryActionTitle = string.Empty;
-        ActionShortcutParts = KeyCaps.From(new Shortcut(ModKey, "K").ToDisplayParts(Shortcut.CurrentPlatform));
+        ActionShortcutParts = KeyCaps.From(new Shortcut(ShortcutModifiers.Control, "K").ToDisplayParts(Shortcut.CurrentPlatform));
         PrimaryShortcutParts = KeyCaps.From(ActionService.PrimaryShortcut.ToDisplayParts(Shortcut.CurrentPlatform));
         _catalog.IndexChanged += OnIndexChanged;
         if (_inline is not null)
@@ -105,7 +105,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     /// <summary>Raised when the launcher should hide (after an action, Escape, focus loss).</summary>
     public event EventHandler? HideRequested;
 
-    /// <summary>Raised when the user asks for the settings window (gear button, Ctrl/Cmd + comma).</summary>
+    /// <summary>Raised when the user asks for the settings window (gear button, Ctrl + comma).</summary>
     public event EventHandler? SettingsRequested;
 
     /// <summary>Raised when the launcher must become visible again, e.g. to show a launch error.</summary>
@@ -116,10 +116,6 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     /// <summary>Raised after <see cref="SelectedRow"/> changes so the view can scroll it into view.</summary>
     public event EventHandler? SelectionChanged;
-
-    /// <summary>The platform's primary shortcut modifier: Command on macOS, Control elsewhere.</summary>
-    public static ShortcutModifiers ModKey =>
-        Shortcut.CurrentPlatform == KeyLabelPlatform.MacOS ? ShortcutModifiers.Meta : ShortcutModifiers.Control;
 
     public ActionPanelViewModel ActionPanel { get; } = new();
 
@@ -580,7 +576,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Enter runs the primary action; Ctrl/Cmd + Enter the secondary one.</summary>
+    /// <summary>Enter runs the primary action; Ctrl + Enter the secondary one.</summary>
     public Task ExecuteSelectedAsync(bool secondary = false)
     {
         if (Detail.IsOpen)
@@ -599,7 +595,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         return action is null ? Task.CompletedTask : ExecuteAsync(action);
     }
 
-    /// <summary>Ctrl/Cmd + D adds the selected result to favorites, or removes it when it already is one.</summary>
+    /// <summary>Ctrl + D adds the selected result to favorites, or removes it when it already is one.</summary>
     public Task ToggleFavoriteSelectedAsync()
     {
         if (Detail.IsOpen || Form.IsOpen || SelectedRow is not { } row)

@@ -180,7 +180,7 @@ public sealed record GeneralSettings
 {
     public bool StartHidden { get; set; }
 
-    /// <summary>Tray icon (Windows, Linux StatusNotifier) or menu bar item (macOS).</summary>
+    /// <summary>Tray icon (Windows, Linux StatusNotifier).</summary>
     public bool ShowTrayIcon { get; set; } = true;
 
     public bool HideOnFocusLoss { get; set; } = true;
@@ -278,10 +278,10 @@ public sealed record AppearanceSettings
 
 public sealed record ShortcutSettings
 {
-    /// <summary>Win+Space on Windows, Super+Space on Linux, Command+Space on macOS.</summary>
+    /// <summary>Win+Space on Windows, Super+Space on Linux.</summary>
     public const string DefaultLauncherShortcut = "Meta+Space";
 
-    /// <summary>Opens and hides the launcher. Meta is Win on Windows, Super on Linux and Command on macOS.</summary>
+    /// <summary>Opens and hides the launcher. Meta is Win on Windows and Super on Linux.</summary>
     public string LauncherShortcut { get; set; } = DefaultLauncherShortcut;
 
     public bool LauncherShortcutEnabled { get; set; } = true;

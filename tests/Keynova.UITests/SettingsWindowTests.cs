@@ -322,7 +322,7 @@ public sealed class LauncherSettingsEntryTests
         ui.ViewModel.SettingsRequested += (_, _) => requests++;
 
         ui.Window.SettingsButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        ui.Press(PhysicalKey.Comma, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        ui.Press(PhysicalKey.Comma, RawInputModifiers.Control);
 
         Assert.AreEqual(2, requests);
         Assert.AreEqual(2, ui.HideRequests, "the launcher steps aside for the settings window");
