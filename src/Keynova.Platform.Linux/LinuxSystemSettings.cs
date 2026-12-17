@@ -10,15 +10,17 @@ namespace Keynova.Platform.Linux;
 /// The panels of the desktop's settings app, read from the hidden .desktop files they install:
 /// gnome-*-panel.desktop (GNOME Settings), budgie-*-panel.desktop (Budgie Control Center) and kcm_*.desktop
 /// (KDE System Settings). Only panels shown in the current desktop (OnlyShowIn/NotShowIn) whose program is installed
-/// are offered, so their names, keywords and translations are the desktop's own.
+/// are offered, so their names, keywords and translations are the desktop's own. The settings on a panel
+/// (<see cref="LinuxPanelSettings"/>) follow the panels, each opening the panel it is on.
 /// </summary>
 public sealed class LinuxSystemSettings : ISystemSettingsService
 {
-    private static readonly (string Pattern, string Location)[] Panels =
+    /// <summary>The panel's name in the tables of settings is its file name between Prefix and Suffix.</summary>
+    private static readonly (string Prefix, string Suffix, string Location, bool Kde)[] Panels =
     [
-        ("gnome-*-panel.desktop", "Settings"),
-        ("budgie-*-panel.desktop", "Budgie Control Center"),
-        ("kcm_*.desktop", "System Settings"),
+        ("gnome-", "-panel.desktop", "Settings", false),
+        ("budgie-", "-panel.desktop", "Budgie Control Center", false),
+        ("kcm_", ".desktop", "System Settings", true),
     ];
 
     private readonly IProcessRunner _runner;
@@ -87,16 +89,17 @@ public sealed class LinuxSystemSettings : ISystemSettingsService
         var locale = _locale ?? DesktopEntry.UserLocale();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var pages = new List<SystemSettingsPage>();
+        var settings = new List<SystemSettingsPage>();
         var commands = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         foreach (var directory in directories)
         {
-            foreach (var (pattern, location) in Panels)
+            foreach (var (prefix, suffix, location, kde) in Panels)
             {
                 string[] files;
                 try
                 {
                     // Panels sit at the top of applications/; sorted so the order is the same on every run.
-                    files = Directory.Exists(directory) ? Directory.GetFiles(directory, pattern, SearchOption.TopDirectoryOnly) : [];
+                    files = Directory.Exists(directory) ? Directory.GetFiles(directory, prefix + "*" + suffix, SearchOption.TopDirectoryOnly) : [];
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -117,10 +120,27 @@ public sealed class LinuxSystemSettings : ISystemSettingsService
 
                     pages.Add(page.Page);
                     commands[id] = page.Command;
+
+                    // The settings on the panel: found by their own names, opened with the panel's command.
+                    if (id.Length <= prefix.Length + suffix.Length
+                        || !(kde ? LinuxPanelSettings.Kde : LinuxPanelSettings.Gnome).TryGetValue(id[prefix.Length..^suffix.Length], out var rows))
+                    {
+                        continue;
+                    }
+
+                    var where = location + " › " + page.Page.Title;
+                    foreach (var row in rows)
+                    {
+                        var settingId = id + "#" + row.Name;
+                        settings.Add(new SystemSettingsPage(settingId, row.Title, where, row.Keywords.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+                        commands[settingId] = page.Command;
+                    }
                 }
             }
         }
 
+        // Panels first, so browsing shows the settings app's own list before what is on each panel.
+        pages.AddRange(settings);
         _commands = commands;
         return pages;
     }
