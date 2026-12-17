@@ -1,6 +1,9 @@
 namespace Keynova.Platform.Abstractions;
 
-/// <summary>A page of the operating system's settings app (Display, Wi‑Fi, Bluetooth…).</summary>
+/// <summary>
+/// A page of the operating system's settings app (Display, Wi‑Fi, Bluetooth…), or one setting on a page
+/// ("Use the Print screen key to open screen capture"), which opens the page it is on.
+/// </summary>
 /// <param name="Id">Stable across runs: favorites, aliases and usage are stored under it.</param>
 /// <param name="Location">Where the page lives, shown under its title ("Settings › System").</param>
 /// <param name="Keywords">Other words the page is found by.</param>
@@ -44,7 +47,10 @@ public abstract class UriSystemSettingsService : ISystemSettingsService
     /// <summary>The URI scheme every page uses; anything else is refused.</summary>
     protected abstract string Scheme { get; }
 
-    /// <summary>(URI, title, location, space-separated keywords); the URI is also the page's ID.</summary>
+    /// <summary>
+    /// (URI, title, location, space-separated keywords); the URI is also the row's ID. A setting on a page is
+    /// "page-uri#name": the part after '#' only tells the page's settings apart, and the page is what opens.
+    /// </summary>
     protected abstract IReadOnlyList<(string Uri, string Title, string Location, string Keywords)> Table { get; }
 
     public ValueTask<IReadOnlyList<SystemSettingsPage>> LoadPagesAsync(CancellationToken cancellationToken) =>
@@ -61,11 +67,14 @@ public abstract class UriSystemSettingsService : ISystemSettingsService
     private (IReadOnlyList<SystemSettingsPage>, Dictionary<string, Uri>) Build()
     {
         var table = Table;
+        var prefix = Scheme + ":";
         var pages = new List<SystemSettingsPage>(table.Count);
         var uris = new Dictionary<string, Uri>(table.Count, StringComparer.Ordinal);
         foreach (var (target, title, location, keywords) in table)
         {
-            if (target.StartsWith(Scheme + ":", StringComparison.Ordinal) && Uri.TryCreate(target, UriKind.Absolute, out var uri) && uris.TryAdd(target, uri))
+            var name = target.IndexOf('#', StringComparison.Ordinal);
+            var address = name < 0 ? target : target[..name];
+            if (address.StartsWith(prefix, StringComparison.Ordinal) && Uri.TryCreate(address, UriKind.Absolute, out var uri) && uris.TryAdd(target, uri))
             {
                 pages.Add(new SystemSettingsPage(target, title, location, keywords.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
             }

@@ -63,6 +63,28 @@ public sealed class SystemSettingsTests
     }
 
     [TestMethod]
+    public async Task ASettingOnAPage_IsFoundByAWordOfItsName_InTheMainSearchAndTheList()
+    {
+        const string PrintScreen = "Use the Print screen key to open screen capture";
+        var settings = new InMemorySettingsService();
+        var library = new SystemSettingsLibrary(new Keynova.Platform.Windows.WindowsSystemSettings(new FakeShell()));
+        using var source = new SystemSettingsSource(library, settings);
+        using var catalog = Catalog(source, settings);
+
+        var hits = catalog.Index.Search("print", 8);
+        var hit = hits.Single(h => h.Item.Title == PrintScreen);
+        Assert.AreEqual(SearchItemKind.Setting, hit.Item.Kind);
+        Assert.AreEqual("Settings › Accessibility › Keyboard", hit.Item.Subtitle);
+        Assert.AreEqual(MatchKind.WordPrefix, hit.Kind);
+        CollectionAssert.AreEqual(new[] { 8, 9, 10, 11, 12 }, hit.Highlights, "the word is highlighted in the name");
+        Assert.AreEqual(PrintScreen, catalog.Index.Search("screenshot", 1)[0].Item.Title, "and by what people call it");
+        Assert.AreEqual("Printers & Scanners", hits[0].Item.Title, "a page that starts with the word still comes first");
+
+        var listed = await new SearchSystemSettingsCommand(library).SearchAsync("print", CancellationToken.None);
+        CollectionAssert.Contains(listed.Single().Items.Select(i => i.Title).ToArray(), PrintScreen);
+    }
+
+    [TestMethod]
     public async Task TurningTheCommandOff_RemovesThePages_WithoutLoadingThem()
     {
         var settings = new InMemorySettingsService();
