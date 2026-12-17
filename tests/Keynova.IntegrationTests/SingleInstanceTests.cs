@@ -207,6 +207,43 @@ public sealed class SingleInstanceTests
     }
 
     [TestMethod]
+    public async Task AQuittingInstance_TurnsNewRequestsAwayButAnswersTheOneInProgress()
+    {
+        // Regression: "start" was accepted by a Keynova that was already quitting, and lost.
+        using var temp = new TempDirectory();
+        var endpoint = EndpointIn(temp);
+        await using var primary = Acquire(endpoint);
+        var handled = new System.Collections.Concurrent.ConcurrentQueue<InstanceAction>();
+        primary.StartListening((request, _) =>
+        {
+            handled.Enqueue(request.Action);
+            if (request.Action == InstanceAction.Quit)
+            {
+                primary.StopAccepting();
+            }
+
+            return Task.FromResult(InstanceReply.Done);
+        });
+
+        // Connected before the quit, but its request only arrives afterwards.
+        await using var early = await ConnectAsync(endpoint);
+        var quit = await SingleInstanceService.SendAsync(endpoint, new InstanceRequest(InstanceAction.Quit), Connect);
+
+        Assert.IsTrue(quit.Ok);
+        await Assert.ThrowsAsync<IOException>(async () =>
+        {
+            await early.WriteAsync(new byte[] { 2, 0, 0, 0, (byte)'{', (byte)'}' });
+            await early.ReadExactlyAsync(new byte[4]);
+        });
+        var refused = await Assert.ThrowsAsync<Exception>(() =>
+            SingleInstanceService.SendAsync(endpoint, InstanceRequest.Start, TimeSpan.FromMilliseconds(300)));
+        Assert.IsTrue(refused is TimeoutException or IOException, refused.ToString());
+        CollectionAssert.AreEqual(new[] { InstanceAction.Quit }, handled.ToArray());
+        await using var next = Acquire(endpoint);
+        Assert.IsFalse(next.IsPrimary, "the lock is held until the process is done");
+    }
+
+    [TestMethod]
     public void UnixSocketDirectory_IsPrivateToTheUser()
     {
         if (OperatingSystem.IsWindows())

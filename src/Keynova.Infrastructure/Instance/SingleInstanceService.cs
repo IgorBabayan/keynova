@@ -18,6 +18,7 @@ public sealed class SingleInstanceService : ISingleInstanceService
     private readonly InstanceEndpoint _endpoint;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _stopping = new();
+    private readonly CancellationTokenSource _accepting = new();
     private FileStream? _lock;
     private Task? _serverLoop;
     private int _disposed;
@@ -95,7 +96,16 @@ public sealed class SingleInstanceService : ISingleInstanceService
         // completes. Creating it on the thread pool left a window where a client could spend its whole connect
         // budget before the pipe existed when the pool was busy. If it cannot be opened yet, the loop retries.
         var first = TryCreateServer();
-        _serverLoop = Task.Run(() => AcceptLoopAsync(handler, first, _stopping.Token));
+        _serverLoop = Task.Run(() => AcceptLoopAsync(handler, first, _accepting.Token, _stopping.Token));
+    }
+
+    public void StopAccepting()
+    {
+        if (!_accepting.IsCancellationRequested)
+        {
+            // Marks the source as cancelled right away; the accept loop then ends on the thread pool.
+            _ = _accepting.CancelAsync();
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -105,6 +115,7 @@ public sealed class SingleInstanceService : ISingleInstanceService
             return;
         }
 
+        StopAccepting();
         await _stopping.CancelAsync().ConfigureAwait(false);
         if (_serverLoop is not null)
         {
@@ -148,19 +159,19 @@ public sealed class SingleInstanceService : ISingleInstanceService
         TryDelete(_endpoint.PipeName);
     }
 
-    private async Task AcceptLoopAsync(Func<InstanceRequest, CancellationToken, Task<InstanceReply>> handler, NamedPipeServerStream? first, CancellationToken stopping)
+    private async Task AcceptLoopAsync(Func<InstanceRequest, CancellationToken, Task<InstanceReply>> handler, NamedPipeServerStream? first, CancellationToken accepting, CancellationToken stopping)
     {
         _logger.LogInformation("Listening for Keynova requests on {Endpoint}", _endpoint.PipeName);
 
         // A waiting server instance must always exist before a connected one is released: on Unix all
         // instances share one listening socket that closes when the last instance is disposed, which would
         // reset clients connecting in that window.
-        var waiting = first ?? await CreateServerAsync(stopping).ConfigureAwait(false);
-        while (waiting is not null && !stopping.IsCancellationRequested)
+        var waiting = first ?? await CreateServerAsync(accepting).ConfigureAwait(false);
+        while (waiting is not null && !accepting.IsCancellationRequested)
         {
             try
             {
-                await waiting.WaitForConnectionAsync(stopping).ConfigureAwait(false);
+                await waiting.WaitForConnectionAsync(accepting).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -170,14 +181,14 @@ public sealed class SingleInstanceService : ISingleInstanceService
             {
                 // Includes connections from other users, which CurrentUserOnly rejects.
                 _logger.LogWarning(ex, "Rejected a request connection");
-                var replacement = await CreateServerAsync(stopping).ConfigureAwait(false);
+                var replacement = await CreateServerAsync(accepting).ConfigureAwait(false);
                 await waiting.DisposeAsync().ConfigureAwait(false);
                 waiting = replacement;
                 continue;
             }
 
             var connected = waiting;
-            waiting = await CreateServerAsync(stopping).ConfigureAwait(false);
+            waiting = await CreateServerAsync(accepting).ConfigureAwait(false);
             _ = Task.Run(() => ServeAsync(connected, handler, stopping), CancellationToken.None);
         }
 
@@ -237,6 +248,12 @@ public sealed class SingleInstanceService : ISingleInstanceService
             try
             {
                 var wire = await InstanceProtocol.ReadAsync(server, InstanceJsonContext.Default.WireRequest, timeout.Token).ConfigureAwait(false);
+                if (_accepting.IsCancellationRequested)
+                {
+                    // Quitting: no reply, so the sender tries again and takes over once this process is gone.
+                    return;
+                }
+
                 InstanceReply reply;
                 if (wire is null || !Enum.IsDefined(wire.Action))
                 {

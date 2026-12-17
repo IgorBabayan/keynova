@@ -297,6 +297,26 @@ public sealed class PackagingTests
     }
 
     [TestMethod]
+    public void Windows_SetupEndsAKeynovaThatDoesNotQuit()
+    {
+        var script = WindowsPackaging.SetupScript(new Release("1.0.0", "win-x64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico");
+
+        // Left running, it would hold the single-instance lock and no Keynova could start after the update.
+        StringAssert.Contains(script, "  if WaitForKeynova then\n    Exit;\n  EndStuckKeynova(Executable);\n  Result := WaitForKeynova;\nend;\n", "asked to quit first, ended only after the wait");
+        StringAssert.Contains(script, "WHERE ExecutablePath = ''' + Path + '''');\n", "only this installation's Keynova");
+        StringAssert.Contains(script, "StringChangeEx(Path, '\\', '\\\\', True);\n  StringChangeEx(Path, '''', '\\''', True);\n", "a path is escaped for the query");
+        StringAssert.Contains(script, "Processes.ItemIndex(Index).Terminate(1);\n");
+    }
+
+    [TestMethod]
+    public void QuitLimits_LeaveTheHelperTimeBeforeTheSetupGivesUp()
+    {
+        var setupWait = TimeSpan.FromMilliseconds(250 * WindowsPackaging.QuitWaitSteps);
+
+        Assert.IsTrue(Keynova.Application.Instance.ShutdownWatchdog.DefaultLimit + Keynova.Platform.Windows.AdminHelperLifetime.ReconnectWait < setupWait);
+    }
+
+    [TestMethod]
     public void Windows_SetupMovesAsideFilesAHelperFromBeforeStillHolds()
     {
         var script = WindowsPackaging.SetupScript(new Release("1.0.0", "win-x64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico");

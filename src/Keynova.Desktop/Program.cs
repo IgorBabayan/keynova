@@ -24,7 +24,11 @@ internal static class Program
     internal const int ExitFailed = 1;
     internal const int ExitUsage = 2;
 
-    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>Longer than a quitting Keynova can live (<see cref="ShutdownWatchdog.DefaultLimit"/>) and than a cold start takes.</summary>
+    private static readonly TimeSpan TakeOverTimeout = TimeSpan.FromSeconds(15);
 
     [STAThread]
     public static int Main(string[] args)
@@ -87,7 +91,7 @@ internal static class Program
             .WithInterFont()
             .LogToTrace();
 
-    internal static IHost BuildHost(string[] args, AppPaths paths, ISingleInstanceService? instance = null)
+    internal static IHost BuildHost(string[] args, AppPaths paths, ISingleInstanceService? instance = null, ShutdownWatchdog? watchdog = null)
     {
         // The empty builder skips appsettings/env-var configuration providers: faster cold start.
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings
@@ -102,6 +106,11 @@ internal static class Program
             builder.Services.AddSingleton(instance);
         }
 
+        if (watchdog is not null)
+        {
+            builder.Services.AddSingleton(watchdog);
+        }
+
         builder.Services
             .AddKeynovaInfrastructure(paths)
             .AddKeynovaApplication()
@@ -114,12 +123,15 @@ internal static class Program
 
     /// <summary>
     /// Returns the primary instance, or null after forwarding <paramref name="request"/> to the running one.
-    /// If the running instance is shutting down, takes over as primary.
+    /// While the running instance is starting or shutting down it can't be reached: this waits until it can, or takes
+    /// over as primary once it is gone.
     /// </summary>
     private static SingleInstanceService? AcquireOrForward(InstanceEndpoint endpoint, InstanceRequest request, Microsoft.Extensions.Logging.ILogger logger, out int exitCode)
     {
         exitCode = ExitOk;
-        for (var attempt = 0; attempt < 2; attempt++)
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        Exception? failure;
+        do
         {
             var instance = SingleInstanceService.Acquire(endpoint, logger);
             if (instance.IsPrimary)
@@ -141,11 +153,13 @@ internal static class Program
             }
             catch (Exception ex) when (ex is TimeoutException or IOException or InvalidDataException or UnauthorizedAccessException)
             {
-                logger.LogWarning(ex, "Could not reach the running Keynova (attempt {Attempt})", attempt + 1);
-                Thread.Sleep(300);
+                failure = ex;
+                Thread.Sleep(RetryDelay);
             }
         }
+        while (System.Diagnostics.Stopwatch.GetElapsedTime(started) < TakeOverTimeout);
 
+        logger.LogError(failure, "The running Keynova is not responding; {Action} was given up", request.Action);
         Console.Error.WriteLine("Keynova appears to be running but is not responding.");
         exitCode = ExitFailed;
         return null;
@@ -162,11 +176,12 @@ internal static class Program
             }
 
             RegisterGlobalExceptionHandlers();
+            var watchdog = new ShutdownWatchdog(ShutdownWatchdog.DefaultLimit, EndStuckShutdown);
 
             // The host and Avalonia's platform start-up don't depend on each other: the host is built and started on
             // a worker thread while Avalonia starts here. App waits for it when the framework is ready, the first
             // moment it needs services. (Dispatcher.UIThread was created on this thread just above.)
-            var hostStarting = Task.Run(() => StartHost(args, paths, instance, started));
+            var hostStarting = Task.Run(() => StartHost(args, paths, instance, watchdog, started));
             App.ServicesStarting = ServicesOf(hostStarting);
             App.InitialRequest = request;
             try
@@ -175,6 +190,9 @@ internal static class Program
             }
             finally
             {
+                // Also reached without IAppLifetime, as when Windows signs the user out.
+                watchdog.Arm();
+                instance.StopAccepting();
                 StopHost(hostStarting);
             }
 
@@ -187,9 +205,9 @@ internal static class Program
         }
     }
 
-    private static IHost StartHost(string[] args, AppPaths paths, SingleInstanceService instance, long started)
+    private static IHost StartHost(string[] args, AppPaths paths, SingleInstanceService instance, ShutdownWatchdog watchdog, long started)
     {
-        var host = BuildHost(args, paths, instance);
+        var host = BuildHost(args, paths, instance, watchdog);
         try
         {
             host.Start();
@@ -212,6 +230,17 @@ internal static class Program
 
         Log.Information("Host ready in {Elapsed:F0} ms", System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         return host;
+    }
+
+    /// <summary>Ends this process at once, releasing the lock: a regular exit could wait for whatever is stuck.</summary>
+    private static void EndStuckShutdown()
+    {
+        Log.Fatal("Keynova did not finish quitting within {Limit} s; ending the process", ShutdownWatchdog.DefaultLimit.TotalSeconds);
+        var flush = new Thread(Log.CloseAndFlush) { IsBackground = true, Name = "Keynova log flush" };
+        flush.Start();
+        flush.Join(TimeSpan.FromMilliseconds(500));
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        self.Kill();
     }
 
     private static async Task<IServiceProvider> ServicesOf(Task<IHost> host) => (await host.ConfigureAwait(false)).Services;

@@ -112,19 +112,12 @@ public static class WindowsPackaging
               end;
             end;
 
-            { Keynova's administrator helper runs from Keynova's files with administrator rights, which this setup
-              doesn't have: Windows won't let it close the helper. The helper quits a few seconds after Keynova.
-              True when every keynova.exe quit. }
-            function QuitKeynova: Boolean;
+            { Waits until every keynova.exe quit; False when one is still there after the wait. }
+            function WaitForKeynova: Boolean;
             var
-              ResultCode, Attempt: Integer;
-              Executable: String;
+              Attempt: Integer;
             begin
               Result := True;
-              Executable := ExpandConstant('{app}\{{Release.Executable}}.exe');
-              if not FileExists(Executable) then
-                Exit;
-              Exec(Executable, '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
               for Attempt := 1 to {{QuitWaitSteps}} do
               begin
                 if not KeynovaRunning then
@@ -132,6 +125,48 @@ public static class WindowsPackaging
                 Sleep(250);
               end;
               Result := False;
+            end;
+
+            { Ends a Keynova of this installation that didn't quit when asked. Left alone it would keep new ones from
+              starting, with no tray icon or shortcuts of its own. Windows hides the path of the administrator helper
+              from this setup, so the query leaves it out; it quits by itself after Keynova. }
+            procedure EndStuckKeynova(const Executable: String);
+            var
+              Locator, Service, Processes: Variant;
+              Path: String;
+              Index: Integer;
+            begin
+              Path := Executable;
+              StringChangeEx(Path, '\', '\\', True);
+              StringChangeEx(Path, '''', '\''', True);
+              try
+                Locator := CreateOleObject('WbemScripting.SWbemLocator');
+                Service := Locator.ConnectServer('.', 'root\CIMV2');
+                Processes := Service.ExecQuery('SELECT * FROM Win32_Process WHERE ExecutablePath = ''' + Path + '''');
+                for Index := 0 to Processes.Count - 1 do
+                  Processes.ItemIndex(Index).Terminate(1);
+              except
+                Log('Could not end Keynova: ' + GetExceptionMessage);
+              end;
+            end;
+
+            { Keynova's administrator helper runs from Keynova's files with administrator rights, which this setup
+              doesn't have: Windows won't let it close the helper. The helper quits a few seconds after Keynova.
+              True when every keynova.exe quit. }
+            function QuitKeynova: Boolean;
+            var
+              ResultCode: Integer;
+              Executable: String;
+            begin
+              Result := True;
+              Executable := ExpandConstant('{app}\{{Release.Executable}}.exe');
+              if not FileExists(Executable) then
+                Exit;
+              Exec(Executable, '--quit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+              if WaitForKeynova then
+                Exit;
+              EndStuckKeynova(Executable);
+              Result := WaitForKeynova;
             end;
 
             function IsProgramFile(const Name: String): Boolean;

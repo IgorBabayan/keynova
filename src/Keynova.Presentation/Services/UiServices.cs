@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Keynova.Application.Instance;
 using Keynova.Application.Launcher;
 using Keynova.Application.Settings;
 using Keynova.Domain.Applications;
@@ -165,10 +166,16 @@ public sealed class AvaloniaClipboardService : IClipboardService
 }
 
 /// <summary>Ends the process from any thread.</summary>
-public sealed class DesktopAppLifetime : IAppLifetime
+public sealed class DesktopAppLifetime(ISingleInstanceService? instance = null, ShutdownWatchdog? watchdog = null) : IAppLifetime
 {
-    public void Shutdown() => Dispatcher.UIThread.Post(() =>
-        (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown());
+    public void Shutdown()
+    {
+        // Before the UI thread is asked, as it may be the one that is stuck.
+        watchdog?.Arm();
+        instance?.StopAccepting();
+        Dispatcher.UIThread.Post(() =>
+            (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown());
+    }
 }
 
 /// <summary>
