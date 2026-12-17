@@ -79,6 +79,25 @@ public sealed class CommandLineProcessTests
     }
 
     [TestMethod]
+    public async Task WhileTheRunningInstanceQuits_ANewOneWaitsAndTakesOver()
+    {
+        using var home = new TempDirectory();
+        await using var primary = StartPrimary(home, out var received);
+        primary.StopAccepting();
+
+        // --quit rather than a plain start: taking over as primary then ends without opening the UI.
+        var next = RunAsync(home, "--quit");
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        Assert.IsFalse(next.IsCompleted, "the new process waits while the lock is held");
+        await primary.DisposeAsync();
+        var result = await next;
+
+        Assert.AreEqual(0, result.ExitCode, result.Error);
+        StringAssert.Contains(result.Output, "Keynova is not running.", "it became the primary instance");
+        Assert.AreEqual(0, received.Count);
+    }
+
+    [TestMethod]
     public async Task InvalidOptions_PrintUsageAndExitWithCode2()
     {
         using var home = new TempDirectory();
