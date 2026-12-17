@@ -39,6 +39,11 @@ internal static class Program
             return helperExitCode;
         }
 
+        if (WarmUp.IsRequested(args))
+        {
+            return RunWarmUp();
+        }
+
         if (args.Length > 0)
         {
             ConsoleAttachment.AttachToParentIfAny();
@@ -82,6 +87,27 @@ internal static class Program
         {
             Log.CloseAndFlush();
         }
+    }
+
+    private static int RunWarmUp()
+    {
+        Log.Logger = LoggingSetup.CreateLogger(AppPaths.CreateDefault());
+        var result = WarmUp.Run();
+        Log.Information(
+            "Warm-up {Outcome}: {Files} program files in {Elapsed:F0} ms ({Failed} not loaded); slowest: {Slowest}",
+            result.Completed ? "finished" : "stopped at its limit",
+            result.Files,
+            result.Elapsed.TotalMilliseconds,
+            result.Failed,
+            string.Join(", ", result.Slowest.Select(f => $"{f.Name} {f.Elapsed.TotalMilliseconds:F0} ms")));
+        if (!result.Completed)
+        {
+            // A regular exit could wait for the file that is still loading, and the setup waits for this process.
+            EndNow();
+        }
+
+        Log.CloseAndFlush();
+        return ExitOk;
     }
 
     // Also used by the Avalonia previewer.
@@ -236,6 +262,11 @@ internal static class Program
     private static void EndStuckShutdown()
     {
         Log.Fatal("Keynova did not finish quitting within {Limit} s; ending the process", ShutdownWatchdog.DefaultLimit.TotalSeconds);
+        EndNow();
+    }
+
+    private static void EndNow()
+    {
         var flush = new Thread(Log.CloseAndFlush) { IsBackground = true, Name = "Keynova log flush" };
         flush.Start();
         flush.Join(TimeSpan.FromMilliseconds(500));

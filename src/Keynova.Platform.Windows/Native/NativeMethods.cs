@@ -87,6 +87,11 @@ internal static unsafe partial class NativeMethods
         public uint biClrImportant;
     }
 
+    public const uint DONT_RESOLVE_DLL_REFERENCES = 0x00000001;
+
+    [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint LoadLibraryExW(string fileName, nint file, uint flags);
+
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool RegisterHotKey(nint hWnd, int id, uint fsModifiers, uint vk);

@@ -88,6 +88,9 @@ public static class WindowsPackaging
             Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "{{AutoStartValueName}}"; ValueType: none; Flags: uninsdeletevalue
 
             [Run]
+            ; Windows checks new program files when they are first loaded: do that here, not when the user opens Keynova.
+            ; Ends by itself; the setup waits for it, also when silent.
+            Filename: "{app}\{{Release.Executable}}.exe"; Parameters: "--warm-up"; StatusMsg: "Preparing {{Release.Name}} for its first start..."; Flags: runhidden
             Filename: "{app}\{{Release.Executable}}.exe"; Description: "Start {{Release.Name}}"; Flags: nowait postinstall skipifsilent
             ; Keynova's "Download and install" runs the setup silently with /LAUNCH=1 and quits; this starts the new version.
             Filename: "{app}\{{Release.Executable}}.exe"; Flags: nowait skipifnotsilent; Check: LaunchAfterUpdate
