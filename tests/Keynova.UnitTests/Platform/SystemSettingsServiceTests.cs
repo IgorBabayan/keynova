@@ -50,6 +50,55 @@ public sealed class SystemSettingsServiceTests
     }
 
     [TestMethod]
+    public async Task ASettingOnAPage_IsListedByItsWindowsName_AndOpensThatPage()
+    {
+        var shell = new FakeShell();
+        var service = new WindowsSystemSettings(shell);
+        var rows = Load(service);
+        var settings = rows.Where(p => p.Id.Contains('#', StringComparison.Ordinal)).ToArray();
+
+        Assert.IsTrue(settings.Length >= 100, "the settings people look for, not only the pages");
+        Assert.IsTrue(settings.All(p => p.Id.IndexOf('#', StringComparison.Ordinal) is var at && at > "ms-settings:".Length && at < p.Id.Length - 1));
+        var printScreen = rows.Single(p => p.Title == "Use the Print screen key to open screen capture");
+        Assert.AreEqual("ms-settings:easeofaccess-keyboard#print-screen", printScreen.Id);
+        Assert.AreEqual("Settings › Accessibility › Keyboard", printScreen.Location);
+        CollectionAssert.Contains(printScreen.Keywords.ToArray(), "screenshot");
+
+        var result = await service.OpenAsync(printScreen, CancellationToken.None);
+
+        Assert.AreEqual(LaunchStatus.Success, result.Status);
+        Assert.AreEqual("ms-settings:easeofaccess-keyboard", shell.OpenedUrls.Single().OriginalString, "Windows has no address for one setting: its page opens");
+    }
+
+    private sealed class FixedTable(IShellService shell, params (string, string, string, string)[] rows) : UriSystemSettingsService(shell)
+    {
+        protected override string Scheme => "ms-settings";
+
+        protected override IReadOnlyList<(string Uri, string Title, string Location, string Keywords)> Table => rows;
+    }
+
+    [TestMethod]
+    public async Task SettingRows_KeepTheSchemeCheck_AndStayApartFromTheirPage()
+    {
+        var shell = new FakeShell();
+        var service = new FixedTable(
+            shell,
+            ("ms-settings:sound", "Sound", "Settings", "audio"),
+            ("ms-settings:sound#mono", "Mono audio", "Settings › Sound", string.Empty),
+            ("ms-settings:sound#mono", "Duplicate", "Settings › Sound", string.Empty),
+            ("https://example.com/#mono", "Elsewhere", "Settings", string.Empty),
+            ("#ms-settings:sound", "No page", "Settings", string.Empty));
+
+        var rows = Load(service);
+
+        CollectionAssert.AreEqual(new[] { "Sound", "Mono audio" }, rows.Select(p => p.Title).ToArray());
+        Assert.AreEqual(0, rows[1].Keywords.Count);
+        await service.OpenAsync(rows[1], CancellationToken.None);
+        Assert.AreEqual("ms-settings:sound", shell.OpenedUrls.Single().OriginalString);
+        Assert.AreEqual(LaunchStatus.Failed, (await service.OpenAsync(new SystemSettingsPage("ms-settings:sound#other", "Other", "Settings", []), CancellationToken.None)).Status);
+    }
+
+    [TestMethod]
     public async Task PagesKeynovaDidNotList_AreNotOpened()
     {
         var shell = new FakeShell();
