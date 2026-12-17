@@ -98,6 +98,21 @@ public sealed class CommandLineProcessTests
     }
 
     [TestMethod]
+    public async Task WarmUp_LoadsTheProgramFilesAndLeavesARunningInstanceAlone()
+    {
+        using var home = new TempDirectory();
+        await using var primary = StartPrimary(home, out var received);
+
+        var result = await RunAsync(home, "--warm-up");
+
+        Assert.AreEqual(0, result.ExitCode, result.Error);
+        Assert.AreEqual(0, received.Count);
+        var log = string.Concat(Directory.GetFiles(home.Combine("logs"), "*.log").Select(File.ReadAllText));
+        StringAssert.Contains(log, "Warm-up finished: ");
+        StringAssert.Contains(log, "(0 not loaded)");
+    }
+
+    [TestMethod]
     public async Task InvalidOptions_PrintUsageAndExitWithCode2()
     {
         using var home = new TempDirectory();

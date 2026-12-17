@@ -297,6 +297,17 @@ public sealed class PackagingTests
     }
 
     [TestMethod]
+    public void Windows_SetupWarmsUpTheNewVersionBeforeAnythingStartsIt()
+    {
+        var script = WindowsPackaging.SetupScript(new Release("1.0.0", "win-x64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico");
+        const string WarmUp = "Filename: \"{app}\\keynova.exe\"; Parameters: \"--warm-up\"; StatusMsg: \"Preparing Keynova for its first start...\"; Flags: runhidden\n";
+
+        // No nowait, skipifsilent or postinstall: GameDock updates silently and opens Keynova once the setup is done.
+        StringAssert.Contains(script, WarmUp);
+        Assert.IsTrue(script.IndexOf(WarmUp, StringComparison.Ordinal) < script.IndexOf("Flags: nowait", StringComparison.Ordinal), "before the entries that start Keynova");
+    }
+
+    [TestMethod]
     public void Windows_SetupEndsAKeynovaThatDoesNotQuit()
     {
         var script = WindowsPackaging.SetupScript(new Release("1.0.0", "win-x64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico");
