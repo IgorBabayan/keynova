@@ -353,18 +353,28 @@ public sealed class PackagingTests
     }
 
     [TestMethod]
-    public void LinuxPackages_LeaveOutDebugSymbols_AndRequireTheGlibcTheyWereLinkedWith()
+    public void LinuxPackages_LeaveOutDebugSymbols()
     {
-        var release = new Release("1.2.3", "linux-x64");
-        var layout = LinuxPackaging.Prepare(release, FakePublish("keynova"), Path.Combine(_temp, "out"), RepositoryRoot, "Igor <i@example.org>");
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Linux packages are built on Linux (they hold Unix links and modes).");
+        }
+
+        var layout = LinuxPackaging.Prepare(new Release("1.2.3", "linux-x64"), FakePublish("keynova"), Path.Combine(_temp, "out"), RepositoryRoot, "Igor <i@example.org>");
 
         foreach (var root in new[] { layout.AppDir, layout.DebianRoot, layout.RpmRoot })
         {
             Assert.IsFalse(Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Any(f => Path.GetExtension(f) is ".pdb" or ".dbg"), root);
         }
+    }
+
+    [TestMethod]
+    public void LinuxPackages_RequireTheGlibcTheyWereLinkedWith()
+    {
+        var release = new Release("1.2.3", "linux-x64");
 
         StringAssert.Contains(LinuxPackaging.DebianControl(release, "Igor <i@example.org>", 1), "Depends: libc6 (>= 2.31), ");
-        StringAssert.Contains(File.ReadAllText(layout.RpmSpec), "glibc >= 2.31");
+        StringAssert.Contains(LinuxPackaging.RpmSpec(release, "/tmp/rpm"), "glibc >= 2.31");
     }
 
     [TestMethod]
