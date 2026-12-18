@@ -2,7 +2,6 @@ using Keynova.Application.Storage;
 using Keynova.Domain.Applications;
 using Keynova.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Keynova.IntegrationTests;
@@ -31,45 +30,126 @@ public sealed class DatabaseTests
         Assert.AreEqual("wal", (string?)await command.ExecuteScalarAsync());
     }
 
-    [TestMethod]
-    public void Migrations_MatchTheModel()
+    /// <summary>A database as Keynova 0.3 left it: created by EF Core (its own SQL), with one row in each table.</summary>
+    private static void WriteEntityFrameworkDatabase(string path)
     {
-        using var context = new KeynovaDbContext(new DbContextOptionsBuilder<KeynovaDbContext>().UseSqlite("Data Source=:memory:").Options);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
+        connection.Open();
+        Execute(connection, """
+            CREATE TABLE "__EFMigrationsLock" ("Id" INTEGER NOT NULL CONSTRAINT "PK___EFMigrationsLock" PRIMARY KEY, "Timestamp" TEXT NOT NULL);
+            CREATE TABLE "__EFMigrationsHistory" ("MigrationId" TEXT NOT NULL CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY, "ProductVersion" TEXT NOT NULL);
+            CREATE TABLE "Aliases" ("ItemId" TEXT NOT NULL CONSTRAINT "PK_Aliases" PRIMARY KEY, "Alias" TEXT NOT NULL);
+            CREATE TABLE "CachedApplications" ("Id" TEXT NOT NULL CONSTRAINT "PK_CachedApplications" PRIMARY KEY, "Order" INTEGER NOT NULL,
+                "DisplayName" TEXT NOT NULL, "LaunchTarget" TEXT NOT NULL, "ExecutablePath" TEXT NULL, "Arguments" TEXT NULL, "WorkingDirectory" TEXT NULL,
+                "Description" TEXT NULL, "IconPath" TEXT NULL, "IconIndex" INTEGER NOT NULL, "Keywords" TEXT NOT NULL, "Source" INTEGER NOT NULL);
+            CREATE TABLE "Usage" ("ItemId" TEXT NOT NULL CONSTRAINT "PK_Usage" PRIMARY KEY, "Count" INTEGER NOT NULL, "LastUsedUtc" TEXT NOT NULL);
+            CREATE UNIQUE INDEX "IX_Aliases_Alias" ON "Aliases" ("Alias");
+            INSERT INTO "__EFMigrationsHistory" VALUES ('20261210065941_InitialCreate', '10.0.16');
+            INSERT INTO "Usage" VALUES ('app:a', 7, '2026-12-01 06:30:15.123');
+            INSERT INTO "Aliases" VALUES ('app:a', 'aa');
+            """);
+    }
 
-        Assert.IsFalse(context.Database.HasPendingModelChanges(), "Run: dotnet ef migrations add <Name> --project src/Keynova.Infrastructure");
-        Assert.AreEqual(KeynovaDatabase.LatestMigration, context.Database.GetMigrations().Last(), "Update KeynovaDatabase.LatestMigration after adding a migration");
+    private static void Execute(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+
+    private static List<string> Read(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        using var reader = command.ExecuteReader();
+        var rows = new List<string>();
+        while (reader.Read())
+        {
+            rows.Add(string.Join('|', Enumerable.Range(0, reader.FieldCount).Select(reader.GetValue)));
+        }
+
+        return rows;
     }
 
     [TestMethod]
-    public async Task EntityFramework_RunsOnlyWhenTheSchemaIsBehind()
+    public async Task DatabasesCreatedByEntityFramework_OpenUnchanged()
+    {
+        using var temp = new TempDirectory();
+        WriteEntityFrameworkDatabase(temp.Combine("data", KeynovaDatabase.FileName));
+
+        await using var database = await OpenAsync(temp);
+
+        Assert.IsFalse(database.MigrationsApplied, "the schema is already current");
+        Assert.AreEqual(new UsageStats(7, new DateTimeOffset(2026, 12, 1, 6, 30, 15, 123, TimeSpan.Zero)), ((IUsageStore)database).Snapshot["app:a"]);
+        Assert.AreEqual("aa", ((IAliasStore)database).Snapshot["app:a"]);
+    }
+
+    [TestMethod]
+    public async Task NewDatabases_HaveTheSchemaEntityFrameworkCreated()
+    {
+        using var temp = new TempDirectory();
+        var old = temp.Combine("old", KeynovaDatabase.FileName);
+        WriteEntityFrameworkDatabase(old);
+        await using var database = await OpenAsync(temp);
+        using var before = new SqliteConnection($"Data Source={old};Pooling=False");
+        using var now = new SqliteConnection($"Data Source={database.FilePath};Pooling=False");
+        before.Open();
+        now.Open();
+
+        foreach (var table in new[] { "Aliases", "CachedApplications", "Usage", "__EFMigrationsHistory" })
+        {
+            var columns = $"SELECT name, type, [notnull], pk FROM pragma_table_info('{table}') ORDER BY cid;";
+            CollectionAssert.AreEqual(Read(before, columns), Read(now, columns), table);
+        }
+
+        const string Indexes = "SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' ORDER BY name;";
+        CollectionAssert.IsSubsetOf(Read(now, Indexes), Read(before, Indexes));
+        CollectionAssert.Contains(Read(now, Indexes), "IX_Aliases_Alias|Aliases");
+        const string History = "SELECT MigrationId FROM __EFMigrationsHistory;";
+        CollectionAssert.AreEqual(Read(before, History), Read(now, History), "0.3 doesn't migrate it again");
+    }
+
+    [TestMethod]
+    public async Task TheSchema_IsAppliedOnce()
     {
         using var temp = new TempDirectory();
         await using (var first = await OpenAsync(temp))
         {
-            Assert.IsTrue(first.MigrationsApplied, "a new database is created by the migrations");
+            Assert.IsTrue(first.MigrationsApplied, "a new database gets its tables");
         }
 
         await using var second = await OpenAsync(temp);
-        Assert.IsFalse(second.MigrationsApplied, "an up-to-date database opens without EF Core");
+        Assert.IsFalse(second.MigrationsApplied);
     }
 
     [TestMethod]
-    public async Task RowsWrittenDirectly_ReadBackThroughEntityFramework()
+    public void Migrations_RunInOrder_AndAFailedOneLeavesNothingBehind()
     {
-        using var temp = new TempDirectory();
-        var when = new DateTimeOffset(2026, 12, 1, 8, 30, 15, 123, TimeSpan.FromHours(2));
-        await using (var database = await OpenAsync(temp))
-        {
-            ((IUsageStore)database).Record("app:a", when);
-            await ((IAliasStore)database).SetAsync("app:a", "aa");
-        }
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        SchemaMigration first = new("1_First", "CREATE TABLE A (X TEXT); INSERT INTO A VALUES ('one');");
+        SchemaMigration second = new("2_Second", "ALTER TABLE A ADD COLUMN Y TEXT;");
+        SchemaMigration broken = new("3_Broken", "CREATE TABLE B (X TEXT); INSERT INTO Missing VALUES (1);");
 
-        var options = new DbContextOptionsBuilder<KeynovaDbContext>().UseSqlite($"Data Source={temp.Combine("data", KeynovaDatabase.FileName)};Pooling=False").Options;
-        await using var context = new KeynovaDbContext(options);
-        var usage = await context.Usage.SingleAsync();
-        Assert.AreEqual(when.UtcDateTime, usage.LastUsedUtc);
-        Assert.AreEqual(1, usage.Count);
-        Assert.AreEqual("aa", (await context.Aliases.SingleAsync()).Alias);
+        Assert.IsTrue(SchemaMigrations.Apply(connection, [first]));
+        Assert.IsTrue(SchemaMigrations.Apply(connection, [first, second]), "only the new one runs");
+        Assert.IsFalse(SchemaMigrations.Apply(connection, [first, second]));
+        Assert.IsFalse(SchemaMigrations.Apply(connection, [first]), "an older Keynova opens a newer database");
+        CollectionAssert.AreEqual(new[] { "one|" }, Read(connection, "SELECT X, Y FROM A;"));
+
+        Assert.ThrowsExactly<SqliteException>(() => SchemaMigrations.Apply(connection, [first, second, broken]));
+        Assert.IsEmpty(Read(connection, "SELECT name FROM sqlite_master WHERE name = 'B';"));
+        CollectionAssert.AreEqual(new[] { "1_First", "2_Second" }, Read(connection, "SELECT MigrationId FROM __EFMigrationsHistory ORDER BY 1;"));
+    }
+
+    [TestMethod]
+    public void MigrationIds_AreUniqueAndSorted()
+    {
+        var ids = SchemaMigrations.All.Select(m => m.Id).ToList();
+
+        CollectionAssert.AreEqual(ids.Distinct().Order(StringComparer.Ordinal).ToList(), ids);
+        Assert.AreEqual("20261210065941_InitialCreate", ids[0], "EF Core's id: released databases have it");
     }
 
     [TestMethod]

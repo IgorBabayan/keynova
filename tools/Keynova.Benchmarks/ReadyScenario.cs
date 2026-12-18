@@ -23,6 +23,10 @@ internal static class ReadyScenario
             ? (processPath ?? "dotnet", [Path.Combine(directory, "keynova.dll")])
             : (Path.Combine(directory, windows ? "keynova.exe" : "keynova"), []);
 
+    /// <summary>The published program in <paramref name="directory"/>: native, so it never runs through dotnet.</summary>
+    public static (string FileName, string[] Prefix) PublishedCommand(string directory, bool windows) =>
+        (Path.Combine(directory, windows ? "keynova.exe" : "keynova"), []);
+
     /// <summary>Every ready time logged so far in <paramref name="logDirectory"/>, oldest first.</summary>
     public static IReadOnlyList<double> ReadyTimes(string logDirectory)
     {
@@ -56,11 +60,14 @@ internal static class ReadyScenario
     }
 
     /// <param name="environment">Extra variables for the app (tests use it to make the start fail).</param>
-    public static int Run(string home, TextWriter output, TextWriter error, IReadOnlyDictionary<string, string>? environment = null)
+    /// <param name="publishedDirectory">The published app to start; null for the build next to this tool.</param>
+    public static int Run(string home, TextWriter output, TextWriter error, IReadOnlyDictionary<string, string>? environment = null, string? publishedDirectory = null)
     {
         var logs = Path.Combine(home, "logs");
         var before = ReadyTimes(logs).Count;
-        var (fileName, prefix) = AppCommand(Environment.ProcessPath, AppContext.BaseDirectory, OperatingSystem.IsWindows());
+        var (fileName, prefix) = publishedDirectory is null
+            ? AppCommand(Environment.ProcessPath, AppContext.BaseDirectory, OperatingSystem.IsWindows())
+            : PublishedCommand(publishedDirectory, OperatingSystem.IsWindows());
 
         var console = new OutputTail(TailLines);
         using var app = Start(fileName, prefix, home, [], console, environment);
@@ -95,8 +102,29 @@ internal static class ReadyScenario
             return Cli.ExitFailed;
         }
 
+        // Keynova keeps running without its database, so a build that can't open it would look fine here.
+        if (!DatabaseOpened(logs))
+        {
+            error.WriteLine("Keynova started, but its database did not open.");
+            Diagnose(error, console, logs);
+            return Cli.ExitFailed;
+        }
+
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"ready.ms={milliseconds:R}"));
         return Cli.ExitOk;
+    }
+
+    /// <summary>Whether the last start in the newest log opened the database. Read after quitting, when the log is complete.</summary>
+    public static bool DatabaseOpened(string logDirectory)
+    {
+        var lines = LogTail(logDirectory, int.MaxValue);
+        var start = lines.Count - 1;
+        while (start > 0 && !lines[start].Contains("Host ready", StringComparison.Ordinal))
+        {
+            start--;
+        }
+
+        return lines.Skip(Math.Max(start, 0)).Any(l => l.Contains("Database ready in", StringComparison.Ordinal));
     }
 
     private static void Quit(Process app, string fileName, string[] prefix, string home)

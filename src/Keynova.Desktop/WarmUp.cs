@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 
 namespace Keynova.Desktop;
@@ -96,6 +97,13 @@ internal static class WarmUp
             RandomAccess.Read(file, start, 0);
         }
 
+        if (!RuntimeFeature.IsDynamicCodeSupported)
+        {
+            // The released app: Keynova itself is one program (already loaded), so every .dll is a native library.
+            MapNative(path);
+            return;
+        }
+
         AssemblyName name;
         try
         {
@@ -103,14 +111,18 @@ internal static class WarmUp
         }
         catch (BadImageFormatException)
         {
-            if (OperatingSystem.IsWindows())
-            {
-                Keynova.Platform.Windows.WindowsProgramFiles.Map(path);
-            }
-
+            MapNative(path);
             return;
         }
 
         AssemblyLoadContext.Default.LoadFromAssemblyName(name);
+    }
+
+    private static void MapNative(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Keynova.Platform.Windows.WindowsProgramFiles.Map(path);
+        }
     }
 }

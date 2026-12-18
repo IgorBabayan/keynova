@@ -1,19 +1,15 @@
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Keynova.Application.Storage;
 using Keynova.Domain.Applications;
 using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Keynova.Infrastructure.Storage;
 
 /// <summary>
-/// Local SQLite storage. EF Core owns the schema (<see cref="KeynovaDbContext"/> and its migrations) but is
-/// only loaded when the schema is behind: first run or an upgrade. Everyday startups check the last applied
-/// migration with one query and read and write through Microsoft.Data.Sqlite directly, which keeps opening
-/// the database around 50 ms instead of a second and keeps EF Core out of memory.
+/// Local SQLite storage through Microsoft.Data.Sqlite; the schema is in <see cref="SchemaMigrations"/> and is
+/// brought up to date when the database opens.
 /// Reads are served from in-memory snapshots (nothing touches the disk per keystroke); writes go through one
 /// background queue, batched into a transaction, so the UI never waits for disk. A corrupted database is
 /// moved aside and recreated, like a corrupted settings file.
@@ -22,12 +18,9 @@ public sealed class KeynovaDatabase : IUsageStore, IAliasStore, IApplicationCach
 {
     public const string FileName = "keynova.db";
 
-    /// <summary>The newest migration in this build. A test keeps it in step with the migrations folder.</summary>
-    public const string LatestMigration = "20261210065941_InitialCreate";
-
     private const char KeywordSeparator = '\u001F';
 
-    // EF Core's SQLite format for DateTime, so rows written here and by EF read back the same way.
+    // The format of every row written so far (EF Core's SQLite format for DateTime).
     private const string DateFormat = "yyyy-MM-dd HH:mm:ss.FFFFFFF";
 
     private readonly string _path;
@@ -77,7 +70,7 @@ public sealed class KeynovaDatabase : IUsageStore, IAliasStore, IApplicationCach
     /// <summary>Completes once the schema is current and the snapshots are loaded.</summary>
     public Task Ready => _ready.Task;
 
-    /// <summary>True when this session had to run EF Core migrations (first run or upgrade).</summary>
+    /// <summary>True when this session had to create or change the schema (first run or upgrade).</summary>
     public bool MigrationsApplied { get; private set; }
 
     IReadOnlyDictionary<string, UsageStats> IUsageStore.Snapshot => _usage;
@@ -332,11 +325,7 @@ public sealed class KeynovaDatabase : IUsageStore, IAliasStore, IApplicationCach
         // Also the first read of the file, so a damaged database fails here (SQLITE_NOTADB).
         Execute(connection, "PRAGMA journal_mode=WAL;");
 
-        if (!string.Equals(ReadAppliedMigration(connection), LatestMigration, StringComparison.Ordinal))
-        {
-            await SchemaMigrator.MigrateAsync(_connectionString, cancellationToken).ConfigureAwait(false);
-            MigrationsApplied = true;
-        }
+        MigrationsApplied |= SchemaMigrations.Apply(connection);
 
         var usage = new Dictionary<string, UsageStats>(StringComparer.Ordinal);
         using (var command = connection.CreateCommand())
@@ -374,19 +363,6 @@ public sealed class KeynovaDatabase : IUsageStore, IAliasStore, IApplicationCach
             _usage = usage;
             _aliases = aliases;
         }
-    }
-
-    private static string? ReadAppliedMigration(SqliteConnection connection)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = '__EFMigrationsHistory';";
-        if (command.ExecuteScalar() is null)
-        {
-            return null;
-        }
-
-        command.CommandText = "SELECT MigrationId FROM __EFMigrationsHistory ORDER BY MigrationId DESC LIMIT 1;";
-        return command.ExecuteScalar() as string;
     }
 
     private async Task CloseConnectionAsync()
@@ -520,21 +496,4 @@ public sealed class KeynovaDatabase : IUsageStore, IAliasStore, IApplicationCach
     private static string? NullableString(SqliteDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
 
     private sealed record PendingWrite(Action<SqliteConnection> Apply, TaskCompletionSource? Completion = null);
-
-    /// <summary>
-    /// The only place EF Core runs. Kept in its own class and method so its assemblies load (and its code is
-    /// compiled) only when a migration is actually needed.
-    /// </summary>
-    private static class SchemaMigrator
-    {
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        public static async Task MigrateAsync(string connectionString, CancellationToken cancellationToken)
-        {
-            var options = new DbContextOptionsBuilder<KeynovaDbContext>()
-                .UseSqlite(connectionString)
-                .Options;
-            await using var db = new KeynovaDbContext(options);
-            await db.Database.MigrateAsync(cancellationToken).ConfigureAwait(false);
-        }
-    }
 }

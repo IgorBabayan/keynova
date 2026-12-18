@@ -26,9 +26,9 @@ internal static class Cli
 
     public static int Run(string[] args, TextWriter output, TextWriter error)
     {
-        if (args is ["measure", "ready", var profile])
+        if (args is ["measure", "ready", var profile, .. var directories] && directories.Length <= 1)
         {
-            return ReadyScenario.Run(profile, output, error);
+            return ReadyScenario.Run(profile, output, error, publishedDirectory: directories.FirstOrDefault());
         }
 
         if (args is ["measure", var name])
@@ -46,7 +46,7 @@ internal static class Cli
         if (!RunOptions.TryParse(args, out var options, out var problem))
         {
             error.WriteLine(problem);
-            error.WriteLine("Usage: keynova-bench run [--runs N] [--budgets FILE] [--summary FILE] [--json FILE]");
+            error.WriteLine("Usage: keynova-bench run [--runs N] [--budgets FILE] [--summary FILE] [--json FILE] [--app DIR]");
             return ExitUsage;
         }
 
@@ -74,12 +74,13 @@ internal static class Cli
         }
 
         // The real app, on one profile: a first start creates it (as after installing) and is not counted.
+        string[] published = options.AppDirectory is { } directory ? [Path.GetFullPath(directory)] : [];
         var home = Path.Combine(Path.GetTempPath(), "keynova-bench-app-" + Guid.NewGuid().ToString("N"));
         try
         {
             for (var run = 0; run <= options.Runs; run++)
             {
-                if (!TryMeasureInChild(["measure", "ready", home], run == 0 ? new Dictionary<string, List<double>>() : runs, error))
+                if (!TryMeasureInChild(["measure", "ready", home, .. published], run == 0 ? new Dictionary<string, List<double>>() : runs, error))
                 {
                     return ExitFailed;
                 }
@@ -100,7 +101,7 @@ internal static class Cli
         var verdicts = Budgets.Check(measures, budgets);
         var platform = $"{RuntimeInformation.OSDescription} · {RuntimeInformation.OSArchitecture} · {Environment.ProcessorCount} CPUs";
 
-        var markdown = Reports.Markdown(verdicts, platform);
+        var markdown = Reports.Markdown(verdicts, platform, publishedApp: published.Length > 0);
         output.Write(markdown);
         if (options.SummaryPath is { Length: > 0 } summary)
         {
@@ -206,7 +207,7 @@ internal static class Cli
     }
 }
 
-internal sealed record RunOptions(int Runs, string BudgetsPath, string? SummaryPath, string? JsonPath)
+internal sealed record RunOptions(int Runs, string BudgetsPath, string? SummaryPath, string? JsonPath, string? AppDirectory = null)
 {
     public static bool TryParse(string[] args, out RunOptions options, out string problem)
     {
@@ -243,6 +244,9 @@ internal sealed record RunOptions(int Runs, string BudgetsPath, string? SummaryP
                     break;
                 case "--json":
                     options = options with { JsonPath = value };
+                    break;
+                case "--app":
+                    options = options with { AppDirectory = value };
                     break;
                 default:
                     problem = $"Unknown option '{args[i - 1]}'.";

@@ -129,7 +129,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IStartupRegistry, WindowsStartupRegistry>();
         services.AddSingleton<IAutoStartService>(sp => new WindowsAutoStartService(
             sp.GetRequiredService<IStartupRegistry>(),
-            WindowsAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova.exe", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
+            WindowsAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova.exe", Keynova.Platform.Abstractions.ProgramAssembly.FilePath)));
         services.AddSingleton<IAdminShortcutService, WindowsAdminShortcutService>();
         services.AddSingleton<IShellService, ShellService>();
         services.AddSingleton<ISystemPowerService, WindowsPowerService>();

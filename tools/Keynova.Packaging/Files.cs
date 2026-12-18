@@ -8,8 +8,15 @@ internal static class Files
 
     public const UnixFileMode Regular = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
 
-    /// <summary>Copies a folder, keeping which files are executable (packages record the mode of every file).</summary>
-    public static void CopyDirectory(string source, string destination)
+    /// <summary>Debug symbols: Native AOT writes them next to the program, and they are larger than the program.</summary>
+    public static bool IsSymbols(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is ".pdb" or ".dbg";
+
+    /// <summary>
+    /// Copies a published build without its debug symbols, keeping which files are executable (packages record the
+    /// mode of every file).
+    /// </summary>
+    public static void CopyPublished(string source, string destination)
     {
         if (!Directory.Exists(source))
         {
@@ -22,7 +29,7 @@ internal static class Files
             Directory.CreateDirectory(Path.Combine(destination, Path.GetRelativePath(source, directory)));
         }
 
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories).Where(f => !IsSymbols(f)))
         {
             var target = Path.Combine(destination, Path.GetRelativePath(source, file));
             File.Copy(file, target, overwrite: true);

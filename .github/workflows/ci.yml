@@ -55,18 +55,27 @@ jobs:
           XDG_SESSION_TYPE: x11
         run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dotnet test Keynova.sln -c Release --no-build --logger trx --results-directory TestResults
 
+      # What a release ships. The tests above run on the JIT, so this also finds what only fails ahead of time:
+      # the Performance step starts this program, and fails when it doesn't start or can't open its database.
+      - name: Install the native compiler
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
+
+      - name: Publish with Native AOT
+        run: dotnet publish src/Keynova.Desktop -c Release -o publish
+
       # Startup, first index, first keystroke (each cold, in fresh processes) and warm typing, against
       # tools/Keynova.Benchmarks/budgets.json. The table goes to the run summary; the numbers to TestResults.
       - name: Performance
         if: runner.os != 'Linux'
         shell: bash
-        run: dotnet tools/Keynova.Benchmarks/bin/Release/net10.0/keynova-bench.dll run --summary "$GITHUB_STEP_SUMMARY" --json TestResults/benchmarks.json
+        run: dotnet tools/Keynova.Benchmarks/bin/Release/net10.0/keynova-bench.dll run --app publish --summary "$GITHUB_STEP_SUMMARY" --json TestResults/benchmarks.json
 
       - name: Performance (with Xvfb)
         if: runner.os == 'Linux'
         env:
           XDG_SESSION_TYPE: x11
-        run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dotnet tools/Keynova.Benchmarks/bin/Release/net10.0/keynova-bench.dll run --summary "$GITHUB_STEP_SUMMARY" --json TestResults/benchmarks.json
+        run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dotnet tools/Keynova.Benchmarks/bin/Release/net10.0/keynova-bench.dll run --app publish --summary "$GITHUB_STEP_SUMMARY" --json TestResults/benchmarks.json
 
       - name: Upload test results and rendered frames
         if: always()

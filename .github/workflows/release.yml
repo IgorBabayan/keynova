@@ -121,7 +121,7 @@ jobs:
           global-json-file: global.json
 
       - name: Publish
-        run: dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -p:Version=$env:VERSION "-p:UpdatePublicKey=$env:UPDATE_PUBLIC_KEY" -o publish
+        run: dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} -p:Version=$env:VERSION "-p:UpdatePublicKey=$env:UPDATE_PUBLIC_KEY" -o publish
 
       - name: Lay out the zip and the setup script
         run: dotnet run --project tools/Keynova.Packaging -c Release -- windows --version $env:VERSION --rid ${{ matrix.rid }} --publish publish --out dist --repo .
@@ -173,8 +173,20 @@ jobs:
       - name: Install packaging tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm xvfb
 
-      - name: Publish
-        run: dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} --self-contained true -p:Version="$VERSION" -p:UpdatePublicKey="$UPDATE_PUBLIC_KEY" -o publish
+      # A native program needs at least the glibc it was linked with, so it is compiled in an old distribution:
+      # linked on the runner it would not start on Ubuntu 22.04 or Debian 12. The packages require this version too
+      # (LinuxPackaging.MinimumGlibc).
+      - name: Publish (in Ubuntu 20.04, for its glibc)
+        run: |
+          docker run --rm -v "$PWD:/src" -v "$DOTNET_ROOT:/dotnet:ro" -w /src \
+            -e VERSION -e UPDATE_PUBLIC_KEY -e OWNER="$(id -u):$(id -g)" \
+            -e DOTNET_NOLOGO -e DOTNET_CLI_TELEMETRY_OPTOUT -e AVALONIA_TELEMETRY_OPTOUT \
+            -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 -e DOTNET_CLI_HOME=/tmp \
+            ubuntu:20.04 bash -euc '
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates clang libssl1.1 zlib1g-dev
+              /dotnet/dotnet publish src/Keynova.Desktop -c Release -r ${{ matrix.rid }} -p:Version="$VERSION" -p:UpdatePublicKey="$UPDATE_PUBLIC_KEY" -o publish
+              chown -R "$OWNER" /src'
 
       - name: Lay out the packages
         id: names
@@ -206,6 +218,7 @@ jobs:
           export KEYNOVA_HOME="$RUNNER_TEMP/keynova-home"
           XDG_SESSION_TYPE=x11 timeout 30 xvfb-run -a keynova || true
           grep -h "Host ready" "$KEYNOVA_HOME"/logs/*.log
+          grep -h "Database ready" "$KEYNOVA_HOME"/logs/*.log
           sudo apt-get remove -y keynova
 
       - uses: actions/upload-artifact@v6

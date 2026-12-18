@@ -161,7 +161,7 @@ public sealed class SearchIndexTests
             .ToList();
         var index = new SearchIndex(items);
 
-        // Measure the optimized code, as shipped (ReadyToRun): the JIT first runs the search unoptimized and swaps in
+        // Measure the optimized code, as shipped (Native AOT): the JIT first runs the search unoptimized and swaps in
         // the optimized version only after ~30 calls and a background delay. A single warm-up search measured that
         // first version instead, 5-20x slower, and failed on slow CI runners.
         var warmUp = System.Diagnostics.Stopwatch.StartNew();
