@@ -98,6 +98,26 @@ public sealed partial class ReleaseWorkflowTests
         }
     }
 
+    [TestMethod]
+    public void LinuxPackages_AreLinkedWithAnOldGlibc()
+    {
+        // Linked on the runner, the native program would only start on distributions at least as new as the runner.
+        var package = Jobs(Read("release.yml"))["package-linux"];
+
+        StringAssert.Contains(package, "ubuntu:20.04 bash -euc '", "glibc 2.31, as the packages require");
+        Assert.AreEqual("2.31", Keynova.Packaging.LinuxPackaging.MinimumGlibc);
+    }
+
+    [TestMethod]
+    public void TheReleasedBuild_IsStartedBeforeAnythingIsReleased()
+    {
+        var ci = Read("ci.yml");
+
+        StringAssert.Contains(ci, "run: dotnet publish src/Keynova.Desktop -c Release -o publish\n");
+        Assert.AreEqual(2, ci.Split("keynova-bench.dll run --app publish ").Length - 1, "on Windows and on Linux");
+        StringAssert.Contains(Jobs(Read("release.yml"))["package-linux"], "grep -h \"Database ready\"");
+    }
+
     [GeneratedRegex(@"dotnet publish [^\n]*")]
     private static partial Regex PublishCommand();
 

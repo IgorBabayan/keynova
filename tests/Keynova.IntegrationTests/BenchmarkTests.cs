@@ -143,6 +143,37 @@ public sealed class BenchmarkTests
     }
 
     [TestMethod]
+    public void PublishedCommand_StartsTheNativeProgram()
+    {
+        Assert.AreEqual(Path.Combine("/repo/publish", "keynova"), ReadyScenario.PublishedCommand("/repo/publish", windows: false).FileName);
+        Assert.AreEqual(Path.Combine(@"C:\publish", "keynova.exe"), ReadyScenario.PublishedCommand(@"C:\publish", windows: true).FileName);
+        Assert.IsEmpty(ReadyScenario.PublishedCommand("/repo/publish", windows: false).Prefix);
+    }
+
+    [TestMethod]
+    public void DatabaseOpened_LooksOnlyAtTheLastStart()
+    {
+        using var temp = new TempDirectory();
+        var logs = temp.Combine("logs");
+        Assert.IsFalse(ReadyScenario.DatabaseOpened(logs), "no log yet");
+
+        Directory.CreateDirectory(logs);
+        var log = Path.Combine(logs, "keynova-20261218.log");
+        File.WriteAllLines(log, ["[INF] : Host ready in 80 ms", "[INF] KeynovaDatabase: Database ready in 20 ms (schema updated)"]);
+        Assert.IsTrue(ReadyScenario.DatabaseOpened(logs));
+
+        File.AppendAllLines(log, ["[INF] : Host ready in 70 ms", "[ERR] KeynovaDatabase: Database could not be opened"]);
+        Assert.IsFalse(ReadyScenario.DatabaseOpened(logs));
+    }
+
+    [TestMethod]
+    public void Markdown_SaysWhichBuildWasStarted()
+    {
+        StringAssert.Contains(Reports.Markdown([], "Test OS"), "JIT build");
+        StringAssert.Contains(Reports.Markdown([], "Test OS", publishedApp: true), "the published Native AOT app");
+    }
+
+    [TestMethod]
     public void ReadyTimes_AreReadFromEveryLogFile_InOrder()
     {
         using var temp = new TempDirectory();
@@ -253,6 +284,9 @@ public sealed class BenchmarkTests
 
         Assert.IsTrue(RunOptions.TryParse(["run", "--runs", "3", "--budgets", "b.json", "--summary", "s.md", "--json", "r.json"], out var options, out _));
         Assert.AreEqual(new RunOptions(3, "b.json", "s.md", "r.json"), options);
+
+        Assert.IsTrue(RunOptions.TryParse(["run", "--app", "publish"], out var published, out _));
+        Assert.AreEqual("publish", published.AppDirectory);
     }
 
     [TestMethod]

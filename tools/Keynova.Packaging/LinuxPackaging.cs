@@ -11,17 +11,21 @@ public static class LinuxPackaging
 {
     public const string InstallDirectory = "/opt/keynova";
 
+    /// <summary>A native program needs the glibc it was linked with, or a newer one: Ubuntu 20.04's.</summary>
+    public const string MinimumGlibc = "2.31";
+
     /// <summary>
     /// What the self-contained build still needs from the system: ICU (for culture-aware search), fontconfig and
-    /// X11 (Avalonia). Distributions name the ICU package by version, so the common ones are offered as alternatives.
+    /// X11 (Avalonia). glibc must be at least the one in the container the release is compiled in (release.yml).
+    /// Distributions name the ICU package by version, so the common ones are offered as alternatives.
     /// </summary>
     public static readonly string[] DebianDependencies =
     [
-        "libc6", "libgcc-s1", "libstdc++6", "zlib1g", "libfontconfig1", "libx11-6", "libice6", "libsm6",
+        $"libc6 (>= {MinimumGlibc})", "libgcc-s1", "libstdc++6", "zlib1g", "libfontconfig1", "libx11-6", "libice6", "libsm6",
         "libicu78 | libicu77 | libicu76 | libicu75 | libicu74 | libicu73 | libicu72 | libicu71 | libicu70 | libicu67",
     ];
 
-    public static readonly string[] RpmDependencies = ["glibc", "libstdc++", "zlib", "fontconfig", "libicu", "libX11", "libICE", "libSM"];
+    public static readonly string[] RpmDependencies = [$"glibc >= {MinimumGlibc}", "libstdc++", "zlib", "fontconfig", "libicu", "libX11", "libICE", "libSM"];
 
     public sealed record Layout(string AppDir, string DebianRoot, string RpmRoot, string RpmSpec);
 
@@ -36,7 +40,7 @@ public static class LinuxPackaging
 
         // AppImage: everything inside one folder that AppRun starts from.
         var appDir = Files.Fresh(Path.Combine(outputDirectory, "AppDir"));
-        Files.CopyDirectory(publishDirectory, Path.Combine(appDir, "usr", "lib", Release.PackageName));
+        Files.CopyPublished(publishDirectory, Path.Combine(appDir, "usr", "lib", Release.PackageName));
         AddNotices(repositoryRoot, Path.Combine(appDir, "usr", "lib", Release.PackageName));
         Files.Write(Path.Combine(appDir, "AppRun"), AppRun(), executable: true);
         Files.Write(Path.Combine(appDir, "keynova.desktop"), DesktopEntry());
@@ -153,7 +157,7 @@ public static class LinuxPackaging
     private static void InstallTree(string publishDirectory, string root, string repositoryRoot, string icon)
     {
         var app = Path.Combine(root, InstallDirectory.TrimStart('/'));
-        Files.CopyDirectory(publishDirectory, app);
+        Files.CopyPublished(publishDirectory, app);
         AddNotices(repositoryRoot, app);
         Files.MarkExecutable(Path.Combine(app, Release.Executable));
         Directory.CreateDirectory(Path.Combine(root, "usr", "bin"));

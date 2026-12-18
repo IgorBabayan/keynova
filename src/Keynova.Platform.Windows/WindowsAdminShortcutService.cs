@@ -68,7 +68,7 @@ public static class AdminShortcutHost
         exitCode = command.Mode switch
         {
             AdminShortcutMode.Helper => AdminShortcutHelper.Run(CurrentUserSid(), self),
-            AdminShortcutMode.Install => AdminShortcutSetup.Install(command.UserSid!, HelperCommand(self, System.Reflection.Assembly.GetEntryAssembly()?.Location)),
+            AdminShortcutMode.Install => AdminShortcutSetup.Install(command.UserSid!, HelperCommand(self, Keynova.Platform.Abstractions.ProgramAssembly.FilePath)),
             _ => AdminShortcutSetup.Uninstall(command.UserSid!),
         };
         return true;
@@ -261,7 +261,7 @@ public sealed class WindowsAdminShortcutService(ILogger<WindowsAdminShortcutServ
         var mode = enabled ? "install" : "uninstall";
         var (program, arguments) = AdminShortcutHost.SelfCommand(
             Environment.ProcessPath ?? "keynova.exe",
-            System.Reflection.Assembly.GetEntryAssembly()?.Location,
+            Keynova.Platform.Abstractions.ProgramAssembly.FilePath,
             $"{AdminShortcutHost.SetupOption} {mode} {AdminShortcutHost.CurrentUserSid()}");
         try
         {

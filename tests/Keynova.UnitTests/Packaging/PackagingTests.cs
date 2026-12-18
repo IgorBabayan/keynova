@@ -260,6 +260,7 @@ public sealed class PackagingTests
             var names = zip.Entries.Select(e => e.FullName.Replace('\\', '/')).ToList();
             CollectionAssert.Contains(names, "keynova.exe");
             CollectionAssert.Contains(names, "runtimes/lib.so");
+            Assert.IsFalse(names.Any(n => n.EndsWith(".pdb", StringComparison.Ordinal) || n.EndsWith(".dbg", StringComparison.Ordinal)), "debug symbols are not shipped");
             CollectionAssert.Contains(names, "LICENSE");
             CollectionAssert.Contains(names, "THIRD-PARTY-NOTICES.txt");
         }
@@ -341,6 +342,42 @@ public sealed class PackagingTests
     }
 
     [TestMethod]
+    public void Windows_SetupRemovesTheRuntimeOfEarlierVersions()
+    {
+        var script = WindowsPackaging.SetupScript(new Release("1.0.0", "win-x64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico");
+
+        foreach (var name in new[] { "*.dll", "*.pdb", "keynova.deps.json", "keynova.runtimeconfig.json", "createdump.exe" })
+        {
+            StringAssert.Contains(script, $"Name: \"{{app}}\\{name}\"\n", name);
+        }
+    }
+
+    [TestMethod]
+    public void LinuxPackages_LeaveOutDebugSymbols()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Linux packages are built on Linux (they hold Unix links and modes).");
+        }
+
+        var layout = LinuxPackaging.Prepare(new Release("1.2.3", "linux-x64"), FakePublish("keynova"), Path.Combine(_temp, "out"), RepositoryRoot, "Igor <i@example.org>");
+
+        foreach (var root in new[] { layout.AppDir, layout.DebianRoot, layout.RpmRoot })
+        {
+            Assert.IsFalse(Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Any(f => Path.GetExtension(f) is ".pdb" or ".dbg"), root);
+        }
+    }
+
+    [TestMethod]
+    public void LinuxPackages_RequireTheGlibcTheyWereLinkedWith()
+    {
+        var release = new Release("1.2.3", "linux-x64");
+
+        StringAssert.Contains(LinuxPackaging.DebianControl(release, "Igor <i@example.org>", 1), "Depends: libc6 (>= 2.31), ");
+        StringAssert.Contains(LinuxPackaging.RpmSpec(release, "/tmp/rpm"), "glibc >= 2.31");
+    }
+
+    [TestMethod]
     public void Windows_Arm64InstallerOnlyRunsOnArm64()
     {
         var script = WindowsPackaging.SetupScript(new Release("1.0.0", "win-arm64"), @"C:\b\app", @"C:\b", @"C:\r\keynova.ico");
@@ -364,6 +401,8 @@ public sealed class PackagingTests
         File.WriteAllText(Path.Combine(publish, executable), "app");
         File.WriteAllText(Path.Combine(publish, "Keynova.dll"), "assembly");
         File.WriteAllText(Path.Combine(publish, "runtimes", "lib.so"), "native");
+        File.WriteAllText(Path.Combine(publish, "keynova.pdb"), "symbols");
+        File.WriteAllText(Path.Combine(publish, "keynova.dbg"), "symbols");
         Directory.CreateDirectory(Path.Combine(publish, "extensions", "keynova.themes"));
         File.WriteAllText(Path.Combine(publish, "extensions", "keynova.themes", "extension.json"), "{}");
         if (!OperatingSystem.IsWindows())

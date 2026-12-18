@@ -69,9 +69,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IWindowSwitcherService>(sp => new X11WindowSwitcherService(sp.GetRequiredService<LinuxSession>()));
         services.AddSingleton<IProcessService, LinuxProcessService>();
         services.AddSingleton<IAutoStartService>(_ => new LinuxAutoStartService(
-            LinuxAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
+            LinuxAutoStartService.BuildCommand(Environment.ProcessPath ?? "keynova", Keynova.Platform.Abstractions.ProgramAssembly.FilePath)));
         services.AddSingleton<IApplicationMenuService>(_ => new LinuxApplicationMenuService(
-            LinuxAutoStartService.BuildProgram(Environment.ProcessPath ?? "keynova", System.Reflection.Assembly.GetEntryAssembly()?.Location)));
+            LinuxAutoStartService.BuildProgram(Environment.ProcessPath ?? "keynova", Keynova.Platform.Abstractions.ProgramAssembly.FilePath)));
         services.AddSingleton<ISystemPowerService>(sp => new LinuxPowerService(
             sp.GetRequiredService<IProcessRunner>(), logger: sp.GetService<Microsoft.Extensions.Logging.ILogger<LinuxPowerService>>()));
         services.AddSingleton<IClipboardMonitor>(sp => new X11ClipboardMonitor(

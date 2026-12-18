@@ -63,7 +63,7 @@ public static class Budgets
 public static class Reports
 {
     /// <summary>The job summary: a table of medians against budgets, with every run for context.</summary>
-    public static string Markdown(IReadOnlyList<Verdict> verdicts, string platform)
+    public static string Markdown(IReadOnlyList<Verdict> verdicts, string platform, bool publishedApp = false)
     {
         var text = new StringBuilder();
         text.AppendLine(CultureInfo.InvariantCulture, $"### Keynova performance · {platform}");
@@ -79,7 +79,9 @@ public static class Reports
         }
 
         text.AppendLine();
-        text.AppendLine("JIT build (the released app is ReadyToRun, so it starts faster); cold measures each run in a fresh process.");
+        text.AppendLine(publishedApp
+            ? "\"App ready\" is the published Native AOT app, as released; the other measures run on the JIT. Cold measures each run in a fresh process."
+            : "JIT build (the released app is Native AOT, so it starts faster); cold measures each run in a fresh process.");
         return text.ToString();
     }
 

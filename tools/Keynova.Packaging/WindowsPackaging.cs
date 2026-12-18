@@ -25,7 +25,7 @@ public static class WindowsPackaging
 
         Directory.CreateDirectory(outputDirectory);
         var staging = Files.Fresh(Path.Combine(outputDirectory, "app"));
-        Files.CopyDirectory(publishDirectory, staging);
+        Files.CopyPublished(publishDirectory, staging);
         LinuxPackaging.AddNotices(repositoryRoot, staging);
 
         var zip = Path.Combine(outputDirectory, release.Artifacts["zip"]);
@@ -75,6 +75,11 @@ public static class WindowsPackaging
             [InstallDelete]
             ; Files of the previous version that this one no longer has.
             Type: filesandordirs; Name: "{app}\*.dll"
+            ; Up to 0.3 Keynova ran on the .NET runtime, which came with these.
+            Type: files; Name: "{app}\*.pdb"
+            Type: files; Name: "{app}\{{Release.Executable}}.deps.json"
+            Type: files; Name: "{app}\{{Release.Executable}}.runtimeconfig.json"
+            Type: files; Name: "{app}\createdump.exe"
 
             [UninstallDelete]
             ; Program files an earlier setup had to move aside while they were in use.
