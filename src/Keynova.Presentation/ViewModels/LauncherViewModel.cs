@@ -34,6 +34,14 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     private readonly IUsageStore _usage;
     private readonly InlineResultService? _inline;
+    private readonly DeferredResultService? _deferred;
+
+    /// <summary>Where a group that arrives later goes: after the instant results, before "Use … with…".</summary>
+    private int _deferredRowAt;
+    private int _deferredResultAt;
+
+    /// <summary>Hidden launchers read no files: neither for a preview nor to search their names.</summary>
+    private bool _hidden;
     private readonly ISystemPreferences _systemPreferences;
     private string? _announcedUpdate;
     private bool _explainedUnsupportedHotkey;
@@ -61,9 +69,12 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         IAliasStore? aliases = null,
         InlineResultService? inline = null,
         ISystemPreferences? systemPreferences = null,
-        Keynova.Application.Updates.UpdateService? updates = null)
+        Keynova.Application.Updates.UpdateService? updates = null,
+        DeferredResultService? deferred = null)
     {
         _inline = inline;
+        _deferred = deferred;
+        Preview = new PreviewViewModel(ui, logger);
         _systemPreferences = systemPreferences ?? new NoSystemPreferences();
         if (updates is not null)
         {
@@ -121,6 +132,9 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
     /// <summary>A command's detail page (or a list item's details), over the results.</summary>
     public DetailViewModel Detail { get; } = new();
+
+    /// <summary>The selected file, beside the results.</summary>
+    public PreviewViewModel Preview { get; }
 
     /// <summary>A command's form, over the results.</summary>
     public FormViewModel Form { get; } = new();
@@ -222,6 +236,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     /// <summary>Called by the window each time it is about to be shown.</summary>
     public void OnOpening()
     {
+        _hidden = false;
         AnimationsEnabled = AnimationsAllowed(_settings.Current.Appearance, _systemPreferences);
         CloseActionPanel();
         Recorder.Cancel();
@@ -253,7 +268,12 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             ClosePage();
         }
 
+        // Before the list resets the rows, so nothing is read or searched for a launcher nobody sees.
+        _hidden = true;
         ExitList();
+        _searchCts?.Cancel();
+        Preview.Close();
+        _deferred?.Close();
     }
 
     public void OnDeactivated()
@@ -506,9 +526,14 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             PrimaryActionTitle = string.Empty;
         }
 
+        UpdatePreview();
         SelectionChanged?.Invoke(this, EventArgs.Empty);
         UpdateAnnouncement();
     }
+
+    /// <summary>Shows the selected file beside the results, or closes the pane when the selection isn't one.</summary>
+    private void UpdatePreview() =>
+        Preview.Show(!_hidden && SelectedRow?.Item.Payload is ListItem { PreviewPath: { Length: > 0 } path } && _settings.Current.FileSearch.ShowPreview ? path : null);
 
     /// <summary>Describes a result for assistive technology: title, subtitle, caption, kind or shortcut, and position.</summary>
     public static string Describe(ResultRow row, int index, int count)
@@ -1147,6 +1172,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         CancelStream();
+        Preview.Close();
         _catalog.IndexChanged -= OnIndexChanged;
         if (_inline is not null)
         {
@@ -1154,8 +1180,10 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         }
         _searchCts?.Cancel();
         _searchCts?.Dispose();
+        _searchCts = null;
         _listCts?.Cancel();
         _listCts?.Dispose();
+        _listCts = null;
     }
 
     partial void OnQueryChanged(string value)
@@ -1184,11 +1212,12 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
 
         IReadOnlyList<LauncherRow> rows;
         List<ResultRow> results;
+        var searching = !string.IsNullOrWhiteSpace(Query);
         try
         {
-            (rows, results) = string.IsNullOrWhiteSpace(Query)
-                ? BuildEmptyState()
-                : BuildSearchResults(_search.Search(Query, ResultLimit, token), _inline?.GetResults(Query) ?? InlineResults.None);
+            (rows, results) = searching
+                ? BuildSearchResults(_search.Search(Query, ResultLimit, token), _inline?.GetResults(Query) ?? InlineResults.None)
+                : BuildEmptyState();
         }
         catch (OperationCanceledException)
         {
@@ -1196,6 +1225,131 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
         }
 
         SetRows(rows, results);
+        if (searching && !_hidden)
+        {
+            StartDeferred(Query, token);
+        }
+    }
+
+    /// <summary>
+    /// Asks for the results that take longer than a keystroke (file names). The instant results are already
+    /// shown; these are added under them when they arrive, unless the text has changed by then.
+    /// </summary>
+    private void StartDeferred(string query, CancellationToken token)
+    {
+        if (_deferred?.Search(query, token) is not { } pending)
+        {
+            return;
+        }
+
+        if (pending.IsCompletedSuccessfully)
+        {
+            AppendDeferred(pending.Result);
+            return;
+        }
+
+        _ = CompleteDeferredAsync(pending, token);
+    }
+
+    private async Task CompleteDeferredAsync(Task<IReadOnlyList<DeferredGroup>> pending, CancellationToken token)
+    {
+        try
+        {
+            var groups = await pending.ConfigureAwait(false);
+            if (groups.Count > 0)
+            {
+                RunOnUi(() =>
+                {
+                    if (!token.IsCancellationRequested && ActiveList is null && !_hidden)
+                    {
+                        AppendDeferred(groups);
+                    }
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The text changed.
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogWarning(ex, "Late results failed");
+        }
+    }
+
+    /// <summary>
+    /// Adds late groups to the rows already shown. The rows on screen are kept as they are (same objects, same
+    /// icons) and so is the selection: what Enter does never changes under the user's finger.
+    /// </summary>
+    private void AppendDeferred(IReadOnlyList<DeferredGroup> groups)
+    {
+        var added = 0;
+        foreach (var group in groups)
+        {
+            added += group.Items.Count;
+        }
+
+        if (added == 0)
+        {
+            return;
+        }
+
+        var current = Rows;
+        var rows = new List<LauncherRow>(current.Count + added + groups.Count);
+        var results = new List<ResultRow>(_results.Count + added);
+        for (var i = 0; i < _deferredRowAt; i++)
+        {
+            rows.Add(current[i]);
+        }
+
+        for (var i = 0; i < _deferredResultAt; i++)
+        {
+            results.Add(_results[i]);
+        }
+
+        foreach (var group in groups)
+        {
+            if (group.Items.Count == 0)
+            {
+                continue;
+            }
+
+            rows.Add(new GroupHeaderRow(group.Title));
+            foreach (var item in group.Items)
+            {
+                var row = new ResultRow(item, [], (item.Payload as ListItem)?.Accessory ?? string.Empty, false);
+                rows.Add(row);
+                results.Add(row);
+            }
+        }
+
+        for (var i = _deferredRowAt; i < current.Count; i++)
+        {
+            rows.Add(current[i]);
+        }
+
+        for (var i = _deferredResultAt; i < _results.Count; i++)
+        {
+            results.Add(_results[i]);
+        }
+
+        for (var i = _deferredRowAt; i < rows.Count; i++)
+        {
+            if (rows[i] is ResultRow row)
+            {
+                row.RowIndex = i;
+            }
+        }
+
+        // A second group (another provider) goes under the first.
+        _deferredRowAt += added + groups.Count(g => g.Items.Count > 0);
+        _deferredResultAt += added;
+
+        var selected = SelectedRow;
+        _results = results;
+        SelectedIndex = -1;
+        Rows = rows;
+        Select(selected is null ? 0 : IndexOf(selected));
     }
 
     private void RefreshList(IListCommand list)
@@ -1438,6 +1592,8 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
             }
         }
 
+        _deferredRowAt = rows.Count;
+        _deferredResultAt = results.Count;
         if (inline.Fallback.Count > 0)
         {
             rows.Add(new GroupHeaderRow($"Use “{Shorten(Query.Trim())}” with…"));

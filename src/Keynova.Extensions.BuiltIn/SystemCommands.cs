@@ -129,6 +129,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Keynova.Application.Catalog.IItemSource, SystemSettingsSource>();
 
         services.AddSingleton<FileIndex>();
+        services.AddSingleton<IDeferredResultProvider, FileResultProvider>();
         services.AddSingleton<ClipboardHistory>();
         services.AddHostedService<ClipboardHistoryStarter>();
         services.AddHostedService<RemindersStarter>();

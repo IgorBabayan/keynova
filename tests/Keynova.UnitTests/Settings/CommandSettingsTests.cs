@@ -262,6 +262,24 @@ public sealed class CommandSettingsTests
     }
 
     [TestMethod]
+    public async Task FilesInTheMainSearchAndThePreview_AreOnUntilTurnedOff()
+    {
+        var vm = Create();
+        Assert.IsTrue(vm.ShowFilesInMainSearch);
+        Assert.IsTrue(vm.ShowFilePreview);
+
+        vm.ShowFilesInMainSearch = false;
+        await Settle();
+        vm.ShowFilePreview = false;
+        await Settle();
+
+        Assert.IsFalse(_settings.Current.FileSearch.ShowInMainSearch);
+        Assert.IsFalse(_settings.Current.FileSearch.ShowPreview);
+        Assert.IsFalse(vm.ShowFilesInMainSearch);
+        Assert.IsFalse(vm.ShowFilePreview);
+    }
+
+    [TestMethod]
     public async Task ClipboardHistory_SettingsAreSaved()
     {
         var vm = Create();

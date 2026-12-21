@@ -108,6 +108,12 @@ public sealed record ListItem
 
     /// <summary>When set, "Show Details" opens this in the launcher.</summary>
     public DetailView? Detail { get; init; }
+
+    /// <summary>
+    /// A file or folder shown beside the results while the row is selected: the start of a text file, a
+    /// picture, or what a folder holds. The launcher reads it off the UI thread.
+    /// </summary>
+    public string? PreviewPath { get; init; }
 }
 
 /// <summary>A label and value shown beside a detail view's text (size, author, date…).</summary>
@@ -291,4 +297,28 @@ public interface IUpdatingInlineResultProvider : IInlineResultProvider
 {
     /// <summary>May be raised on any thread.</summary>
     event EventHandler? ResultsChanged;
+}
+
+/// <summary>
+/// Adds a group to the main search after the instant results, for sources too large to search on the UI thread
+/// on every keystroke (file names). The group appears when it is ready; typing on cancels it.
+/// </summary>
+public interface IDeferredResultProvider
+{
+    /// <summary>Stable identifier, such as <c>keynova.files-in-search</c>.</summary>
+    string Id { get; }
+
+    /// <summary>The group's header.</summary>
+    string Title { get; }
+
+    /// <summary>Checked on the UI thread before every search: false costs nothing.</summary>
+    bool IsEnabled => true;
+
+    /// <summary>Called on the UI thread; must not block. Move the work to the thread pool and honour the token.</summary>
+    Task<IReadOnlyList<ListItem>> SearchAsync(string query, CancellationToken cancellationToken);
+
+    /// <summary>The launcher was hidden; release anything that is only needed while it is open.</summary>
+    void OnClosed()
+    {
+    }
 }

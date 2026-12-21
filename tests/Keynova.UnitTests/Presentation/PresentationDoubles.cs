@@ -32,7 +32,7 @@ internal sealed class NullIconCache : IIconCache
 
 internal sealed class LauncherFixture : IDisposable
 {
-    public LauncherFixture(bool index = true)
+    public LauncherFixture(bool index = true, InlineResultService? inline = null, DeferredResultService? deferred = null)
     {
         Command = new FakeCommand("keynova.reindex", "Rebuild Application Index", "refresh", hidesLauncher: false);
         Catalog = new ApplicationCatalog(Discovery, new CommandRegistry([Command]), Settings, new CatalogRefresher(), NullLogger<ApplicationCatalog>.Instance);
@@ -52,7 +52,9 @@ internal sealed class LauncherFixture : IDisposable
             Icons,
             new ImmediateUiDispatcher(),
             new ShortcutRecorderViewModel(Settings, Shortcuts, Catalog),
-            NullLogger<LauncherViewModel>.Instance);
+            NullLogger<LauncherViewModel>.Instance,
+            inline: inline,
+            deferred: deferred);
     }
 
     public FakeDiscoveryService Discovery { get; } = new();

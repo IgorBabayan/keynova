@@ -29,7 +29,8 @@ public static class ServiceCollectionExtensions
             sp.GetService<Keynova.Application.Storage.IAliasStore>(),
             sp.GetService<Keynova.Application.Search.InlineResultService>(),
             sp.GetService<ISystemPreferences>(),
-            sp.GetService<Keynova.Application.Updates.UpdateService>()));
+            sp.GetService<Keynova.Application.Updates.UpdateService>(),
+            sp.GetService<Keynova.Application.Search.DeferredResultService>()));
         services.AddSingleton<LauncherController>();
         services.AddSingleton<TrayController>();
         services.AddSingleton(sp => new ReminderAlertController(

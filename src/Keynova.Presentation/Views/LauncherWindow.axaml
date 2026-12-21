@@ -59,6 +59,43 @@
             <!-- Read out when it appears or changes: errors, confirmations, "copied". -->
             <TextBlock x:Name="NoticeText" Text="{Binding Notice}" AutomationProperties.LiveSetting="Polite" />
           </Border>
+          <!-- The selected file: the start of its text or the picture, and its details. Only there for file results. -->
+          <Border x:Name="PreviewPane" DockPanel.Dock="Right" Classes="preview-pane" IsVisible="{Binding Preview.IsOpen}"
+                  AutomationProperties.Name="{Binding Preview.Title, StringFormat='Preview of {0}'}">
+            <Grid RowDefinitions="*,Auto">
+              <Panel Margin="14,12,14,10">
+                <LayoutTransformControl x:Name="PreviewRotator" IsVisible="{Binding Preview.HasImage}"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <Image x:Name="PreviewImage" Source="{Binding Preview.Image}" Stretch="Uniform" StretchDirection="DownOnly"
+                         RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="{Binding Preview.Title}" />
+                </LayoutTransformControl>
+                <ScrollViewer x:Name="PreviewScroll" IsVisible="{Binding Preview.HasText}"
+                              HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                  <TextBlock x:Name="PreviewText" Classes="preview-text" Text="{Binding Preview.Text}" />
+                </ScrollViewer>
+                <StackPanel x:Name="PreviewPlaceholder" IsVisible="{Binding Preview.ShowsPlaceholder}" VerticalAlignment="Center" Spacing="10">
+                  <c:IconPath Classes="icon preview" Data="{Binding Preview.IconKey, Converter={x:Static c:IconGeometryConverter.Instance}}"
+                              AutomationProperties.AccessibilityView="Raw" />
+                  <TextBlock Classes="state-detail" Text="{Binding Preview.Message}" TextWrapping="Wrap" TextAlignment="Center" />
+                </StackPanel>
+              </Panel>
+              <Border Grid.Row="1" Classes="preview-details">
+                <StackPanel Spacing="6">
+                  <TextBlock x:Name="PreviewTitle" Classes="preview-title" Text="{Binding Preview.Title}" />
+                  <ItemsControl x:Name="PreviewMetadata" ItemsSource="{Binding Preview.Metadata}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="ext:DetailMetadata">
+                        <Grid ColumnDefinitions="Auto,*" Margin="0,2">
+                          <TextBlock Classes="metadata-label" Text="{Binding Label}" />
+                          <TextBlock Grid.Column="1" Classes="preview-value" Text="{Binding Value}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Border>
           <ScrollViewer x:Name="ResultsScroller"
                         HorizontalScrollBarVisibility="Disabled"
                         VerticalScrollBarVisibility="Auto">

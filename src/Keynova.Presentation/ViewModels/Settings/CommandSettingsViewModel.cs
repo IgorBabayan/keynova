@@ -394,6 +394,18 @@ public sealed partial class CommandSettingsViewModel : ObservableObject
         set => Save(s => s with { FileSearch = s.FileSearch with { IncludeHidden = value } });
     }
 
+    public bool ShowFilesInMainSearch
+    {
+        get => _settings.Current.FileSearch.ShowInMainSearch;
+        set => Save(s => s with { FileSearch = s.FileSearch with { ShowInMainSearch = value } });
+    }
+
+    public bool ShowFilePreview
+    {
+        get => _settings.Current.FileSearch.ShowPreview;
+        set => Save(s => s with { FileSearch = s.FileSearch with { ShowPreview = value } });
+    }
+
     [RelayCommand]
     private async Task AddFileSearchFolderAsync()
     {
@@ -489,6 +501,8 @@ public sealed partial class CommandSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(HasSnippets));
         OnPropertyChanged(nameof(UsesHomeFolder));
         OnPropertyChanged(nameof(IncludeHiddenFiles));
+        OnPropertyChanged(nameof(ShowFilesInMainSearch));
+        OnPropertyChanged(nameof(ShowFilePreview));
         OnPropertyChanged(nameof(ClipboardHistoryEnabled));
         OnPropertyChanged(nameof(ClipboardMaxEntries));
         OnPropertyChanged(nameof(HasExcludedApplications));

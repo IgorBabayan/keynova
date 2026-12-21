@@ -32,5 +32,16 @@ public static class HeadlessSetup
     /// <summary>Runs <paramref name="test"/> on the Avalonia UI thread.</summary>
     public static void Run(Action test) => Session.Dispatch(test, CancellationToken.None).GetAwaiter().GetResult();
 
-    public static void Run(Func<Task> test) => Session.Dispatch(test, CancellationToken.None).GetAwaiter().GetResult();
+    /// <summary>
+    /// Runs an asynchronous <paramref name="test"/> on the Avalonia UI thread and waits for all of it. The session
+    /// only waits for a test that returns a <see cref="Task{TResult}"/>: handed a plain <see cref="Task"/> it returns
+    /// at the first await, and everything after it (assertions included) would never count.
+    /// </summary>
+    public static void Run(Func<Task> test) => Session.Dispatch(
+        async () =>
+        {
+            await test();
+            return true;
+        },
+        CancellationToken.None).GetAwaiter().GetResult();
 }

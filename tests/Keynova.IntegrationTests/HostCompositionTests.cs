@@ -83,6 +83,11 @@ public sealed class HostCompositionTests
             new[] { "keynova.calculator", "keynova.unit-converter", "keynova.currency-converter", "keynova.emoji-shortcodes", "keynova.timers", "keynova.colors", "keynova.open-url", "keynova.search-shortcuts", "keynova.quick-links", "keynova.web-search", "keynova.ask-ai-search" },
             providers,
             "calculation first, then unit and currency conversions and emoji shortcodes; search shortcuts before Quick Links; the web search stays the first fallback, Ask AI comes after it");
+        CollectionAssert.AreEqual(
+            new[] { "keynova.files-in-search" },
+            host.Services.GetServices<Keynova.Extensions.Abstractions.IDeferredResultProvider>().Select(p => p.Id).ToArray(),
+            "file names join the main search");
+        Assert.IsNotNull(host.Services.GetRequiredService<Keynova.Application.Search.DeferredResultService>());
         Assert.IsInstanceOfType<Keynova.Presentation.Services.LauncherController>(host.Services.GetRequiredService<Keynova.Application.Launcher.ICommandPresenter>());
         Assert.AreEqual(OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && Keynova.Platform.Linux.LinuxSession.Current.IsX11), host.Services.GetRequiredService<Keynova.Platform.Abstractions.IPasteService>().IsSupported);
         Assert.IsNotNull(host.Services.GetRequiredService<Keynova.Platform.Abstractions.IAlertSoundService>(), "timers and reminders can play the system's sound");

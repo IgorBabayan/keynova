@@ -557,6 +557,43 @@
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
 
+  <!-- The selected file, beside the results -->
+  <Style Selector="Border.preview-pane">
+    <Setter Property="Width" Value="320" />
+    <Setter Property="BorderThickness" Value="1,0,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+  </Style>
+  <Style Selector="TextBlock.preview-text">
+    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="LineHeight" Value="16" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <!-- Lines are cut at the pane's edge: wrapping would cost a layout of every line for text nobody reads here. -->
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style Selector="c|IconPath.icon.preview">
+    <Setter Property="Width" Value="44" />
+    <Setter Property="Height" Value="44" />
+    <Setter Property="StrokeThickness" Value="1.2" />
+    <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <Style Selector="Border.preview-details">
+    <Setter Property="Padding" Value="14,10,14,12" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+  </Style>
+  <Style Selector="TextBlock.preview-title">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.preview-value">
+    <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Margin" Value="12,0,0,0" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
   <!-- Thin, unobtrusive scrollbars -->
   <Style Selector="ScrollBar:vertical">
     <Setter Property="Width" Value="6" />
