@@ -136,7 +136,7 @@ public sealed class CommandSettingsModelTests
         {
             WebSearch = new WebSearchSettings { Engine = WebSearchEngine.DuckDuckGo },
             QuickLinks = [new QuickLink { Id = "gh", Name = "GitHub", Url = "https://github.com/search?q={query}", Keyword = "gh" }],
-            FileSearch = new FileSearchSettings { Folders = ["/tmp/a"], IncludeHidden = true },
+            FileSearch = new FileSearchSettings { Folders = ["/tmp/a"], IncludeHidden = true, ShowPreview = false },
             ClipboardHistory = new ClipboardHistorySettings { Enabled = true, MaxEntries = 120, ExcludedApplications = ["vault.exe"] },
         };
 
@@ -149,6 +149,13 @@ public sealed class CommandSettingsModelTests
         Assert.AreEqual("gh", read.QuickLinks.Single().Keyword);
         Assert.IsTrue(read.FileSearch.IncludeHidden);
         CollectionAssert.AreEqual(new[] { "/tmp/a" }, read.FileSearch.Folders.ToArray());
+        Assert.IsFalse(read.FileSearch.ShowPreview);
+        Assert.IsTrue(read.FileSearch.ShowInMainSearch);
+
+        // A settings file written before files joined the main search: both are on.
+        var older = SettingsJson.Deserialize("""{ "fileSearch": { "folders": ["/tmp/a"], "includeHidden": true } }""")!;
+        Assert.IsTrue(older.FileSearch.ShowInMainSearch);
+        Assert.IsTrue(older.FileSearch.ShowPreview);
         Assert.AreEqual(120, read.ClipboardHistory.MaxEntries);
         Assert.IsTrue(read.ClipboardHistory.Enabled);
     }

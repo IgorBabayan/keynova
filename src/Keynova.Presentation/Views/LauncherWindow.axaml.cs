@@ -102,6 +102,20 @@ public partial class LauncherWindow : Window
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => DetailScroll.ScrollToEnd(), Avalonia.Threading.DispatcherPriority.Loaded);
             }
         };
+        viewModel.Preview.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PreviewViewModel.Rotation))
+            {
+                // A phone photo is stored on its side with a note saying so.
+                var angle = viewModel.Preview.Rotation;
+                PreviewRotator.LayoutTransform = angle == 0 ? null : new Avalonia.Media.RotateTransform(angle);
+            }
+            else if (e.PropertyName == nameof(PreviewViewModel.Text))
+            {
+                // Another file starts at its first line.
+                PreviewScroll.Offset = default;
+            }
+        };
         viewModel.Recorder.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ShortcutRecorderViewModel.IsOpen))

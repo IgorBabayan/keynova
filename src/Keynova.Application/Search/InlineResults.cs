@@ -86,3 +86,101 @@ public sealed class InlineResultService
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }
+
+/// <summary>A group that arrived after the instant results.</summary>
+public sealed record DeferredGroup(string Title, IReadOnlyList<SearchItem> Items);
+
+/// <summary>Asks the deferred providers (file names) about the main search text. A failing provider is skipped, never fatal.</summary>
+public sealed class DeferredResultService
+{
+    private readonly IDeferredResultProvider[] _providers;
+    private readonly ILogger<DeferredResultService> _logger;
+
+    public DeferredResultService(IEnumerable<IDeferredResultProvider> providers, ILogger<DeferredResultService>? logger = null)
+    {
+        _providers = providers.ToArray();
+        _logger = logger ?? NullLogger<DeferredResultService>.Instance;
+    }
+
+    /// <summary>
+    /// Starts every enabled provider, or returns null when none is: the launcher then has nothing to wait for.
+    /// Called on the UI thread; the providers do their work on the thread pool.
+    /// </summary>
+    public Task<IReadOnlyList<DeferredGroup>>? Search(string query, CancellationToken cancellationToken)
+    {
+        var trimmed = query.Trim();
+        if (trimmed.Length == 0)
+        {
+            return null;
+        }
+
+        List<(IDeferredResultProvider Provider, Task<IReadOnlyList<ListItem>> Task)>? running = null;
+        foreach (var provider in _providers)
+        {
+            try
+            {
+                if (provider.IsEnabled)
+                {
+                    (running ??= []).Add((provider, provider.SearchAsync(trimmed, cancellationToken)));
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "Deferred provider {Provider} failed", provider.Id);
+            }
+        }
+
+        return running is null ? null : CollectAsync(running, cancellationToken);
+    }
+
+    /// <summary>The launcher was hidden.</summary>
+    public void Close()
+    {
+        foreach (var provider in _providers)
+        {
+            try
+            {
+                provider.OnClosed();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "Closing {Provider} failed", provider.Id);
+            }
+        }
+    }
+
+    private async Task<IReadOnlyList<DeferredGroup>> CollectAsync(List<(IDeferredResultProvider Provider, Task<IReadOnlyList<ListItem>> Task)> running, CancellationToken cancellationToken)
+    {
+        var groups = new List<DeferredGroup>(running.Count);
+        foreach (var (provider, task) in running)
+        {
+            IReadOnlyList<ListItem> items;
+            try
+            {
+                items = await task.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(ex, "Deferred provider {Provider} failed", provider.Id);
+                continue;
+            }
+
+            if (items.Count > 0)
+            {
+                var converted = new SearchItem[items.Count];
+                for (var i = 0; i < converted.Length; i++)
+                {
+                    converted[i] = SearchItems.FromListItem(items[i]);
+                }
+
+                groups.Add(new DeferredGroup(provider.Title, converted));
+            }
+        }
+
+        return groups;
+    }
+}

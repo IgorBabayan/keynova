@@ -172,6 +172,97 @@ public sealed class FileSearchTests
     }
 
     [TestMethod]
+    public async Task Search_KeepsOnlyTheBestMatchesInOrder()
+    {
+        using var temp = new TempDirectory();
+        for (var i = 0; i < 300; i++)
+        {
+            temp.WriteFile($"many/note-{i:D3}.txt", [1]);
+        }
+
+        temp.WriteFile("many/note", [1]);
+        temp.WriteFile("deeper/than/the/rest/note-000.txt", [1]);
+        var settings = new InMemorySettingsService();
+        await settings.UpdateAsync(s => s with { FileSearch = new FileSearchSettings { Folders = [temp.Path] } });
+        using var index = new FileIndex(settings);
+        var snapshot = await index.GetAsync();
+
+        var top = snapshot.Search("note", 4, CancellationToken.None);
+
+        Assert.HasCount(4, top);
+        Assert.AreEqual("note", Path.GetFileName(top[0].Path), "the exact name wins over three hundred longer ones");
+        Assert.IsTrue(top.Skip(1).All(e => Path.GetFileName(e.Path).StartsWith("note-", StringComparison.Ordinal)));
+        Assert.IsFalse(top.Any(e => e.Path.Contains("deeper", StringComparison.Ordinal)), "of equal names, the shorter path comes first");
+        CollectionAssert.AreEqual(
+            snapshot.Search("note", 400, CancellationToken.None).Take(4).Select(e => e.Path).ToArray(),
+            top.Select(e => e.Path).ToArray(),
+            "a short list is the start of the long one");
+        Assert.IsEmpty(snapshot.Search("note", 0, CancellationToken.None));
+    }
+
+    [TestMethod]
+    public async Task TheMainSearch_FindsFilesByName()
+    {
+        var (temp, settings) = await TreeAsync();
+        using var _ = temp;
+        for (var i = 0; i < 10; i++)
+        {
+            temp.WriteFile($"Documents/archive/report-{i}.txt", [1]);
+        }
+
+        using var index = new FileIndex(settings);
+        var shell = new FakeShell();
+        var provider = new FileResultProvider(index, shell, new FakeClipboard(), settings);
+        Assert.AreEqual("Files", provider.Title);
+        Assert.IsTrue(provider.IsEnabled);
+
+        Assert.IsEmpty(await provider.SearchAsync("r", CancellationToken.None), "one letter says nothing about what is wanted");
+        Assert.IsFalse(index.IsLoaded, "and doesn't build the index");
+
+        var results = await provider.SearchAsync(" report ", CancellationToken.None);
+        Assert.HasCount(FileResultProvider.ResultLimit, results, "few enough to leave the applications in view");
+        Assert.AreEqual("report", results[0].Title);
+        var path = Path.Combine(temp.Path, "Documents", "report");
+        Assert.AreEqual(path, results[0].PreviewPath, "the selected file is previewed");
+        Assert.AreEqual("Open File", results[0].Actions[0].Title);
+        await results[0].Actions[0].Execute(CancellationToken.None);
+        Assert.AreEqual(path, shell.OpenedPaths.Single());
+
+        var folder = (await provider.SearchAsync("keynova", CancellationToken.None)).Single();
+        Assert.AreEqual("Folder", folder.Accessory);
+        Assert.IsEmpty(await provider.SearchAsync("nothing-like-this", CancellationToken.None));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => provider.SearchAsync("report", new CancellationToken(true)));
+
+        await settings.UpdateAsync(s => s with { FileSearch = s.FileSearch with { ShowInMainSearch = false } });
+        Assert.IsFalse(provider.IsEnabled, "turned off in Settings");
+        await settings.UpdateAsync(s => s with { FileSearch = s.FileSearch with { ShowInMainSearch = true }, DisabledCommands = [SearchFilesCommand.CommandId] });
+        Assert.IsFalse(provider.IsEnabled, "turning Search Files off turns its results off everywhere");
+    }
+
+    [TestMethod]
+    public async Task AfterTheLauncherCloses_TheMainSearchGivesTheIndexBack()
+    {
+        var (temp, settings) = await TreeAsync();
+        using var _ = temp;
+        using var index = new FileIndex(settings);
+        var provider = new FileResultProvider(index, new FakeShell(), new FakeClipboard(), settings);
+        await provider.SearchAsync("report", CancellationToken.None);
+        Assert.IsTrue(index.IsLoaded);
+
+        var original = FileIndex.ReleaseAfter;
+        FileIndex.ReleaseAfter = TimeSpan.FromMilliseconds(50);
+        try
+        {
+            provider.OnClosed();
+            Assert.IsTrue(SpinWait.SpinUntil(() => !index.IsLoaded, TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            FileIndex.ReleaseAfter = original;
+        }
+    }
+
+    [TestMethod]
     public async Task TypedPaths_OpenFilesAndFolders()
     {
         var (temp, _) = await TreeAsync();

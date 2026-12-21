@@ -70,6 +70,12 @@ public sealed record FileSearchSettings
 
     public bool IncludeHidden { get; set; }
 
+    /// <summary>Files and folders whose names match also show in the main search, under the applications and commands.</summary>
+    public bool ShowInMainSearch { get; set; } = true;
+
+    /// <summary>Show the start of a text file, or a picture, beside the results while a file is selected.</summary>
+    public bool ShowPreview { get; set; } = true;
+
     public FileSearchSettings Normalize() => this with
     {
         Folders = (Folders ?? []).Where(f => !string.IsNullOrWhiteSpace(f)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),

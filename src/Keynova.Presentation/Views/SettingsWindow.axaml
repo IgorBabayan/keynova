@@ -808,6 +808,22 @@
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding CommandSettings.IncludeHiddenFiles}" />
             </Grid>
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Show files in the main search" />
+                <TextBlock Classes="detail" Text="Files and folders whose names match, under the applications and commands." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" x:Name="FilesInMainSearchSwitch" IsChecked="{Binding CommandSettings.ShowFilesInMainSearch}"
+                            AutomationProperties.Name="Show files in the main search" />
+            </Grid>
+            <Grid Classes="setting" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="label">
+                <TextBlock Text="Preview the selected file" />
+                <TextBlock Classes="detail" Text="The start of a text file, or a picture, beside the results." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" x:Name="FilePreviewSwitch" IsChecked="{Binding CommandSettings.ShowFilePreview}"
+                            AutomationProperties.Name="Preview the selected file" />
+            </Grid>
 
             <!-- Clipboard History -->
             <TextBlock Classes="group-title" Text="Clipboard History" />

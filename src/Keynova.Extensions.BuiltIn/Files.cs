@@ -36,6 +36,7 @@ internal static class FileItems
             IconKey = isDirectory ? "folder" : "file",
             Accessory = isDirectory ? "Folder" : null,
             Actions = actions,
+            PreviewPath = path,
         };
     }
 
@@ -272,7 +273,9 @@ public sealed class FileIndex : IDisposable
                 return [];
             }
 
-            var matches = new List<(int Score, int Index)>();
+            // Only the best `limit` are kept, in order, so a short text matching half the index is neither
+            // collected nor sorted: most matches fail one comparison against the current last place.
+            var best = new List<(int Score, int Index)>(Math.Clamp(limit, 0, 64) + 1);
             for (var i = 0; i < Entries.Length; i++)
             {
                 if ((i & 0x3FFF) == 0)
@@ -290,18 +293,49 @@ public sealed class FileIndex : IDisposable
                     }
                 }
 
-                if (score > 0)
+                if (score <= 0 || limit <= 0)
                 {
-                    matches.Add((score - Math.Min(name.Length, 99), i));
+                    continue;
+                }
+
+                var candidate = (Score: score - Math.Min(name.Length, 99), Index: i);
+                if (best.Count == limit && !Better(candidate, best[^1]))
+                {
+                    continue;
+                }
+
+                var at = best.Count;
+                while (at > 0 && Better(candidate, best[at - 1]))
+                {
+                    at--;
+                }
+
+                best.Insert(at, candidate);
+                if (best.Count > limit)
+                {
+                    best.RemoveAt(limit);
                 }
             }
 
-            return matches
-                .OrderByDescending(m => m.Score)
-                .ThenBy(m => Entries[m.Index].Path.Length)
-                .Take(limit)
-                .Select(m => Entries[m.Index])
-                .ToArray();
+            var result = new Entry[best.Count];
+            for (var i = 0; i < result.Length; i++)
+            {
+                result[i] = Entries[best[i].Index];
+            }
+
+            return result;
+        }
+
+        /// <summary>Higher score first, then the shorter path, then the order they were found in.</summary>
+        private bool Better((int Score, int Index) a, (int Score, int Index) b)
+        {
+            if (a.Score != b.Score)
+            {
+                return a.Score > b.Score;
+            }
+
+            var byLength = Entries[a.Index].Path.Length - Entries[b.Index].Path.Length;
+            return byLength != 0 ? byLength < 0 : a.Index < b.Index;
         }
 
         private static int Score(ReadOnlySpan<char> name, string word, string query)
@@ -407,5 +441,62 @@ public sealed class SearchFilesCommand(FileIndex index, IShellService shell, ICl
             .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
             .Select(p => FileItems.Create(p, true, shell, clipboard, home))
             .ToArray();
+    }
+}
+
+/// <summary>
+/// Shows files and folders whose names match in the main search, under the applications and commands. It shares
+/// Search Files' index and never searches on the UI thread.
+/// </summary>
+public sealed class FileResultProvider(FileIndex index, IShellService shell, IClipboardService clipboard, ISettingsService settings) : IDeferredResultProvider
+{
+    public const string ProviderId = "keynova.files-in-search";
+
+    /// <summary>Few enough to leave the applications and commands in view.</summary>
+    public const int ResultLimit = 6;
+
+    /// <summary>One letter matches most of the index and says nothing about what is wanted.</summary>
+    public const int MinQueryLength = 2;
+
+    private static readonly Task<IReadOnlyList<ListItem>> Nothing = Task.FromResult<IReadOnlyList<ListItem>>([]);
+
+    public string Id => ProviderId;
+
+    public string Title => "Files";
+
+    public bool IsEnabled
+    {
+        get
+        {
+            var current = settings.Current;
+            return current.FileSearch.ShowInMainSearch && !current.DisabledCommands.Contains(SearchFilesCommand.CommandId, StringComparer.Ordinal);
+        }
+    }
+
+    public Task<IReadOnlyList<ListItem>> SearchAsync(string query, CancellationToken cancellationToken)
+    {
+        query = query.Trim();
+        return query.Length < MinQueryLength ? Nothing : SearchCoreAsync(index.GetAsync(), query, cancellationToken);
+    }
+
+    public void OnClosed() => index.ScheduleRelease();
+
+    private async Task<IReadOnlyList<ListItem>> SearchCoreAsync(Task<FileIndex.Snapshot> loading, string query, CancellationToken cancellationToken)
+    {
+        var snapshot = await loading.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var matches = await Task.Run(() => snapshot.Search(query, ResultLimit, cancellationToken), cancellationToken).ConfigureAwait(false);
+        if (matches.Count == 0)
+        {
+            return [];
+        }
+
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var items = new ListItem[matches.Count];
+        for (var i = 0; i < items.Length; i++)
+        {
+            items[i] = FileItems.Create(matches[i].Path, matches[i].IsDirectory, shell, clipboard, home);
+        }
+
+        return items;
     }
 }

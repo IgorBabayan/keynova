@@ -61,7 +61,8 @@ public sealed class ScreenReaderTests
         {
             ui.Show(section);
             LauncherUi.Pump();
-            foreach (var control in ui.Window.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && AccessibleLabels.IsInput(c)))
+            // A slider's own track buttons are parts of it, not inputs to name: the slider is what is announced.
+            foreach (var control in ui.Window.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && AccessibleLabels.IsInput(c) && c.TemplatedParent is not Slider))
             {
                 if (string.IsNullOrWhiteSpace(AccessibleLabels.NameOf(control)))
                 {
