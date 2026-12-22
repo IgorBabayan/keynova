@@ -25,6 +25,7 @@ public sealed class TrayController : IDisposable
     private TrayIcon? _icon;
     private TrayIcons? _icons;
     private Avalonia.Application? _application;
+    private IDisposable? _menuPlacement;
     private int _disposed;
 
     public TrayController(
@@ -70,6 +71,7 @@ public sealed class TrayController : IDisposable
     public void Attach(Avalonia.Application application)
     {
         _application = application;
+        _menuPlacement = TrayMenuPlacement.Watch();
         _icon = new TrayIcon
         {
             ToolTipText = "Keynova",
@@ -90,6 +92,7 @@ public sealed class TrayController : IDisposable
         }
 
         _settings.Changed -= OnSettingsChanged;
+        _menuPlacement?.Dispose();
         if (_icon is not null)
         {
             _icon.IsVisible = false;
