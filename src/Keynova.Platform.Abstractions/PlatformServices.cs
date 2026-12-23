@@ -186,6 +186,9 @@ public interface IAdminShortcutService
 
 public readonly record struct ScreenPoint(int X, int Y);
 
+/// <summary>A monitor's area without taskbars, in physical pixels, and its scale factor (1.0 = 96 DPI).</summary>
+public readonly record struct MonitorArea(int X, int Y, int Width, int Height, double Scaling);
+
 public interface IWindowPlacementService
 {
     /// <summary>The mouse cursor position in physical screen pixels, when the platform exposes it.</summary>
@@ -193,6 +196,12 @@ public interface IWindowPlacementService
 
     /// <summary>The centre of another application's window that is in front, in physical pixels; null when unknown.</summary>
     ScreenPoint? GetActiveWindowCenter() => null;
+
+    /// <summary>
+    /// The monitor at (or nearest to) <paramref name="point"/>, or the primary one when it is null, as the system
+    /// reports it right now; null when the platform leaves this to the UI framework.
+    /// </summary>
+    MonitorArea? GetMonitorArea(ScreenPoint? point) => null;
 }
 
 /// <summary>User preferences the operating system exposes to applications.</summary>

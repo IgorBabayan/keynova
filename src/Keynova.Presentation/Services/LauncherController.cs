@@ -115,12 +115,15 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
         _theme?.Refresh();
         _viewModel.OnOpening();
         ApplyAppearance(_window, appearance);
-        if (!_window.IsVisible)
-        {
-            Position(_window, appearance);
-        }
+        var placed = _window.IsVisible ? null : Position(_window, appearance);
 
         _window.Show();
+        if (placed is { } position && _window.Position != position)
+        {
+            // Showing it moved it, e.g. Windows resizing it for a monitor with another scale.
+            _window.Position = position;
+        }
+
         _window.UpdateShellMode();
         _window.Activate();
         _window.FocusActiveInput();
@@ -151,25 +154,39 @@ public sealed class LauncherController : ILauncherController, ICommandPresenter,
         window.TransparencyLevelHint = LauncherWindow.TransparencyHintFor(appearance.EnableBlur, window.CompositorDrawsFrame);
     }
 
-    private void Position(LauncherWindow window, AppearanceSettings appearance)
+    /// <summary>
+    /// Puts the hidden window in place. Returns the position it must still have once shown, when the platform reports
+    /// monitors itself; null otherwise (on Linux the window manager has the last word).
+    /// </summary>
+    private PixelPoint? Position(LauncherWindow window, AppearanceSettings appearance)
     {
-        var screens = window.Screens;
         var target = LauncherPlacement.ChoosePoint(
             appearance.Monitor,
             _placement.GetCursorPosition(),
             appearance.Monitor == LauncherMonitor.ActiveWindow ? _placement.GetActiveWindowCenter() : null);
+        if (_placement.GetMonitorArea(target) is { } area)
+        {
+            var position = Compute(new PixelRect(area.X, area.Y, area.Width, area.Height), area.Scaling);
+            window.Position = position;
+            return position;
+        }
+
+        var screens = window.Screens;
         var screen = (target is { } point ? screens.ScreenFromPoint(new PixelPoint(point.X, point.Y)) : screens.Primary)
             ?? screens.ScreenFromWindow(window)
             ?? screens.Primary;
         if (screen is null)
         {
             _logger.LogWarning("No screen information available; using the default window position");
-            return;
+            return null;
         }
 
-        window.Position = LauncherPlacement.Compute(
-            screen.WorkingArea,
-            screen.Scaling,
+        window.Position = Compute(screen.WorkingArea, screen.Scaling);
+        return null;
+
+        PixelPoint Compute(PixelRect workArea, double scaling) => LauncherPlacement.Compute(
+            workArea,
+            scaling,
             new Size(window.Width, window.Height),
             appearance.MaxWindowHeight * appearance.Scale,
             appearance.Position,
