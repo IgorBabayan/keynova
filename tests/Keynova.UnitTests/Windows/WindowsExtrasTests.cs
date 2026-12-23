@@ -134,3 +134,36 @@ public sealed class IconCenteringTests
         Assert.AreEqual(Matrix.Identity, IconPath.Fit(new Rect(0, 0, 10, 10), default));
     }
 }
+
+[TestClass]
+public sealed class MonitorAreaTests
+{
+    [TestMethod]
+    public void WorkAreaAndDpi_AreConverted()
+    {
+        var work = new Keynova.Platform.Windows.Native.WindowNative.RECT { Left = -2560, Top = 40, Right = 0, Bottom = 1440 };
+
+        Assert.AreEqual(new MonitorArea(-2560, 40, 2560, 1400, 1.5), WindowsWindowPlacementService.ToMonitorArea(work, 144));
+        Assert.AreEqual(1.0, WindowsWindowPlacementService.ToMonitorArea(work, 0)!.Value.Scaling, "unknown DPI");
+    }
+
+    [TestMethod]
+    public void EmptyWorkArea_IsNoMonitor()
+    {
+        Assert.IsNull(WindowsWindowPlacementService.ToMonitorArea(default, 96));
+    }
+
+    [TestMethod]
+    public void OnWindows_AMonitorIsAlwaysFound()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Reads the monitors of Windows.");
+            return;
+        }
+
+        var placement = new WindowsWindowPlacementService();
+        Assert.IsNotNull(placement.GetMonitorArea(null), "the primary monitor");
+        Assert.IsNotNull(placement.GetMonitorArea(new ScreenPoint(-100_000, -100_000)), "the nearest one to a point outside every monitor");
+    }
+}

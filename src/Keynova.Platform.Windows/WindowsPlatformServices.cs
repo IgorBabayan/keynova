@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Keynova.Platform.Windows;
 
 [SupportedOSPlatform("windows")]
-public sealed class WindowsWindowPlacementService : IWindowPlacementService
+public sealed unsafe class WindowsWindowPlacementService : IWindowPlacementService
 {
     public ScreenPoint? GetCursorPosition() =>
         NativeMethods.GetCursorPos(out var point) ? new ScreenPoint(point.X, point.Y) : null;
@@ -25,6 +25,30 @@ public sealed class WindowsWindowPlacementService : IWindowPlacementService
 
         return new ScreenPoint(rect.Left + ((rect.Right - rect.Left) / 2), rect.Top + ((rect.Bottom - rect.Top) / 2));
     }
+
+    /// <summary>
+    /// Asks Windows each time. Avalonia looks monitors up in a list it keeps, which can miss the current monitor after
+    /// the displays changed (a game switching mode, a monitor waking up).
+    /// </summary>
+    public MonitorArea? GetMonitorArea(ScreenPoint? point)
+    {
+        var at = point is { } p ? new NativeMethods.POINT { X = p.X, Y = p.Y } : default;
+        var monitor = WindowNative.MonitorFromPoint(at, point is null ? WindowNative.MONITOR_DEFAULTTOPRIMARY : WindowNative.MONITOR_DEFAULTTONEAREST);
+        var info = new WindowNative.MONITORINFO { cbSize = (uint)sizeof(WindowNative.MONITORINFO) };
+        if (monitor == 0 || !WindowNative.GetMonitorInfo(monitor, ref info))
+        {
+            return null;
+        }
+
+        var dpi = WindowNative.GetDpiForMonitor(monitor, WindowNative.MDT_EFFECTIVE_DPI, out var dpiX, out _) == 0 ? dpiX : 0;
+        return ToMonitorArea(info.rcWork, dpi);
+    }
+
+    /// <summary>Null for an empty area (a monitor that is going away); an unknown DPI counts as 100 %.</summary>
+    internal static MonitorArea? ToMonitorArea(WindowNative.RECT work, uint dpi) =>
+        work.Right <= work.Left || work.Bottom <= work.Top
+            ? null
+            : new MonitorArea(work.Left, work.Top, work.Right - work.Left, work.Bottom - work.Top, dpi == 0 ? 1 : dpi / 96.0);
 }
 
 [SupportedOSPlatform("windows")]
