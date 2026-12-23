@@ -107,29 +107,22 @@ public sealed class FileSearchTests
     {
         var (temp, settings) = await TreeAsync();
         using var _ = temp;
-        using var index = new FileIndex(settings);
+        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        using var index = new FileIndex(settings, time: time);
         await index.GetAsync();
-        SpinWait.SpinUntil(() => index.IsLoaded, TimeSpan.FromSeconds(2));
         Assert.IsTrue(index.IsLoaded);
 
-        var original = FileIndex.ReleaseAfter;
-        FileIndex.ReleaseAfter = TimeSpan.FromMilliseconds(50);
-        try
-        {
-            index.ScheduleRelease();
-            Assert.IsTrue(SpinWait.SpinUntil(() => !index.IsLoaded, TimeSpan.FromSeconds(5)), "memory is given back after a while");
+        index.ScheduleRelease();
+        time.Advance(FileIndex.ReleaseAfter - TimeSpan.FromSeconds(1));
+        Assert.IsTrue(index.IsLoaded, "kept for a while, in case it is needed again");
+        time.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsFalse(index.IsLoaded, "memory is given back after a while");
 
-            await index.GetAsync();
-            SpinWait.SpinUntil(() => index.IsLoaded, TimeSpan.FromSeconds(2));
-            index.ScheduleRelease();
-            await index.GetAsync();
-            await Task.Delay(200);
-            Assert.IsTrue(index.IsLoaded, "using it again cancels the release");
-        }
-        finally
-        {
-            FileIndex.ReleaseAfter = original;
-        }
+        await index.GetAsync();
+        index.ScheduleRelease();
+        await index.GetAsync();
+        time.Advance(FileIndex.ReleaseAfter);
+        Assert.IsTrue(index.IsLoaded, "using it again cancels the release");
     }
 
     [TestMethod]
@@ -244,22 +237,18 @@ public sealed class FileSearchTests
     {
         var (temp, settings) = await TreeAsync();
         using var _ = temp;
-        using var index = new FileIndex(settings);
+        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        using var index = new FileIndex(settings, time: time);
         var provider = new FileResultProvider(index, new FakeShell(), new FakeClipboard(), settings);
         await provider.SearchAsync("report", CancellationToken.None);
         Assert.IsTrue(index.IsLoaded);
 
-        var original = FileIndex.ReleaseAfter;
-        FileIndex.ReleaseAfter = TimeSpan.FromMilliseconds(50);
-        try
-        {
-            provider.OnClosed();
-            Assert.IsTrue(SpinWait.SpinUntil(() => !index.IsLoaded, TimeSpan.FromSeconds(5)));
-        }
-        finally
-        {
-            FileIndex.ReleaseAfter = original;
-        }
+        time.Advance(FileIndex.ReleaseAfter);
+        Assert.IsTrue(index.IsLoaded, "kept while the launcher is open");
+
+        provider.OnClosed();
+        time.Advance(FileIndex.ReleaseAfter);
+        Assert.IsFalse(index.IsLoaded);
     }
 
     [TestMethod]

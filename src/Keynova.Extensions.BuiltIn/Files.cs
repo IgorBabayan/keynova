@@ -91,7 +91,7 @@ public sealed class FileIndex : IDisposable
     public static TimeSpan RefreshAfter { get; set; } = TimeSpan.FromMinutes(2);
 
     /// <summary>How long an unused index stays in memory.</summary>
-    public static TimeSpan ReleaseAfter { get; set; } = TimeSpan.FromMinutes(5);
+    public static TimeSpan ReleaseAfter { get; } = TimeSpan.FromMinutes(5);
 
     public bool IsLoaded => Volatile.Read(ref _snapshot) is not null;
 
