@@ -5,6 +5,8 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Keynova.Application.Search;
+using Keynova.Extensions.Abstractions;
 using Keynova.Platform.Abstractions;
 using Keynova.Presentation.ViewModels;
 
@@ -453,6 +455,88 @@ public sealed class LauncherWindowTests
         var selected = ui.ViewModel.SelectedRow!;
         Assert.IsNotNull(ui.Window.ResultsList.ContainerFromIndex(selected.RowIndex), "the selected row is realized after scrolling");
         Assert.IsGreaterThan(0, ui.Window.ResultsScroller.Offset.Y);
+    });
+
+    /// <summary>File names that are found when the test says so, after the instant results are on screen.</summary>
+    private sealed class LateFiles : IDeferredResultProvider
+    {
+        private TaskCompletionSource<IReadOnlyList<ListItem>> _pending = new();
+
+        public string Id => "test.late-files";
+
+        public string Title => "Files";
+
+        public bool IsEnabled => true;
+
+        public Task<IReadOnlyList<ListItem>> SearchAsync(string query, CancellationToken cancellationToken)
+        {
+            _pending = new TaskCompletionSource<IReadOnlyList<ListItem>>();
+            return _pending.Task;
+        }
+
+        public void Find(int count) => _pending.SetResult(Enumerable.Range(0, count)
+            .Select(i => new ListItem { Id = $"file:{i}", Title = $"File {i}", IconKey = "file", Actions = [] })
+            .ToList());
+
+        public void Close()
+        {
+        }
+    }
+
+    /// <summary>Where a row starts, relative to the top of the visible results.</summary>
+    private static double TopOf(LauncherUi ui, int rowIndex)
+    {
+        var container = ui.Window.ResultsList.ContainerFromIndex(rowIndex);
+        Assert.IsNotNull(container, $"row {rowIndex} is laid out");
+        return container.TranslatePoint(default, ui.Window.ResultsScroller)!.Value.Y;
+    }
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(3)]
+    [DataRow(6)]
+    public void FirstRow_StaysVisible_WhenLateFilesPushTheSelectionDown(int files) => HeadlessSetup.Run(async () =>
+    {
+        var late = new LateFiles();
+        using var ui = new LauncherUi(builtIns: true, deferred: _ => new DeferredResultService([late]));
+
+        // Only the web search matches, so it's selected; the files are then added above it.
+        ui.Type("50000");
+        var top = TopOf(ui, 0);
+        var rows = ui.ViewModel.Rows.Count;
+        late.Find(files);
+        for (var i = 0; i < 500 && ui.ViewModel.Rows.Count == rows; i++)
+        {
+            await Task.Delay(10);
+            LauncherUi.Pump();
+        }
+
+        Assert.IsGreaterThan(0, ui.ViewModel.SelectedIndex, "the selection is kept");
+        Assert.AreEqual(top, TopOf(ui, 0), 0.5, "the first row is not pushed above the top");
+
+        ui.Type("*999");
+        Assert.AreEqual(0, ui.ViewModel.SelectedRow!.RowIndex, "the answer comes first");
+        Assert.AreEqual(top, TopOf(ui, 0), 0.5, "the answer is in view");
+    });
+
+    [TestMethod]
+    public void Reopening_ShowsTheResultsFromTheTop() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi();
+        ui.Reindex(Enumerable.Range(0, 100).Select(i => Keynova.Tests.Shared.TestApps.Create($"Generated App {i:000}", $"gen{i}.exe")).ToList());
+        ui.Press(PhysicalKey.PageDown);
+        ui.Press(PhysicalKey.PageDown);
+        Assert.IsGreaterThan(0, ui.Window.ResultsScroller.Offset.Y);
+
+        ui.ViewModel.OnHidden();
+        ui.Window.Hide();
+        LauncherUi.Pump();
+        ui.ViewModel.OnOpening();
+        ui.Window.Show();
+        LauncherUi.Pump();
+
+        Assert.AreEqual(0, ui.ViewModel.SelectedIndex);
+        Assert.AreEqual(0, ui.Window.ResultsScroller.Offset.Y, "the first header is in view");
     });
 }
 

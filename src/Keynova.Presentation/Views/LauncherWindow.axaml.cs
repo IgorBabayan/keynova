@@ -547,13 +547,30 @@ public partial class LauncherWindow : Window
 
     private void ScrollSelectionIntoView()
     {
-        if (ViewModel?.SelectedRow is { } row)
+        if (ViewModel?.SelectedRow is not { } row)
         {
-            // Bring the group header into view too when the first result of a group is selected.
-            var index = row.RowIndex > 0 && ViewModel.Rows[row.RowIndex - 1] is GroupHeaderRow ? row.RowIndex - 1 : row.RowIndex;
-            ResultsList.ScrollIntoView(index);
-            ResultsList.ScrollIntoView(row.RowIndex);
+            return;
         }
+
+        // Bring the group header into view too when the first result of a group is selected.
+        var index = row.RowIndex > 0 && ViewModel.Rows[row.RowIndex - 1] is GroupHeaderRow ? row.RowIndex - 1 : row.RowIndex;
+        if (index == 0)
+        {
+            // Every keystroke and every opening ends here. The top is a known place, so nothing has to be laid out to
+            // find it, and it works while the window is hidden, when ScrollIntoView does nothing.
+            ResultsScroller.Offset = default;
+            return;
+        }
+
+        if (ResultsList.ContainerFromIndex(row.RowIndex) is null)
+        {
+            // New rows are not laid out yet. ScrollIntoView would place the row by the average row height, and as
+            // headers are shorter than results, the first rows could end up above the top, where no scrolling reaches.
+            ResultsScroller.UpdateLayout();
+        }
+
+        ResultsList.ScrollIntoView(index);
+        ResultsList.ScrollIntoView(row.RowIndex);
     }
 
     private void OnResultPointerReleased(object? sender, PointerReleasedEventArgs e)
