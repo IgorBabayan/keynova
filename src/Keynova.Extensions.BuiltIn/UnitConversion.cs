@@ -28,6 +28,128 @@ public sealed record Unit(string Symbol, UnitCategory Category, double Factor, d
     public double ToBase(double value) => (value * Factor) + Offset;
 
     public double FromBase(double value) => (value - Offset) / Factor;
+
+    /// <summary>The unit's full name, as shown under an answer ("Kilometers"); looked up only when an answer is shown.</summary>
+    public string Name => Symbol switch
+    {
+        "nm" => "Nanometers",
+        "µm" => "Micrometers",
+        "mm" => "Millimeters",
+        "cm" => "Centimeters",
+        "dm" => "Decimeters",
+        "m" => "Meters",
+        "km" => "Kilometers",
+        "in" => "Inches",
+        "ft" => "Feet",
+        "yd" => "Yards",
+        "mi" => "Miles",
+        "nmi" => "Nautical Miles",
+        "mm²" => "Square Millimeters",
+        "cm²" => "Square Centimeters",
+        "m²" => "Square Meters",
+        "km²" => "Square Kilometers",
+        "ha" => "Hectares",
+        "ac" => "Acres",
+        "in²" => "Square Inches",
+        "ft²" => "Square Feet",
+        "yd²" => "Square Yards",
+        "mi²" => "Square Miles",
+        "ml" => "Milliliters",
+        "cl" => "Centiliters",
+        "dl" => "Deciliters",
+        "l" => "Liters",
+        "m³" => "Cubic Meters",
+        "tsp" => "Teaspoons",
+        "tbsp" => "Tablespoons",
+        "fl oz" => "Fluid Ounces",
+        "cup" => "Cups",
+        "pt" => "Pints",
+        "qt" => "Quarts",
+        "gal" => "Gallons",
+        "imp fl oz" => "Imperial Fluid Ounces",
+        "imp pt" => "Imperial Pints",
+        "imp gal" => "Imperial Gallons",
+        "in³" => "Cubic Inches",
+        "ft³" => "Cubic Feet",
+        "mg" => "Milligrams",
+        "g" => "Grams",
+        "kg" => "Kilograms",
+        "t" => "Metric Tons",
+        "ct" => "Carats",
+        "oz" => "Ounces",
+        "lb" => "Pounds",
+        "st" => "Stones",
+        "short ton" => "Short Tons",
+        "long ton" => "Long Tons",
+        "°C" => "Degrees Celsius",
+        "°F" => "Degrees Fahrenheit",
+        "K" => "Kelvins",
+        "m/s" => "Meters per Second",
+        "km/h" => "Kilometers per Hour",
+        "mph" => "Miles per Hour",
+        "kn" => "Knots",
+        "ft/s" => "Feet per Second",
+        "ns" => "Nanoseconds",
+        "µs" => "Microseconds",
+        "ms" => "Milliseconds",
+        "s" => "Seconds",
+        "min" => "Minutes",
+        "h" => "Hours",
+        "d" => "Days",
+        "wk" => "Weeks",
+        "mo" => "Months",
+        "yr" => "Years",
+        "bit" => "Bits",
+        "B" => "Bytes",
+        "kB" => "Kilobytes",
+        "MB" => "Megabytes",
+        "GB" => "Gigabytes",
+        "TB" => "Terabytes",
+        "PB" => "Petabytes",
+        "KiB" => "Kibibytes",
+        "MiB" => "Mebibytes",
+        "GiB" => "Gibibytes",
+        "TiB" => "Tebibytes",
+        "kbit" => "Kilobits",
+        "Mbit" => "Megabits",
+        "Gbit" => "Gigabits",
+        "Tbit" => "Terabits",
+        "Pa" => "Pascals",
+        "hPa" => "Hectopascals",
+        "kPa" => "Kilopascals",
+        "MPa" => "Megapascals",
+        "bar" => "Bars",
+        "mbar" => "Millibars",
+        "atm" => "Atmospheres",
+        "psi" => "Pounds per Square Inch",
+        "mmHg" => "Millimeters of Mercury",
+        "inHg" => "Inches of Mercury",
+        "J" => "Joules",
+        "kJ" => "Kilojoules",
+        "MJ" => "Megajoules",
+        "cal" => "Calories",
+        "kcal" => "Kilocalories",
+        "Wh" => "Watt Hours",
+        "kWh" => "Kilowatt Hours",
+        "BTU" => "British Thermal Units",
+        "W" => "Watts",
+        "kW" => "Kilowatts",
+        "MW" => "Megawatts",
+        "hp" => "Horsepower",
+        "PS" => "Metric Horsepower",
+        "°" => "Degrees",
+        "rad" => "Radians",
+        "grad" => "Gradians",
+        "arcmin" => "Arcminutes",
+        "arcsec" => "Arcseconds",
+        "turn" => "Turns",
+        "Hz" => "Hertz",
+        "kHz" => "Kilohertz",
+        "MHz" => "Megahertz",
+        "GHz" => "Gigahertz",
+        "rpm" => "Revolutions per Minute",
+        _ => Symbol,
+    };
 }
 
 /// <summary>
@@ -238,7 +360,8 @@ public readonly record struct ConversionRequest<TUnit>(double Amount, string Amo
 public delegate bool UnitResolver<TUnit>(ReadOnlySpan<char> name, out TUnit unit);
 
 /// <summary>
-/// Splits "&lt;amount&gt; &lt;unit&gt; to|in|into|as|=|-&gt;|→ &lt;unit&gt;". The amount may be a calculation ("2*3 km in mi").
+/// Splits "&lt;amount&gt; &lt;unit&gt; to|in|into|as|=|-&gt;|→ &lt;unit&gt;". The amount may be a calculation ("2*3 km in mi"),
+/// and the word between the units may be left out ("100 usd euro").
 /// Runs on every keystroke, so text that can't be a conversion is turned away before anything is allocated.
 /// </summary>
 public static class ConversionQuery
@@ -277,6 +400,28 @@ public static class ConversionQuery
                     request = new ConversionRequest<TUnit>(amount, amountText, from, to);
                     return true;
                 }
+            }
+        }
+
+        return TryParseAdjacent(t, resolve, out request);
+    }
+
+    /// <summary>
+    /// "100 usd euro", "10 km mi": two different units with only a space between them. A unit of several words
+    /// ("2 fl oz") isn't two units, because its first word names none.
+    /// </summary>
+    private static bool TryParseAdjacent<TUnit>(ReadOnlySpan<char> text, UnitResolver<TUnit> resolve, out ConversionRequest<TUnit> request)
+    {
+        request = default;
+        for (var i = text.Length - 2; i > 0; i--)
+        {
+            if (text[i] == ' '
+                && resolve(text[(i + 1)..], out var to)
+                && TrySplitAmount(text[..i].TrimEnd(), resolve, out var amount, out var amountText, out var from)
+                && !EqualityComparer<TUnit>.Default.Equals(from, to))
+            {
+                request = new ConversionRequest<TUnit>(amount, amountText, from, to);
+                return true;
             }
         }
 
@@ -391,11 +536,11 @@ public sealed class UnitConverterProvider(IClipboardService clipboard, NumberFor
         }
 
         var value = ConversionFormat.Significant(request.To.FromBase(request.From.ToBase(request.Amount)));
-        return double.IsFinite(value) ? [Row(request, value)] : [];
+        return double.IsFinite(value) ? [Row(query.Trim(), request, value)] : [];
     }
 
     // Separate from GetResults: the actions' closure would otherwise be allocated on every keystroke, answer or not.
-    private InlineResult Row(ConversionRequest<Unit> request, double value)
+    private InlineResult Row(string question, ConversionRequest<Unit> request, double value)
     {
         var numbers = format ?? NumberFormatInfo.CurrentInfo;
         var answer = ExpressionEvaluator.Format(value, numbers, grouped: false);
@@ -409,6 +554,7 @@ public sealed class UnitConverterProvider(IClipboardService clipboard, NumberFor
             Subtitle = $"{from} → {request.To.Symbol}",
             IconKey = IconKey,
             Accessory = request.From.Category.ToString(),
+            Card = new AnswerCard(question, request.From.Name, $"{shown} {request.To.Symbol}", request.To.Name),
             Actions =
             [
                 new ItemAction("copy-answer", "Copy Answer", "copy", ct => Results.CopyAsync(clipboard, answer, ct)),

@@ -173,6 +173,33 @@ public sealed class CalculatorTests
     }
 
     [TestMethod]
+    [DataRow("(10+2)-3*5^3*-1", "Equation", "387", "Three Hundred Eighty-Seven")]
+    [DataRow("sqrt(69*420)", "Square Root", "170.2351315093", "One Hundred Seventy…Five Zero Nine Three")]
+    [DataRow("20% of 80", "Percentage", "16", "Sixteen")]
+    [DataRow("1000 * 1000", "Equation", "1,000,000", "One Million")]
+    [DataRow("10^20", "Equation", "1E+20", "Scientific Notation")]
+    public void Provider_ShowsACard(string query, string questionLabel, string answer, string answerLabel)
+    {
+        var item = new CalculatorProvider(new FakeClipboard(), English).GetResults(query).Single().Item;
+
+        Assert.AreEqual(new AnswerCard(query, questionLabel, answer, answerLabel), item.Card);
+    }
+
+    [TestMethod]
+    [DataRow("SQRT (16)", "Square Root")]
+    [DataRow("log2(8)", "Binary Logarithm")]
+    [DataRow("sin((1+2)*3)", "Sine")]
+    [DataRow("sqrt(4) + sqrt(9)", "Equation")]
+    [DataRow("2(3+4)", "Equation")]
+    [DataRow("(1+2)", "Equation")]
+    [DataRow("80 + 15%", "Percentage")]
+    public void Expressions_AreDescribed(string expression, string expected)
+    {
+        Assert.IsTrue(ExpressionEvaluator.TryEvaluate(expression, out _), expression);
+        Assert.AreEqual(expected, ExpressionEvaluator.Describe(expression));
+    }
+
+    [TestMethod]
     public async Task Provider_GroupsLargeAnswers_ButCopiesThemUngrouped()
     {
         var clipboard = new FakeClipboard();

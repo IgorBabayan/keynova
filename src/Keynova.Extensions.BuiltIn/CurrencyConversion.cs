@@ -69,6 +69,216 @@ public static class Currencies
         Names = names.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase).GetAlternateLookup<ReadOnlySpan<char>>();
     }
 
+    /// <summary>A currency's full name in the plural ("Euros"), or the code itself for one Keynova doesn't know.</summary>
+    public static string NameOf(string code) => code switch
+    {
+        "AED" => "UAE Dirhams",
+        "AFN" => "Afghan Afghanis",
+        "ALL" => "Albanian Lekë",
+        "AMD" => "Armenian Drams",
+        "ANG" => "Netherlands Antillean Guilders",
+        "AOA" => "Angolan Kwanzas",
+        "ARS" => "Argentine Pesos",
+        "AUD" => "Australian Dollars",
+        "AWG" => "Aruban Florins",
+        "AZN" => "Azerbaijani Manats",
+        "BAM" => "Bosnian Convertible Marks",
+        "BBD" => "Barbadian Dollars",
+        "BDT" => "Bangladeshi Takas",
+        "BGN" => "Bulgarian Leva",
+        "BHD" => "Bahraini Dinars",
+        "BIF" => "Burundian Francs",
+        "BMD" => "Bermudian Dollars",
+        "BND" => "Brunei Dollars",
+        "BOB" => "Bolivian Bolivianos",
+        "BRL" => "Brazilian Reais",
+        "BSD" => "Bahamian Dollars",
+        "BTN" => "Bhutanese Ngultrums",
+        "BWP" => "Botswana Pulas",
+        "BYN" => "Belarusian Rubles",
+        "BZD" => "Belize Dollars",
+        "CAD" => "Canadian Dollars",
+        "CDF" => "Congolese Francs",
+        "CHF" => "Swiss Francs",
+        "CLP" => "Chilean Pesos",
+        "CNY" => "Chinese Yuan",
+        "COP" => "Colombian Pesos",
+        "CRC" => "Costa Rican Colones",
+        "CUP" => "Cuban Pesos",
+        "CVE" => "Cape Verdean Escudos",
+        "CZK" => "Czech Korunas",
+        "DJF" => "Djiboutian Francs",
+        "DKK" => "Danish Kroner",
+        "DOP" => "Dominican Pesos",
+        "DZD" => "Algerian Dinars",
+        "EGP" => "Egyptian Pounds",
+        "ERN" => "Eritrean Nakfas",
+        "ETB" => "Ethiopian Birrs",
+        "EUR" => "Euros",
+        "FJD" => "Fijian Dollars",
+        "FKP" => "Falkland Islands Pounds",
+        "FOK" => "Faroese Krónur",
+        "GBP" => "British Pounds",
+        "GEL" => "Georgian Laris",
+        "GGP" => "Guernsey Pounds",
+        "GHS" => "Ghanaian Cedis",
+        "GIP" => "Gibraltar Pounds",
+        "GMD" => "Gambian Dalasis",
+        "GNF" => "Guinean Francs",
+        "GTQ" => "Guatemalan Quetzales",
+        "GYD" => "Guyanese Dollars",
+        "HKD" => "Hong Kong Dollars",
+        "HNL" => "Honduran Lempiras",
+        "HTG" => "Haitian Gourdes",
+        "HUF" => "Hungarian Forints",
+        "IDR" => "Indonesian Rupiahs",
+        "ILS" => "Israeli Shekels",
+        "IMP" => "Isle of Man Pounds",
+        "INR" => "Indian Rupees",
+        "IQD" => "Iraqi Dinars",
+        "IRR" => "Iranian Rials",
+        "ISK" => "Icelandic Krónur",
+        "JEP" => "Jersey Pounds",
+        "JMD" => "Jamaican Dollars",
+        "JOD" => "Jordanian Dinars",
+        "JPY" => "Japanese Yen",
+        "KES" => "Kenyan Shillings",
+        "KGS" => "Kyrgyzstani Soms",
+        "KHR" => "Cambodian Riels",
+        "KID" => "Kiribati Dollars",
+        "KMF" => "Comorian Francs",
+        "KRW" => "South Korean Won",
+        "KWD" => "Kuwaiti Dinars",
+        "KYD" => "Cayman Islands Dollars",
+        "KZT" => "Kazakhstani Tenge",
+        "LAK" => "Lao Kips",
+        "LBP" => "Lebanese Pounds",
+        "LKR" => "Sri Lankan Rupees",
+        "LRD" => "Liberian Dollars",
+        "LSL" => "Lesotho Maloti",
+        "LYD" => "Libyan Dinars",
+        "MAD" => "Moroccan Dirhams",
+        "MDL" => "Moldovan Lei",
+        "MGA" => "Malagasy Ariary",
+        "MKD" => "Macedonian Denars",
+        "MMK" => "Myanmar Kyats",
+        "MNT" => "Mongolian Tugriks",
+        "MOP" => "Macanese Patacas",
+        "MRU" => "Mauritanian Ouguiyas",
+        "MUR" => "Mauritian Rupees",
+        "MVR" => "Maldivian Rufiyaas",
+        "MWK" => "Malawian Kwachas",
+        "MXN" => "Mexican Pesos",
+        "MYR" => "Malaysian Ringgits",
+        "MZN" => "Mozambican Meticais",
+        "NAD" => "Namibian Dollars",
+        "NGN" => "Nigerian Nairas",
+        "NIO" => "Nicaraguan Córdobas",
+        "NOK" => "Norwegian Kroner",
+        "NPR" => "Nepalese Rupees",
+        "NZD" => "New Zealand Dollars",
+        "OMR" => "Omani Rials",
+        "PAB" => "Panamanian Balboas",
+        "PEN" => "Peruvian Soles",
+        "PGK" => "Papua New Guinean Kinas",
+        "PHP" => "Philippine Pesos",
+        "PKR" => "Pakistani Rupees",
+        "PLN" => "Polish Zlotys",
+        "PYG" => "Paraguayan Guaranis",
+        "QAR" => "Qatari Riyals",
+        "RON" => "Romanian Lei",
+        "RSD" => "Serbian Dinars",
+        "RUB" => "Russian Rubles",
+        "RWF" => "Rwandan Francs",
+        "SAR" => "Saudi Riyals",
+        "SBD" => "Solomon Islands Dollars",
+        "SCR" => "Seychellois Rupees",
+        "SDG" => "Sudanese Pounds",
+        "SEK" => "Swedish Kronor",
+        "SGD" => "Singapore Dollars",
+        "SHP" => "Saint Helena Pounds",
+        "SLE" => "Sierra Leonean Leones",
+        "SLL" => "Old Sierra Leonean Leones",
+        "SOS" => "Somali Shillings",
+        "SRD" => "Surinamese Dollars",
+        "SSP" => "South Sudanese Pounds",
+        "STN" => "São Tomé and Príncipe Dobras",
+        "SYP" => "Syrian Pounds",
+        "SZL" => "Swazi Emalangeni",
+        "THB" => "Thai Baht",
+        "TJS" => "Tajikistani Somonis",
+        "TMT" => "Turkmenistani Manats",
+        "TND" => "Tunisian Dinars",
+        "TOP" => "Tongan Paʻangas",
+        "TRY" => "Turkish Liras",
+        "TTD" => "Trinidad and Tobago Dollars",
+        "TVD" => "Tuvaluan Dollars",
+        "TWD" => "New Taiwan Dollars",
+        "TZS" => "Tanzanian Shillings",
+        "UAH" => "Ukrainian Hryvnias",
+        "UGX" => "Ugandan Shillings",
+        "USD" => "US Dollars",
+        "UYU" => "Uruguayan Pesos",
+        "UZS" => "Uzbekistani Soms",
+        "VES" => "Venezuelan Bolívars",
+        "VND" => "Vietnamese Dong",
+        "VUV" => "Vanuatu Vatus",
+        "WST" => "Samoan Talas",
+        "XAF" => "Central African CFA Francs",
+        "XCD" => "East Caribbean Dollars",
+        "XCG" => "Caribbean Guilders",
+        "XDR" => "Special Drawing Rights",
+        "XOF" => "West African CFA Francs",
+        "XPF" => "CFP Francs",
+        "YER" => "Yemeni Rials",
+        "ZAR" => "South African Rands",
+        "ZMW" => "Zambian Kwachas",
+        "ZWL" => "Zimbabwean Dollars",
+        _ => code,
+    };
+
+    /// <summary>The sign written before an amount, or null when the code after it is clearer ("PLN", "CHF").</summary>
+    public static string? SymbolOf(string code) => code switch
+    {
+        "USD" => "$",
+        "EUR" => "€",
+        "GBP" => "£",
+        "JPY" => "¥",
+        "CNY" => "CN¥",
+        "UAH" => "₴",
+        "INR" => "₹",
+        "KRW" => "₩",
+        "TRY" => "₺",
+        "ILS" => "₪",
+        "RUB" => "₽",
+        "CAD" => "CA$",
+        "AUD" => "A$",
+        "NZD" => "NZ$",
+        "HKD" => "HK$",
+        "BRL" => "R$",
+        "MXN" => "MX$",
+        "VND" => "₫",
+        "NGN" => "₦",
+        "PHP" => "₱",
+        "KZT" => "₸",
+        "GEL" => "₾",
+        _ => null,
+    };
+
+    /// <summary>
+    /// An amount for reading: "€85.76", "-$5", "1,200.50 PLN". Cents always have two digits, whole amounts none, and
+    /// amounts under one keep their significant digits (0.006207).
+    /// </summary>
+    public static string Format(double value, string code, NumberFormatInfo format)
+    {
+        var magnitude = Math.Abs(value);
+        var amount = magnitude is >= 1 and < 1e15 && magnitude != Math.Floor(magnitude)
+            ? magnitude.ToString("#,0.00", format)
+            : ExpressionEvaluator.Format(magnitude, format);
+        var sign = value < 0 ? format.NegativeSign : string.Empty;
+        return SymbolOf(code) is { } symbol ? $"{sign}{symbol}{amount}" : $"{sign}{amount} {code}";
+    }
+
     /// <summary>The ISO code for a code, symbol or name; also accepts any three-letter code <paramref name="rates"/> has.</summary>
     public static bool TryFind(ReadOnlySpan<char> name, ExchangeRateTable? rates, out string code)
     {
@@ -144,10 +354,11 @@ public sealed class CurrencyConverterProvider(
 
         rates.EnsureCurrent();
         var current = rates.Current;
+        var question = query.Trim();
         var label = $"{request.AmountText} {request.From} → {request.To}";
         if (current is null)
         {
-            return [rates.IsLoading || rates.Error is null ? Loading(label) : Failed(label, rates.Error)];
+            return [rates.IsLoading || rates.Error is null ? Loading(question, label) : Failed(label, rates.Error)];
         }
 
         if (!current.TryConvert(request.Amount, request.From, request.To, out var converted))
@@ -164,11 +375,11 @@ public sealed class CurrencyConverterProvider(
             })];
         }
 
-        return [Answer(request, label, current, RoundMoney(converted))];
+        return [Answer(question, request, label, current, RoundMoney(converted))];
     }
 
     // Separate from GetResults: the actions' closure would otherwise be allocated on every keystroke, answer or not.
-    private InlineResult Answer(ConversionRequest<string> request, string label, ExchangeRateTable current, double value)
+    private InlineResult Answer(string question, ConversionRequest<string> request, string label, ExchangeRateTable current, double value)
     {
         var numbers = format ?? NumberFormatInfo.CurrentInfo;
         var answer = ExpressionEvaluator.Format(value, numbers, grouped: false);
@@ -182,6 +393,7 @@ public sealed class CurrencyConverterProvider(
             Subtitle = $"{label} · rates of {date}",
             IconKey = IconKey,
             Accessory = "Currency",
+            Card = new AnswerCard(question, "Question", Currencies.Format(value, request.To, numbers), Currencies.NameOf(request.To), $"rates of {date}"),
             Actions =
             [
                 new ItemAction("copy-answer", "Copy Answer", "copy", ct => Results.CopyAsync(clipboard, answer, ct)),
@@ -198,13 +410,15 @@ public sealed class CurrencyConverterProvider(
 
     private static InlineResult Row(ListItem item) => new(item, InlinePlacement.Top);
 
-    private InlineResult Loading(string label) => Row(new ListItem
+    private InlineResult Loading(string question, string label) => Row(new ListItem
     {
         Id = ItemId,
         Title = "Getting exchange rates…",
         Subtitle = label,
         IconKey = IconKey,
         Accessory = "Currency",
+        // The same card as the answer, so nothing below it moves when the rates arrive.
+        Card = new AnswerCard(question, "Question", "…", "Getting exchange rates…"),
         Actions = [],
     });
 

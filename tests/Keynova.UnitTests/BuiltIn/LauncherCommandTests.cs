@@ -88,7 +88,12 @@ public sealed class LauncherCommandTests
         Assert.AreEqual("Copy Answer", f.ViewModel.PrimaryActionTitle);
         Assert.AreEqual("Search Google for “2+2”", f.ViewModel.Results[^1].Title);
         Assert.AreEqual("Use “2+2” with…", f.Headers[^1]);
-        Assert.IsInstanceOfType<ResultRow>(f.ViewModel.Rows[0], "the answer needs no heading");
+        Assert.AreEqual("Calculator", f.Headers[0]);
+        var answer = Assert.IsInstanceOfType<AnswerRow>(f.ViewModel.Rows[1]);
+        Assert.AreEqual("2+2", answer.Card.Question);
+        Assert.AreEqual("Four", answer.Card.AnswerLabel);
+        Assert.IsFalse(answer.IsLongQuestion);
+        Assert.AreSame(answer, f.ViewModel.SelectedRow);
     }
 
     [TestMethod]
