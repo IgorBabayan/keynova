@@ -114,7 +114,20 @@ public sealed record ListItem
     /// picture, or what a folder holds. The launcher reads it off the UI thread.
     /// </summary>
     public string? PreviewPath { get; init; }
+
+    /// <summary>
+    /// When set on an inline result, the row is drawn as a large card: the question on the left, the answer on the right.
+    /// <see cref="Title"/> is still what screen readers announce.
+    /// </summary>
+    public AnswerCard? Card { get; init; }
 }
+
+/// <summary>A question and its answer side by side, each with a short label under it (a calculation, a conversion).</summary>
+/// <param name="Question">What was asked, as typed.</param>
+/// <param name="QuestionLabel">The kind of question, such as "Equation".</param>
+/// <param name="AnswerLabel">What the answer is: the number in words, or the name of its unit.</param>
+/// <param name="Note">Added to the group header above the card, such as the date of the exchange rates.</param>
+public sealed record AnswerCard(string Question, string QuestionLabel, string Answer, string AnswerLabel, string? Note = null);
 
 /// <summary>A label and value shown beside a detail view's text (size, author, date…).</summary>
 public sealed record DetailMetadata(string Label, string Value);

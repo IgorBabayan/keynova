@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.VisualTree;
 using Avalonia.Input;
 using Avalonia.Styling;
@@ -113,6 +114,15 @@ public sealed class BuiltInCommandVisualTests
     });
 
     [TestMethod]
+    public void Launcher_Light_Conversion() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        LauncherUi.UseTheme(ThemeVariant.Light);
+        ui.Type("100 km to mi");
+        VisualRegression.Verify(TestContext, ui, "launcher-light-conversion");
+    });
+
+    [TestMethod]
     public void Launcher_Dark_List() => HeadlessSetup.Run(() =>
     {
         using var ui = new LauncherUi(builtIns: true);
@@ -141,6 +151,61 @@ public sealed class BuiltInCommandVisualTests
         ui.Press(PhysicalKey.Enter);
         VisualRegression.Verify(TestContext, ui, "launcher-dark-confirm");
     });
+}
+
+[TestClass]
+public sealed class AnswerCardUiTests
+{
+    [TestMethod]
+    public void ACalculation_IsDrawnAsACard_WithTheQuestionAndTheAnswer() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        ui.Type("sqrt(69*420)");
+
+        CollectionAssert.AreEqual(new[] { "sqrt(69*420)", "Square Root", "170.2351315093", "One Hundred Seventy…Five Zero Nine Three" }, Texts(Card(ui)));
+        Assert.AreEqual(Card(ui).Bounds.Height, ui.Window.ResultsSelection!.Target.Height, "the selection covers the whole card");
+
+        ui.Press(PhysicalKey.ArrowDown);
+        Assert.IsFalse(Card(ui).Classes.Contains("selected"));
+    });
+
+    [TestMethod]
+    public void TypingOn_UpdatesTheCard_AndOrdinaryRowsReturn() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        ui.Type("10 km to m");
+        Assert.AreEqual("10,000 m", Texts(Card(ui))[2]);
+        ui.Type("i");
+        Assert.AreEqual("Miles", Texts(Card(ui))[3]);
+
+        ui.ViewModel.Query = "firefox";
+        LauncherUi.Pump();
+        Assert.IsFalse(Cards(ui).Any());
+    });
+
+    [TestMethod]
+    public void AVeryLongCalculation_StaysInsideTheCard() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        ui.ViewModel.Query = string.Join(" + ", Enumerable.Repeat("123456789.123", 15));
+        LauncherUi.Pump();
+
+        var card = Card(ui);
+        foreach (var text in card.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>())
+        {
+            var left = text.TranslatePoint(default, card)!.Value.X;
+            var right = text.TranslatePoint(new Avalonia.Point(text.Bounds.Width, 0), card)!.Value.X;
+            Assert.IsTrue(left >= 0 && right <= card.Bounds.Width, $"{text.Text}: {left}–{right}");
+        }
+    });
+
+    private static IEnumerable<Avalonia.Controls.Border> Cards(LauncherUi ui) => ui.Window.GetVisualDescendants().OfType<Avalonia.Controls.Border>()
+        .Where(b => b.Classes.Contains("answer-card") && b.IsEffectivelyVisible);
+
+    private static Avalonia.Controls.Border Card(LauncherUi ui) => Cards(ui).Single();
+
+    private static string?[] Texts(Avalonia.Controls.Border card) =>
+        card.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text).ToArray();
 }
 
 [TestClass]

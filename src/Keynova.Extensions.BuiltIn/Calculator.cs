@@ -103,6 +103,68 @@ public static class ExpressionEvaluator
         return Math.Round(value, 10).ToString(grouped ? "#,0.##########" : "0.##########", format);
     }
 
+    /// <summary>
+    /// What kind of calculation a valid expression is, for the label under it: the function's name when one function
+    /// is all there is ("sqrt(69*420)"), "Percentage" when a percent sign is involved, otherwise "Equation".
+    /// </summary>
+    public static string Describe(string expression)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        var text = expression.AsSpan().Trim();
+        var open = text.IndexOf('(');
+        if (open > 0 && ClosesAtEnd(text[open..]) && FunctionName(text[..open].TrimEnd()) is { } name)
+        {
+            return name;
+        }
+
+        return text.Contains('%') ? "Percentage" : "Equation";
+    }
+
+    /// <summary>True when the parenthesis <paramref name="text"/> starts with is closed by its last character.</summary>
+    private static bool ClosesAtEnd(ReadOnlySpan<char> text)
+    {
+        var depth = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            depth += text[i] switch { '(' => 1, ')' => -1, _ => 0 };
+            if (depth == 0)
+            {
+                return i == text.Length - 1;
+            }
+        }
+
+        return false;
+    }
+
+    private static string? FunctionName(ReadOnlySpan<char> function)
+    {
+        Span<char> lower = stackalloc char[8];
+        if (function.Length > lower.Length)
+        {
+            return null;
+        }
+
+        return lower[..function.ToLowerInvariant(lower)] switch
+        {
+            "sqrt" => "Square Root",
+            "abs" => "Absolute Value",
+            "round" => "Rounded",
+            "floor" => "Rounded Down",
+            "ceil" => "Rounded Up",
+            "sin" => "Sine",
+            "cos" => "Cosine",
+            "tan" => "Tangent",
+            "asin" => "Arcsine",
+            "acos" => "Arccosine",
+            "atan" => "Arctangent",
+            "ln" => "Natural Logarithm",
+            "log" => "Logarithm",
+            "log2" => "Binary Logarithm",
+            "exp" => "Exponential",
+            _ => null,
+        };
+    }
+
     private readonly record struct Operand(double Value, bool IsPercent = false);
 
     private sealed class Parser(string text)
@@ -402,16 +464,20 @@ public sealed class CalculatorProvider(IClipboardService clipboard, NumberFormat
         // Read per query: the user can change the regional format while Keynova runs.
         var numbers = format ?? NumberFormatInfo.CurrentInfo;
         var answer = ExpressionEvaluator.Format(value, numbers, grouped: false);
+        var shown = ExpressionEvaluator.Format(value, numbers);
+        var words = NumberWords.Spell(ExpressionEvaluator.Format(value, NumberFormatInfo.InvariantInfo, grouped: false));
         var expression = query.Trim();
         return
         [
             new InlineResult(new ListItem
             {
                 Id = "calculator",
-                Title = ExpressionEvaluator.Format(value, numbers),
+                Title = shown,
                 Subtitle = "= " + expression,
                 IconKey = IconKey,
                 Accessory = Title,
+                Card = new AnswerCard(expression, ExpressionEvaluator.Describe(expression), shown,
+                    words is null ? "Scientific Notation" : NumberWords.Shorten(words)),
                 Actions =
                 [
                     new ItemAction("copy-answer", "Copy Answer", "copy", ct => CopyAsync(answer, ct)),

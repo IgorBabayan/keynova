@@ -45,6 +45,10 @@ public sealed class UnitConverterTests
     [DataRow("1 kWh = kcal", "860.42065 kcal")]
     [DataRow("1 atm to psi", "14.695949 psi")]
     [DataRow("1 km to mm", "1,000,000 mm")]
+    [DataRow("10 km mi", "6.2137119 mi")]
+    [DataRow("72°F °C", "22.222222 °C")]
+    [DataRow("2 fl oz ml", "59.147059 ml")]
+    [DataRow("1 km sq mi", null, DisplayName = "different kinds of units")]
     public void Conversions_AreRight(string query, string expected)
     {
         Assert.AreEqual(expected, Answer(query)?.Title, query);
@@ -59,10 +63,33 @@ public sealed class UnitConverterTests
     [DataRow("10 km to kg")]
     [DataRow("10 km to")]
     [DataRow("10 parsecs to km")]
+    [DataRow("2 fl oz")]
+    [DataRow("5 us gal")]
+    [DataRow("1 nautical mile")]
+    [DataRow("10 km km")]
     [DataRow("12 * 4")]
     public void OtherText_IsNotAConversion(string query)
     {
         Assert.IsNull(Answer(query), query);
+    }
+
+    [TestMethod]
+    public void TheCard_ShowsBothUnitsByName()
+    {
+        Assert.AreEqual(new AnswerCard("10 km to mi", "Kilometers", "6.2137119 mi", "Miles"), Answer(" 10 km to mi ")!.Card);
+    }
+
+    [TestMethod]
+    [DataRow("mm²", "Square Millimeters")]
+    [DataRow("fl oz", "Fluid Ounces")]
+    [DataRow("°F", "Degrees Fahrenheit")]
+    [DataRow("Mb", "Megabits")]
+    [DataRow("MB", "Megabytes")]
+    [DataRow("rpm", "Revolutions per Minute")]
+    public void Units_HaveFullNames(string symbol, string expected)
+    {
+        Assert.IsTrue(Units.TryFind(symbol, out var unit), symbol);
+        Assert.AreEqual(expected, unit.Name);
     }
 
     [TestMethod]
@@ -260,6 +287,7 @@ public sealed class CurrencyConverterTests
         Assert.AreEqual("Getting exchange rates…", loading.Title);
         Assert.AreEqual("100 USD → EUR", loading.Subtitle);
         Assert.AreEqual(0, loading.Actions.Count);
+        Assert.AreEqual(new AnswerCard("100 usd to eur", "Question", "…", "Getting exchange rates…"), loading.Card, "the same size as the answer, so nothing jumps");
         Assert.IsTrue(rates.IsLoading);
 
         Row(provider, "100 usd to eu");
@@ -274,6 +302,7 @@ public sealed class CurrencyConverterTests
         Assert.AreEqual("92 EUR", answer.Title);
         Assert.AreEqual("100 USD → EUR · rates of 10 Dec 2026", answer.Subtitle);
         Assert.AreEqual("Currency", answer.Accessory);
+        Assert.AreEqual(new AnswerCard("100 usd to eur", "Question", "€92", "Euros", "rates of 10 Dec 2026"), answer.Card);
     }
 
     [TestMethod]
@@ -284,6 +313,8 @@ public sealed class CurrencyConverterTests
     [DataRow("1000 ¥ in eur", "5.71 EUR")]
     [DataRow("1 jpy to usd", "0.006207 USD")]
     [DataRow("2*50 USD = gbp", "76.67 GBP")]
+    [DataRow("100 usd Euro", "92 EUR")]
+    [DataRow("$100 €", "92 EUR")]
     [DataRow("1\u00A0000 uah to usd", "22.15 USD")]
     public void Currencies_AreFoundByCodeSymbolOrName(string query, string expected)
     {
@@ -295,8 +326,31 @@ public sealed class CurrencyConverterTests
     }
 
     [TestMethod]
+    [DataRow(85.76, "EUR", "€85.76")]
+    [DataRow(85.8, "EUR", "€85.80")]
+    [DataRow(1200.0, "USD", "$1,200")]
+    [DataRow(-5.5, "GBP", "-£5.50")]
+    [DataRow(0.006207, "USD", "$0.006207")]
+    [DataRow(0.0, "USD", "$0")]
+    [DataRow(1216.3, "PLN", "1,216.30 PLN")]
+    public void Money_IsFormattedWithItsSign(double value, string code, string expected)
+    {
+        Assert.AreEqual(expected, Currencies.Format(value, code, NumberFormatInfo.InvariantInfo));
+    }
+
+    [TestMethod]
+    public void Currencies_HaveNames_AndUnknownOnesShowTheirCode()
+    {
+        Assert.AreEqual("Ukrainian Hryvnias", Currencies.NameOf("UAH"));
+        Assert.AreEqual("Polish Zlotys", Currencies.NameOf("PLN"));
+        Assert.AreEqual("XYZ", Currencies.NameOf("XYZ"));
+    }
+
+    [TestMethod]
     [DataRow("10 km to mi")]
     [DataRow("100 usd")]
+    [DataRow("100 usd dollars")]
+    [DataRow("100 canadian dollars")]
     [DataRow("usd to eur")]
     [DataRow("2 cups in ml")]
     [DataRow("firefox")]
@@ -396,6 +450,7 @@ public sealed class CurrencyConverterTests
         var row = Row(Provider(rates), "5 usd to xcd")!;
 
         Assert.AreEqual("No exchange rate for XCD", row.Title);
+        Assert.IsNull(row.Card, "there is no answer to show");
     }
 
     [TestMethod]

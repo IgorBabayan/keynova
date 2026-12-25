@@ -304,6 +304,61 @@
     <Setter Property="BorderBrush" Value="{DynamicResource SelectionBorderBrush}" />
     <Setter Property="BorderThickness" Value="{DynamicResource SelectionBorderThickness}" />
   </Style>
+  <!-- A calculation or conversion: question → answer. Its surface shows even when another row is selected. -->
+  <Style Selector="Border.result-row.answer-card">
+    <Setter Property="Height" Value="124" />
+    <Setter Property="Margin" Value="8,0,8,2" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceBackgroundBrush}" />
+  </Style>
+  <Style Selector="Border.launcher-shell.compact Border.result-row.answer-card">
+    <Setter Property="Height" Value="104" />
+  </Style>
+  <Style Selector="Border.result-row.answer-card.selected">
+    <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
+  </Style>
+  <Style Selector="Grid.answer-side">
+    <Setter Property="Margin" Value="14,16,14,14" />
+  </Style>
+  <Style Selector="TextBlock.answer-text">
+    <Setter Property="FontSize" Value="25" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.answer-text.long">
+    <Setter Property="FontSize" Value="17" />
+  </Style>
+  <!-- Tints of the text colour, so they show on every theme, scheme and selection colour. -->
+  <Style Selector="Panel.answer-label">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Panel.answer-label > Border">
+    <Setter Property="Background" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KeyCapCornerRadius}" />
+    <Setter Property="Opacity" Value="0.14" />
+  </Style>
+  <Style Selector="Panel.answer-label > TextBlock">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Margin" Value="8,3" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Border.answer-divider">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Opacity" Value="0.14" />
+  </Style>
+  <Style Selector="c|IconPath.icon.answer-arrow">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Margin" Value="0,8" />
+    <Setter Property="StrokeThickness" Value="2" />
+    <Setter Property="Stroke" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
   <!-- With motion on, one highlight glides between rows (SlidingSelection) and the rows' own selection is clear.
        The selection outline (high contrast) stays on the row. -->
   <Style Selector="Border.selection-highlight">

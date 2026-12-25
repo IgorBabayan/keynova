@@ -115,6 +115,38 @@
                 <DataTemplate DataType="vm:GroupHeaderRow">
                   <TextBlock Classes="group-header" Text="{Binding Title}" />
                 </DataTemplate>
+                <!-- Before ResultRow: an AnswerRow is one too, and the first template that fits is used. -->
+                <DataTemplate DataType="vm:AnswerRow">
+                  <Border Classes="result-row answer-card" Classes.selected="{Binding IsSelected}">
+                    <Panel>
+                    <Border Classes="hover-fill" />
+                    <Grid ColumnDefinitions="*,24,*">
+                      <Grid Classes="answer-side" RowDefinitions="*,Auto">
+                        <TextBlock Classes="answer-text" Classes.long="{Binding IsLongQuestion}" Text="{Binding Card.Question}" />
+                        <Panel Grid.Row="1" Classes="answer-label">
+                          <Border />
+                          <TextBlock Text="{Binding Card.QuestionLabel}" />
+                        </Panel>
+                      </Grid>
+                      <Grid Grid.Column="1" RowDefinitions="*,Auto,*" AutomationProperties.AccessibilityView="Raw">
+                        <Border Classes="answer-divider" />
+                        <c:IconPath Grid.Row="1" Classes="icon answer-arrow" Data="{StaticResource Icon.arrow-right}" />
+                        <Border Grid.Row="2" Classes="answer-divider" />
+                      </Grid>
+                      <Grid Grid.Column="2" Classes="answer-side" RowDefinitions="*,Auto">
+                        <!-- An answer is never cut off: a very long one shrinks to fit instead. -->
+                        <Viewbox StretchDirection="DownOnly" VerticalAlignment="Center">
+                          <TextBlock Classes="answer-text" Text="{Binding Card.Answer}" />
+                        </Viewbox>
+                        <Panel Grid.Row="1" Classes="answer-label">
+                          <Border />
+                          <TextBlock Text="{Binding Card.AnswerLabel}" />
+                        </Panel>
+                      </Grid>
+                    </Grid>
+                    </Panel>
+                  </Border>
+                </DataTemplate>
                 <DataTemplate DataType="vm:ResultRow">
                   <Border Classes="result-row" Classes.selected="{Binding IsSelected}">
                     <Panel>

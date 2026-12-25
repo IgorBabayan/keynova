@@ -515,7 +515,8 @@ public sealed class LauncherWindowTests
         Assert.AreEqual(top, TopOf(ui, 0), 0.5, "the first row is not pushed above the top");
 
         ui.Type("*999");
-        Assert.AreEqual(0, ui.ViewModel.SelectedRow!.RowIndex, "the answer comes first");
+        Assert.AreEqual(0, ui.ViewModel.SelectedIndex, "the answer comes first");
+        Assert.AreEqual(1, ui.ViewModel.SelectedRow!.RowIndex, "under its heading");
         Assert.AreEqual(top, TopOf(ui, 0), 0.5, "the answer is in view");
     });
 

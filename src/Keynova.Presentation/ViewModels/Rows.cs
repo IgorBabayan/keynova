@@ -3,6 +3,7 @@ using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Keynova.Application.Actions;
 using Keynova.Application.Search;
+using Keynova.Extensions.Abstractions;
 
 namespace Keynova.Presentation.ViewModels;
 
@@ -13,7 +14,7 @@ public sealed class GroupHeaderRow(string title) : LauncherRow
     public string Title { get; } = title;
 }
 
-public sealed partial class ResultRow : LauncherRow
+public partial class ResultRow : LauncherRow
 {
     public ResultRow(SearchItem item, IReadOnlyList<int> highlights, string accessory, bool accessoryIsShortcut)
     {
@@ -86,6 +87,17 @@ public sealed partial class ResultRow : LauncherRow
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
+}
+
+/// <summary>A result drawn as a large question-and-answer card (a calculation, a conversion). It behaves like any other row.</summary>
+public sealed class AnswerRow(SearchItem item, AnswerCard card, string accessory) : ResultRow(item, [], accessory, false)
+{
+    /// <summary>Longer questions are drawn smaller, and cut with an ellipsis when even that doesn't fit.</summary>
+    private const int LongQuestion = 20;
+
+    public AnswerCard Card { get; } = card;
+
+    public bool IsLongQuestion => Card.Question.Length > LongQuestion;
 }
 
 /// <summary>Labels as drawn on key caps: Enter becomes the return glyph, as on a physical keyboard.</summary>

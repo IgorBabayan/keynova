@@ -1563,12 +1563,27 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
     private (IReadOnlyList<LauncherRow>, List<ResultRow>) BuildSearchResults(IReadOnlyList<SearchHit> hits, InlineResults inline)
     {
         var shortcutLabels = ShortcutLabels();
-        var rows = new List<LauncherRow>(hits.Count + inline.Top.Count + inline.Fallback.Count + 4);
+        var rows = new List<LauncherRow>(hits.Count + inline.Top.Count + inline.Fallback.Count + 5);
         var results = new List<ResultRow>(hits.Count + inline.Top.Count + inline.Fallback.Count);
 
         // A calculation or a typed address answers the text directly, so it comes first.
+        var hasCard = false;
         foreach (var item in inline.Top)
         {
+            if (item.Payload is ListItem { Card: { } card } answer)
+            {
+                if (!hasCard)
+                {
+                    hasCard = true;
+                    rows.Add(new GroupHeaderRow(card.Note is null ? "Calculator" : $"Calculator · {card.Note}"));
+                }
+
+                var row = new AnswerRow(item, card, answer.Accessory ?? string.Empty);
+                rows.Add(row);
+                results.Add(row);
+                continue;
+            }
+
             AddInline(item);
         }
 
