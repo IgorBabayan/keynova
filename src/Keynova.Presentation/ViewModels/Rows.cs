@@ -95,9 +95,16 @@ public sealed class AnswerRow(SearchItem item, AnswerCard card, string accessory
     /// <summary>Longer questions are drawn smaller, and cut with an ellipsis when even that doesn't fit.</summary>
     private const int LongQuestion = 20;
 
+    /// <summary>Text on one line up to here; longer text wraps.</summary>
+    private const int LongText = 20;
+
     public AnswerCard Card { get; } = card;
 
     public bool IsLongQuestion => Card.Question.Length > LongQuestion;
+
+    public bool WrapsQuestion => Card.IsText && Card.Question.Length > LongText;
+
+    public bool WrapsAnswer => Card.IsText && Card.Answer.Length > LongText;
 }
 
 /// <summary>Labels as drawn on key caps: Enter becomes the return glyph, as on a physical keyboard.</summary>

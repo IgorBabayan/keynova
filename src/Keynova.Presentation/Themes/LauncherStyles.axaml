@@ -331,6 +331,17 @@
   <Style Selector="TextBlock.answer-text.long">
     <Setter Property="FontSize" Value="17" />
   </Style>
+  <!-- Ordinary text (a translation). The width is what one side of the card has, for the answer's Viewbox gives no limit. -->
+  <Style Selector="TextBlock.answer-text.wrapped">
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="MaxWidth" Value="330" />
+    <Setter Property="MaxLines" Value="3" />
+  </Style>
+  <Style Selector="Border.launcher-shell.compact TextBlock.answer-text.wrapped">
+    <Setter Property="MaxLines" Value="2" />
+  </Style>
   <!-- Tints of the text colour, so they show on every theme, scheme and selection colour. -->
   <Style Selector="Panel.answer-label">
     <Setter Property="HorizontalAlignment" Value="Center" />

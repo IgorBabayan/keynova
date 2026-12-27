@@ -1575,7 +1575,7 @@ public sealed partial class LauncherViewModel : ObservableObject, IDisposable
                 if (!hasCard)
                 {
                     hasCard = true;
-                    rows.Add(new GroupHeaderRow(card.Note is null ? "Calculator" : $"Calculator · {card.Note}"));
+                    rows.Add(new GroupHeaderRow(card.Note is null ? card.Heading : $"{card.Heading} · {card.Note}"));
                 }
 
                 var row = new AnswerRow(item, card, answer.Accessory ?? string.Empty);

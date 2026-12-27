@@ -123,6 +123,16 @@ public sealed class BuiltInCommandVisualTests
     });
 
     [TestMethod]
+    public void Launcher_Dark_Translation() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        LauncherUi.UseTheme(ThemeVariant.Dark);
+        ui.Translations.Answer = (_, _) => Task.FromResult(new Keynova.Application.Translation.Translation("Зустріч переноситься на понеділок о десятій ранку", "en"));
+        AnswerCardUiTests.Translate(ui, "!gt: \"The meeting is moved to Monday at ten in the morning\" in Ukrainian");
+        VisualRegression.Verify(TestContext, ui, "launcher-dark-translation");
+    });
+
+    [TestMethod]
     public void Launcher_Dark_List() => HeadlessSetup.Run(() =>
     {
         using var ui = new LauncherUi(builtIns: true);
@@ -198,6 +208,56 @@ public sealed class AnswerCardUiTests
             Assert.IsTrue(left >= 0 && right <= card.Bounds.Width, $"{text.Text}: {left}–{right}");
         }
     });
+
+    [TestMethod]
+    public void ATranslation_IsDrawnLikeACalculation() => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        ui.Type("12*4");
+        var size = Card(ui).Bounds.Size;
+
+        ui.ViewModel.Query = string.Empty;
+        Translate(ui, "!gt: \"hello\" in Ukrainian");
+
+        CollectionAssert.AreEqual(new[] { "hello", "English (detected)", "hello (uk)", "Ukrainian" }, Texts(Card(ui)));
+        Assert.AreEqual(size, Card(ui).Bounds.Size);
+        Assert.AreEqual("Translate · TestTranslate", ui.ViewModel.Rows.OfType<Keynova.Presentation.ViewModels.GroupHeaderRow>().First().Title);
+
+        ui.Press(PhysicalKey.Enter);
+        Assert.AreEqual("hello (uk)", ui.Clipboard.Text);
+    });
+
+    [TestMethod]
+    [DataRow(Keynova.Application.Settings.ResultDensity.Comfortable)]
+    [DataRow(Keynova.Application.Settings.ResultDensity.Compact)]
+    public void ALongTranslation_WrapsInsideTheCard_AtAReadableSize(Keynova.Application.Settings.ResultDensity density) => HeadlessSetup.Run(() =>
+    {
+        using var ui = new LauncherUi(builtIns: true);
+        ui.Window.ApplyLayout(1, density == Keynova.Application.Settings.ResultDensity.Compact);
+        Translate(ui, $"!gt: \"{string.Join(' ', Enumerable.Repeat("words", 60))}\" in uk");
+
+        var card = Card(ui);
+        foreach (var text in card.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>())
+        {
+            var start = text.TranslatePoint(default, card)!.Value;
+            var end = text.TranslatePoint(new Avalonia.Point(text.Bounds.Width, text.Bounds.Height), card)!.Value;
+            Assert.IsTrue(start.X >= 0 && start.Y >= 0 && end.X <= card.Bounds.Width && end.Y <= card.Bounds.Height, $"{text.Text![..5]}: {start}–{end}");
+            Assert.IsGreaterThan(0.8, (end.X - start.X) / text.Bounds.Width, "hardly shrunk");
+        }
+    });
+
+    /// <summary>Types a translation and waits until it is shown.</summary>
+    internal static void Translate(LauncherUi ui, string query)
+    {
+        ui.ViewModel.Query = query;
+        var shown = SpinWait.SpinUntil(() =>
+        {
+            LauncherUi.Pump();
+            return ui.ViewModel.SelectedRow is Keynova.Presentation.ViewModels.AnswerRow { Title: not "Translating…" };
+        }, TimeSpan.FromSeconds(10));
+        Assert.IsTrue(shown);
+        LauncherUi.Pump();
+    }
 
     private static IEnumerable<Avalonia.Controls.Border> Cards(LauncherUi ui) => ui.Window.GetVisualDescendants().OfType<Avalonia.Controls.Border>()
         .Where(b => b.Classes.Contains("answer-card") && b.IsEffectivelyVisible);

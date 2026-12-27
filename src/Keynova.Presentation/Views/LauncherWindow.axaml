@@ -122,7 +122,7 @@
                     <Border Classes="hover-fill" />
                     <Grid ColumnDefinitions="*,24,*">
                       <Grid Classes="answer-side" RowDefinitions="*,Auto">
-                        <TextBlock Classes="answer-text" Classes.long="{Binding IsLongQuestion}" Text="{Binding Card.Question}" />
+                        <TextBlock Classes="answer-text" Classes.long="{Binding IsLongQuestion}" Classes.wrapped="{Binding WrapsQuestion}" Text="{Binding Card.Question}" />
                         <Panel Grid.Row="1" Classes="answer-label">
                           <Border />
                           <TextBlock Text="{Binding Card.QuestionLabel}" />
@@ -134,9 +134,9 @@
                         <Border Grid.Row="2" Classes="answer-divider" />
                       </Grid>
                       <Grid Grid.Column="2" Classes="answer-side" RowDefinitions="*,Auto">
-                        <!-- An answer is never cut off: a very long one shrinks to fit instead. -->
+                        <!-- A number is never cut off: a very long one shrinks to fit instead. Text wraps, and Show Details has all of it. -->
                         <Viewbox StretchDirection="DownOnly" VerticalAlignment="Center">
-                          <TextBlock Classes="answer-text" Text="{Binding Card.Answer}" />
+                          <TextBlock Classes="answer-text" Classes.wrapped="{Binding WrapsAnswer}" Text="{Binding Card.Answer}" />
                         </Viewbox>
                         <Panel Grid.Row="1" Classes="answer-label">
                           <Border />

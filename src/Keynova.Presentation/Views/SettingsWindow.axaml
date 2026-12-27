@@ -651,7 +651,7 @@
             <!-- Search Shortcuts -->
             <TextBlock Classes="group-title" Text="Search Shortcuts" />
             <TextBlock Classes="detail" Margin="0,0,0,8" TextWrapping="Wrap"
-                       Text="Type the shortcut and the text in the launcher: “!g:keynova” searches Google. Typing “!” lists them. AI shortcuts work once Ask AI is on." />
+                       Text="Type the shortcut and the text in the launcher: “!g:keynova” searches Google. Typing “!” lists them. AI shortcuts work once Ask AI is on. “!gt:” translates: !gt: &quot;good morning&quot; in Ukrainian." />
             <ItemsControl x:Name="SearchShortcutList" ItemsSource="{Binding CommandSettings.SearchShortcuts}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="s:SearchShortcutRow">

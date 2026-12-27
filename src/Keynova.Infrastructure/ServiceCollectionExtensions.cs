@@ -25,6 +25,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Keynova.Application.Ai.IAiClient, Ai.AiClient>();
         services.AddSingleton<Keynova.Application.Ai.IKeePassXCClient, Ai.KeePassXCClient>();
         services.AddSingleton<Keynova.Application.Conversion.IExchangeRateSource>(_ => new Conversion.ExchangeRateApiSource(paths));
+        services.AddSingleton<Keynova.Application.Translation.ITranslationSource>(_ => new Translation.GoogleTranslateSource());
         services.AddSingleton<Keynova.Application.Reminders.IReminderStore>(_ => new Reminders.JsonReminderStore(paths));
         services.AddHostedService<Updates.UpdateScheduler>();
         services.AddHostedService<Logging.LogLevelSync>();

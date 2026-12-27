@@ -111,6 +111,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IInlineResultProvider, ColorProvider>();
         services.AddSingleton<IInlineResultProvider, OpenTypedTargetProvider>();
         services.AddSingleton<IInlineResultProvider, SearchShortcutProvider>();
+        services.AddSingleton<IInlineResultProvider, TranslateProvider>();
         services.AddSingleton<IInlineResultProvider, QuickLinkQueryProvider>();
         services.AddSingleton<IInlineResultProvider, WebSearchProvider>();
         services.AddSingleton<IInlineResultProvider, AskAiProvider>();
