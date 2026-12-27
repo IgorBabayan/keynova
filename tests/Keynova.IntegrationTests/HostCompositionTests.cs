@@ -38,6 +38,7 @@ public sealed class HostCompositionTests
             typeof(ISecretStore), typeof(Keynova.Application.Ai.AiService), typeof(Keynova.Application.Ai.ApiKeyResolver),
             typeof(Keynova.Extensions.BuiltIn.SnippetPaster), typeof(Keynova.Extensions.BuiltIn.EmojiLibrary), typeof(Keynova.Application.Reminders.ReminderService), typeof(Keynova.Application.Reminders.IReminderStore),
             typeof(Keynova.Application.Conversion.ExchangeRates), typeof(Keynova.Application.Conversion.IExchangeRateSource),
+            typeof(Keynova.Application.Translation.Translator), typeof(Keynova.Application.Translation.ITranslationSource),
             typeof(Keynova.Application.Ai.IAiClient), typeof(Keynova.Application.Ai.IKeePassXCClient), typeof(Keynova.Application.Ai.IKeyCommandRunner),
             typeof(ISystemSettingsService), typeof(Keynova.Extensions.BuiltIn.SystemSettingsLibrary),
             typeof(Keynova.Application.Updates.UpdateService), typeof(Keynova.Application.Updates.IUpdateInstaller),
@@ -80,7 +81,7 @@ public sealed class HostCompositionTests
 
         var providers = host.Services.GetRequiredService<Keynova.Application.Search.InlineResultService>().Providers.Select(p => p.Id).ToArray();
         CollectionAssert.AreEqual(
-            new[] { "keynova.calculator", "keynova.unit-converter", "keynova.currency-converter", "keynova.emoji-shortcodes", "keynova.timers", "keynova.colors", "keynova.open-url", "keynova.search-shortcuts", "keynova.quick-links", "keynova.web-search", "keynova.ask-ai-search" },
+            new[] { "keynova.calculator", "keynova.unit-converter", "keynova.currency-converter", "keynova.emoji-shortcodes", "keynova.timers", "keynova.colors", "keynova.open-url", "keynova.search-shortcuts", "keynova.translate", "keynova.quick-links", "keynova.web-search", "keynova.ask-ai-search" },
             providers,
             "calculation first, then unit and currency conversions and emoji shortcodes; search shortcuts before Quick Links; the web search stays the first fallback, Ask AI comes after it");
         CollectionAssert.AreEqual(

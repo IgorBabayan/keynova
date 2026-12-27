@@ -647,3 +647,38 @@ internal sealed class InMemoryReminderStore : Keynova.Application.Reminders.IRem
         return Task.CompletedTask;
     }
 }
+
+/// <summary>Answers translations from a function and counts what was asked.</summary>
+internal sealed class FakeTranslationSource : Keynova.Application.Translation.ITranslationSource
+{
+    private readonly List<Keynova.Application.Translation.TranslationRequest> _requests = [];
+
+    public Func<Keynova.Application.Translation.TranslationRequest, CancellationToken, Task<Keynova.Application.Translation.Translation>> Answer { get; set; } =
+        (request, _) => Task.FromResult(new Keynova.Application.Translation.Translation($"{request.Text} ({request.To})", request.From ?? "en"));
+
+    public Keynova.Application.Translation.TranslationRequest[] Requests
+    {
+        get
+        {
+            lock (_requests)
+            {
+                return [.. _requests];
+            }
+        }
+    }
+
+    public string Name => "TestTranslate";
+
+    public Uri PageFor(Keynova.Application.Translation.TranslationRequest request) =>
+        new($"https://translate.example/?text={Uri.EscapeDataString(request.Text)}");
+
+    public Task<Keynova.Application.Translation.Translation> TranslateAsync(Keynova.Application.Translation.TranslationRequest request, CancellationToken cancellationToken)
+    {
+        lock (_requests)
+        {
+            _requests.Add(request);
+        }
+
+        return Answer(request, cancellationToken);
+    }
+}

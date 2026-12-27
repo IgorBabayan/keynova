@@ -20,11 +20,14 @@ public sealed class SearchShortcutProvider(IShellService shell, IClipboardServic
 
     public string IconKey => "search";
 
-    /// <summary>Whether <paramref name="query"/> starts with a shortcut this provider answers, so other fallbacks can stay quiet.</summary>
+    /// <summary>Whether <paramref name="query"/> starts with a shortcut (one of these, or "!gt:"), so other fallbacks can stay quiet.</summary>
     public static bool Handles(KeynovaSettings current, string query) =>
         query.Length > 0
         && query[0] == SearchShortcuts.Bang
-        && !current.DisabledCommands.Contains(ProviderId, StringComparer.Ordinal)
+        && (HandlesShortcut(current, query) || TranslateProvider.Handles(current, query));
+
+    private static bool HandlesShortcut(KeynovaSettings current, string query) =>
+        !current.DisabledCommands.Contains(ProviderId, StringComparer.Ordinal)
         && SearchShortcuts.Match(current.SearchShortcuts, query) is { } match
         && IsAvailable(current, match.Shortcut);
 

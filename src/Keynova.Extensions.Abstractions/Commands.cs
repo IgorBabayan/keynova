@@ -127,7 +127,14 @@ public sealed record ListItem
 /// <param name="QuestionLabel">The kind of question, such as "Equation".</param>
 /// <param name="AnswerLabel">What the answer is: the number in words, or the name of its unit.</param>
 /// <param name="Note">Added to the group header above the card, such as the date of the exchange rates.</param>
-public sealed record AnswerCard(string Question, string QuestionLabel, string Answer, string AnswerLabel, string? Note = null);
+public sealed record AnswerCard(string Question, string QuestionLabel, string Answer, string AnswerLabel, string? Note = null)
+{
+    /// <summary>The group header above the card.</summary>
+    public string Heading { get; init; } = "Calculator";
+
+    /// <summary>The question and answer are ordinary text, such as a translation: long ones wrap onto a few lines.</summary>
+    public bool IsText { get; init; }
+}
 
 /// <summary>A label and value shown beside a detail view's text (size, author, date…).</summary>
 public sealed record DetailMetadata(string Label, string Value);
