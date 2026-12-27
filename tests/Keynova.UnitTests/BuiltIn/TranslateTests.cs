@@ -222,7 +222,8 @@ public sealed class TranslateProviderTests
 
         var failed = await TranslateAsync(provider, Query);
         Assert.AreEqual("The text couldn't be translated", failed.Title);
-        Assert.AreEqual("Too many requests. Try again in a while.", failed.Subtitle);
+        Assert.AreEqual("TestTranslate is refusing requests for now. Try again later, or open it in the browser.", failed.Subtitle);
+        Assert.AreEqual("Open TestTranslate", failed.Actions[1].Title);
         Assert.IsNull(failed.Card);
         Row(provider, Query);
         Assert.AreEqual(0, _time.ActiveTimers, "refreshing the results doesn't ask again");

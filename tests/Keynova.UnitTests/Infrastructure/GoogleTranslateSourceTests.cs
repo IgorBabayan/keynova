@@ -8,9 +8,8 @@ namespace Keynova.UnitTests.Infrastructure;
 [TestClass]
 public sealed class GoogleTranslateSourceTests
 {
-    private const string Answer = """
-        [[["Привіт. ","Hello. ",null,null,10],["Як справи?","How are you?",null,null,3],[null,null,"Pryvit."]],null,"en",null,null,null,1,[]]
-        """;
+    private const string Detected = """[["Привіт. Як справи?","en"]]""";
+    private const string Named = """["Привіт"]""";
 
     private sealed class Handler(string answer, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
     {
@@ -26,35 +25,37 @@ public sealed class GoogleTranslateSourceTests
     [TestMethod]
     public async Task WithoutALanguage_GoogleDetectsIt()
     {
-        var handler = new Handler(Answer);
+        var handler = new Handler(Detected);
         using var source = new GoogleTranslateSource(handler);
 
         var translation = await source.TranslateAsync(new TranslationRequest("Hello. How are you?", null, "uk"), CancellationToken.None);
 
-        Assert.AreEqual(new Translation("Привіт. Як справи?", "en"), translation, "sentences are joined and the pronunciation left out");
-        Assert.AreEqual("https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=auto&tl=uk&q=Hello.%20How%20are%20you%3F", handler.Requests.Single().AbsoluteUri);
+        Assert.AreEqual(new Translation("Привіт. Як справи?", "en"), translation);
+        Assert.AreEqual("https://translate.googleapis.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=uk&q=Hello.%20How%20are%20you%3F", handler.Requests.Single().AbsoluteUri);
     }
 
     [TestMethod]
     public async Task ANamedLanguage_IsSent_AndTheTextCantChangeTheRequest()
     {
-        var handler = new Handler(Answer);
+        var handler = new Handler(Named);
         using var source = new GoogleTranslateSource(handler);
 
         var translation = await source.TranslateAsync(new TranslationRequest("a&tl=fr#b", "pl", "uk"), CancellationToken.None);
 
-        Assert.AreEqual("pl", translation.From);
+        Assert.AreEqual(new Translation("Привіт", "pl"), translation);
         StringAssert.EndsWith(handler.Requests.Single().AbsoluteUri, "&sl=pl&tl=uk&q=a%26tl%3Dfr%23b");
     }
 
     [TestMethod]
     public async Task ARefusal_KeepsTheStatus()
     {
-        using var source = new GoogleTranslateSource(new Handler("<html>", HttpStatusCode.TooManyRequests));
+        var handler = new Handler("<html>", HttpStatusCode.TooManyRequests);
+        using var source = new GoogleTranslateSource(handler);
 
         var error = await Assert.ThrowsExactlyAsync<HttpRequestException>(() => source.TranslateAsync(new TranslationRequest("a", null, "uk"), CancellationToken.None));
 
         Assert.AreEqual(HttpStatusCode.TooManyRequests, error.StatusCode);
+        Assert.HasCount(1, handler.Requests, "a refused request isn't repeated");
     }
 
     [TestMethod]
@@ -71,8 +72,9 @@ public sealed class GoogleTranslateSourceTests
     [DataRow("{}")]
     [DataRow("[]")]
     [DataRow("[null,null,\"en\"]")]
-    [DataRow("[[],null,\"en\"]")]
-    [DataRow("[[[null,\"a\"]],null,\"en\"]")]
+    [DataRow("[[]]")]
+    [DataRow("[[null,\"en\"]]")]
+    [DataRow("[[\" \",\"en\"]]")]
     public void AnythingElse_IsRefused(string json) =>
         Assert.ThrowsExactly<FormatException>(() => GoogleTranslateSource.Parse(Encoding.UTF8.GetBytes(json)));
 
