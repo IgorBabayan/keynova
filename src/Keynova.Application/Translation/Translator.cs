@@ -173,9 +173,9 @@ public sealed class Translator(ITranslationSource source, TimeProvider? time = n
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    private static string Describe(Exception ex) => ex switch
+    private string Describe(Exception ex) => ex switch
     {
-        HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } => "Too many requests. Try again in a while.",
+        HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } => $"{source.Name} is refusing requests for now. Try again later, or open it in the browser.",
         HttpRequestException { StatusCode: { } status } => $"The translation service answered {(int)status}.",
         HttpRequestException => "Keynova couldn't reach the translation service. Check the internet connection.",
         OperationCanceledException or TimeoutException => "The translation service took too long to answer.",

@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using Keynova.Application.Translation;
 using Keynova.Application.Updates;
@@ -7,12 +6,13 @@ using Keynova.Application.Updates;
 namespace Keynova.Infrastructure.Translation;
 
 /// <summary>
-/// Google Translate's public web endpoint, the one browser extensions use: no account or key, but no promises either, and
-/// too many requests are refused for a while (429). One GET request per translation; nothing is saved.
+/// Google Translate's web endpoint for its Chrome extension: no account or key, but no promises either. Google decides by
+/// the <c>client</c> name who is served: since September 2026 "gtx", which most programs used, gets 429 on the first
+/// request. One GET request per translation, never repeated under another name; nothing is saved.
 /// </summary>
 public sealed class GoogleTranslateSource(HttpMessageHandler? handler = null) : ITranslationSource, IDisposable
 {
-    private const string Endpoint = "https://translate.googleapis.com/translate_a/single?client=gtx&dt=t";
+    private const string Endpoint = "https://translate.googleapis.com/translate_a/t?client=dict-chrome-ex";
     private const string Detect = "auto";
 
     /// <summary>Answers bigger than this are not translations of a search text.</summary>
@@ -59,10 +59,7 @@ public sealed class GoogleTranslateSource(HttpMessageHandler? handler = null) : 
         return new Application.Translation.Translation(text, request.From ?? detected ?? Detect);
     }
 
-    /// <summary>
-    /// Reads <c>[[["translated","original",…],…],null,"detected language",…]</c>: the text comes in pieces, about one per
-    /// sentence, that already hold the spaces between them.
-    /// </summary>
+    /// <summary>Reads <c>[["translated","detected language"]]</c>, or <c>["translated"]</c> when the request named the language.</summary>
     /// <exception cref="FormatException">The text is not a translation.</exception>
     public static (string Text, string? Detected) Parse(ReadOnlySpan<byte> json)
     {
@@ -70,29 +67,24 @@ public sealed class GoogleTranslateSource(HttpMessageHandler? handler = null) : 
         {
             var reader = new Utf8JsonReader(json);
             using var document = JsonDocument.ParseValue(ref reader);
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() == 0 || root[0].ValueKind != JsonValueKind.Array)
+            var answer = document.RootElement;
+            if (IsFilledArray(answer) && answer[0].ValueKind == JsonValueKind.Array)
+            {
+                answer = answer[0];
+            }
+
+            if (!IsFilledArray(answer) || answer[0].ValueKind != JsonValueKind.String)
             {
                 throw new FormatException("Not a translation.");
             }
 
-            var text = new StringBuilder();
-            foreach (var piece in root[0].EnumerateArray())
-            {
-                // Pieces without a translation carry other things, such as the pronunciation.
-                if (piece.ValueKind == JsonValueKind.Array && piece.GetArrayLength() > 0 && piece[0].ValueKind == JsonValueKind.String)
-                {
-                    text.Append(piece[0].GetString());
-                }
-            }
-
-            var translated = text.ToString().Trim();
+            var translated = answer[0].GetString()!.Trim();
             if (translated.Length == 0)
             {
                 throw new FormatException("The translation is empty.");
             }
 
-            var detected = root.GetArrayLength() > 2 && root[2].ValueKind == JsonValueKind.String ? root[2].GetString() : null;
+            var detected = answer.GetArrayLength() > 1 && answer[1].ValueKind == JsonValueKind.String ? answer[1].GetString() : null;
             return (translated, string.IsNullOrEmpty(detected) ? null : detected);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
@@ -100,6 +92,8 @@ public sealed class GoogleTranslateSource(HttpMessageHandler? handler = null) : 
             throw new FormatException("The translation couldn't be read.", ex);
         }
     }
+
+    private static bool IsFilledArray(JsonElement element) => element.ValueKind == JsonValueKind.Array && element.GetArrayLength() > 0;
 
     public void Dispose()
     {
